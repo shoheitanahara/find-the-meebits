@@ -925,7 +925,11 @@ function BridgeGateApproach({
   )
 }
 
-/** 通れる橋のデッキ上ライト（左右の手すりに1つずつ）。 */
+/**
+ * 通れる橋のデッキ上ライト（左右の手すりに1つずつ）。
+ * 見た目の街灯は左右 2 本だが、点光源はデッキ中央に 1 つだけ（負荷対策）。
+ * three.js は点光源の数だけ全ピクセルで光を計算するため、橋 1 つ = 光源 1 つに抑える。
+ */
 function BridgePassageLights({
   look,
   deckWidth,
@@ -960,7 +964,9 @@ function BridgePassageLights({
         : theme === 'culture'
           ? '#a8c8ff'
           : look.lampPointColor
-  const lightIntensity = Math.max(5.5, look.lampLightIntensity * 0.65)
+  /** 旧: 左右に 1 灯ずつ。中央 1 灯で 2 灯分に近い明るさになるよう強める */
+  const lightIntensity =
+    Math.max(5.5, look.lampLightIntensity * 0.65) * BRIDGE_SINGLE_LIGHT_BOOST
   const emissiveIntensity = Math.max(1.4, look.lampEmissiveIntensity * 0.7)
 
   return (
@@ -980,18 +986,21 @@ function BridgePassageLights({
               roughness={0.35}
             />
           </mesh>
-          <pointLight
-            position={[0, 1.35, -sideSign * railZ * 0.35]}
-            color={lightColor}
-            intensity={lightIntensity}
-            distance={12}
-            decay={2}
-          />
         </group>
       ))}
+      <pointLight
+        position={[0, 1.35, 0]}
+        color={lightColor}
+        intensity={lightIntensity}
+        distance={12}
+        decay={2}
+      />
     </group>
   )
 }
+
+/** 橋ライトを 2 灯 → 中央 1 灯にした分の明るさ補正 */
+const BRIDGE_SINGLE_LIGHT_BOOST = 1.6
 
 function sealedGateCopy(
   side: CardinalSide,

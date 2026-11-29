@@ -8,6 +8,7 @@ import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
+import { getAttractionsForZone } from '../topConfig'
 import type { TalkKind, TalkScript } from './types'
 
 export type ParkTalkContext = {
@@ -28,6 +29,31 @@ export type ParkTalkContext = {
   dynamic?: DynamicTalkData
   /** 今日パークで起きていること（ランウェイの色・めずらしい来場者・OpenSea）と、今日の日付 */
   daily?: { news: DailyNews; now: Date }
+}
+
+/**
+ * アトラクションの体験談の重み。
+ * そのアトラクションがあるエリアでは強く、ほかのエリアでも思い出話として少し出る。
+ * ほかのエリアの話は、来場者ごとに「行ったことがある」アトラクション（約 1/3）だけ話す。
+ */
+const ATTRACTION_WEIGHT_IN_ZONE = 3
+const ATTRACTION_WEIGHT_ELSEWHERE = 1
+const ATTRACTION_VISITED_SHARE = 3
+
+function hasVisited(meebitNumber: number, attraction: string) {
+  let h = meebitNumber
+  for (let i = 0; i < attraction.length; i += 1) h = hash(h, attraction.charCodeAt(i))
+  return h % ATTRACTION_VISITED_SHARE === 0
+}
+
+const zoneAttractionCache = new Map<ParkZoneId, Set<string>>()
+function zoneAttractions(zoneId: ParkZoneId) {
+  let set = zoneAttractionCache.get(zoneId)
+  if (!set) {
+    set = new Set(getAttractionsForZone(zoneId).map((a) => a.id))
+    zoneAttractionCache.set(zoneId, set)
+  }
+  return set
 }
 
 /** 話すと「なかよし」になる回数 */
@@ -118,8 +144,19 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
 
   // 話題の候補
   const candidates: Array<[TalkScript, number]> = []
+  const here = zoneAttractions(ctx.zoneId)
   const add = (kind: TalkKind, zoneWeight: number, anyWeight: number) => {
-    for (const s of pool(kind, ctx)) candidates.push([s, s.zones ? zoneWeight : anyWeight])
+    for (const s of pool(kind, ctx)) {
+      if (s.attraction && !here.has(s.attraction) && !hasVisited(npc.meebitNumber, s.attraction)) continue
+      const weight = s.attraction
+        ? here.has(s.attraction)
+          ? ATTRACTION_WEIGHT_IN_ZONE
+          : ATTRACTION_WEIGHT_ELSEWHERE
+        : s.zones
+          ? zoneWeight
+          : anyWeight
+      candidates.push([s, weight])
+    }
   }
   if (npc.isFeatured) add('starSelf', 6, 6)
   if (npc.matched) add('traitSelf', 2, 2)

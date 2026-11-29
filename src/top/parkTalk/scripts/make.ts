@@ -1,10 +1,12 @@
 import type { ParkTimeOfDay } from '../../parkTimeOfDay'
 import type { ParkZoneId } from '../../parkZones'
+import type { AttractionId } from '../../topStore'
 import type { PersonalityId, TalkKind, TalkScript } from '../types'
 
 type Options = {
   zones?: ParkZoneId[]
   times?: ParkTimeOfDay[]
+  attraction?: AttractionId
 }
 
 /** 性格ごとのセリフを短く書くための関数 */

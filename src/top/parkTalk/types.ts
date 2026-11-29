@@ -14,6 +14,7 @@
  */
 import type { ParkTimeOfDay } from '../parkTimeOfDay'
 import type { ParkZoneId } from '../parkZones'
+import type { AttractionId } from '../topStore'
 
 export type PersonalityId =
   | 'street'
@@ -55,6 +56,11 @@ export type TalkScript = {
   zones?: ParkZoneId[]
   /** 話せる時間帯（省略時はいつでも） */
   times?: ParkTimeOfDay[]
+  /**
+   * アトラクションの体験談。どのエリアでも話せるが、
+   * そのアトラクションがあるエリアでは選ばれやすい（selectParkTalk）。
+   */
+  attraction?: AttractionId
   ja: string[]
   en: string[]
 }
