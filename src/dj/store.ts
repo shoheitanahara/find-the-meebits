@@ -1065,6 +1065,7 @@ export async function loadTrack(
     if (rt.autoplay) {
       // YouTube は読み込みと同時に再生を始めているので、play() は念押し。状態は必ず「再生中」に
       rt.autoplay = false
+      automixHold = false
       resumeAudio()
       source.play()
       patchDeck(deck, { playing: true })
@@ -1095,9 +1096,11 @@ export function togglePlay(deck: DeckId) {
   if (!source) return
   if (source.isPlaying()) {
     source.pause()
+    automixHold = true
     patchDeck(deck, { playing: false })
   } else {
     source.play()
+    automixHold = false
     runtime[deck].cued = false
     patchDeck(deck, { playing: true })
   }
@@ -1114,6 +1117,7 @@ export function pressCue(deck: DeckId) {
   const d = get().decks[deck]
   if (source.isPlaying()) {
     source.pause()
+    automixHold = true
     source.seek(d.cue)
     patchDeck(deck, { playing: false })
   } else {
@@ -1251,6 +1255,8 @@ export function isCrossfading() {
 export function setAutomix(on: boolean) {
   resumeAudio()
   ensureMixerSubscription()
+  // AUTOMIX を入れたら（止まっていても）流し始める
+  if (on) automixHold = false
   set({ automix: on })
 }
 
@@ -1277,6 +1283,12 @@ function deckIsCued(deck: DeckId) {
   return runtime[deck].cued
 }
 
+/**
+ * 一時停止や CUE で止めたら true。オートミックスはこの間、次の曲へ進めたり勝手に再生したりしない。
+ * 再生ボタンを押すか AUTOMIX を入れ直すと解除。曲が最後まで流れ切って止まった場合は立てない
+ */
+let automixHold = false
+
 /** 250ms ごとに呼ぶ。片方のデッキの残りが mixSeconds を切ったら、もう片方で次の曲をかけてクロスフェード */
 export function automixTick() {
   const state = get()
@@ -1285,6 +1297,8 @@ export function automixTick() {
   const playing = DECK_IDS.filter((deck) => runtime[deck].source?.isPlaying())
 
   if (playing.length === 0) {
+    // 自分で止めたときは何もしない（次の曲へ行かない・勝手に再生しない）
+    if (automixHold) return
     if (isCrossfading()) return
     const ready = DECK_IDS.find((deck) => deckIsCued(deck))
     if (ready) {
