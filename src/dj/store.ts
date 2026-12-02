@@ -276,10 +276,7 @@ useDjStore.subscribe((state, prev) => {
 
 /** ボリューム・EQ・フィルター・クロスフェーダーなどを初期値に戻し、保存した設定も削除する */
 export function resetControls() {
-  if (fadeRaf) {
-    cancelAnimationFrame(fadeRaf)
-    fadeRaf = 0
-  }
+  stopCrossfade()
   const defaults = pickDeckSettings(createDeckState())
   set((state) => ({
     decks: {
@@ -1223,19 +1220,26 @@ export function setMaster(value: number) {
 /* Crossfader + Automix                                                */
 /* ------------------------------------------------------------------ */
 
-let fadeRaf = 0
+/**
+ * クロスフェードのタイマー。requestAnimationFrame は別タブを見ていると完全に止まり、
+ * フェードが途中で固まって無音になるため、経過時間ベースの setInterval で進める
+ * （裏タブでは 1 秒刻みに間引かれても、時間どおりに最後まで進む）
+ */
+let fadeTimer = 0
+
+function stopCrossfade() {
+  if (fadeTimer) window.clearInterval(fadeTimer)
+  fadeTimer = 0
+}
 
 export function setCrossfader(value: number, fromUser = true) {
   ensureMixerSubscription()
-  if (fromUser && fadeRaf) {
-    cancelAnimationFrame(fadeRaf)
-    fadeRaf = 0
-  }
+  if (fromUser) stopCrossfade()
   set({ crossfader: Math.max(0, Math.min(1, value)) })
 }
 
 export function animateCrossfader(target: number, seconds: number) {
-  if (fadeRaf) cancelAnimationFrame(fadeRaf)
+  stopCrossfade()
   const from = get().crossfader
   const start = performance.now()
   const duration = Math.max(0.2, seconds) * 1000
@@ -1243,13 +1247,14 @@ export function animateCrossfader(target: number, seconds: number) {
     const t = Math.min(1, (performance.now() - start) / duration)
     const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
     set({ crossfader: from + (target - from) * eased })
-    fadeRaf = t < 1 ? requestAnimationFrame(step) : 0
+    if (t >= 1) stopCrossfade()
   }
-  fadeRaf = requestAnimationFrame(step)
+  fadeTimer = window.setInterval(step, 30)
+  step()
 }
 
 export function isCrossfading() {
-  return fadeRaf !== 0
+  return fadeTimer !== 0
 }
 
 export function setAutomix(on: boolean) {
