@@ -7,7 +7,6 @@ import {
   automixTick,
   ensureMixerSubscription,
   restoreDecks,
-  hotCue,
   pressCue,
   setAutomix,
   setCrossfader,
@@ -29,16 +28,6 @@ function isTypingTarget(target: EventTarget | null) {
 
 function useKeyboardShortcuts() {
   useEffect(() => {
-    const hotKeys: Record<string, [DeckId, number]> = {
-      '1': ['A', 0],
-      '2': ['A', 1],
-      '3': ['A', 2],
-      '4': ['A', 3],
-      '7': ['B', 0],
-      '8': ['B', 1],
-      '9': ['B', 2],
-      '0': ['B', 3],
-    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
       const key = e.key.toLowerCase()
@@ -50,10 +39,7 @@ function useKeyboardShortcuts() {
       else if (key === 'p' && deckReady('B')) togglePlay('B')
       else if (key === 'w' && deckReady('A')) pressCue('A')
       else if (key === 'o' && deckReady('B')) pressCue('B')
-      else if (key in hotKeys) {
-        const [deck, index] = hotKeys[key]
-        if (deckReady(deck)) hotCue(deck, index, e.shiftKey ? 'clear' : 'trigger')
-      } else if (key === 'arrowleft') setCrossfader(useDjStore.getState().crossfader - 0.05)
+      else if (key === 'arrowleft') setCrossfader(useDjStore.getState().crossfader - 0.05)
       else if (key === 'arrowright') setCrossfader(useDjStore.getState().crossfader + 0.05)
       else if (key === 'm') setAutomix(!useDjStore.getState().automix)
       else return

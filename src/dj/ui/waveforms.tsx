@@ -19,7 +19,6 @@ export function readDraggedTrackIds(data: string): string[] {
   return [data]
 }
 
-export const HOT_CUE_COLORS = ['#ff4d6d', '#ffb547', '#3ee69a', '#a78bfa']
 
 function useCanvasSize(ref: React.RefObject<HTMLCanvasElement | null>) {
   const size = useRef({ w: 0, h: 0, dpr: 1 })
@@ -146,7 +145,6 @@ export function ZoomWaveform({ deck, zoom }: { deck: DeckId; zoom: number }) {
           ctx.lineTo(x + 1, 6)
           ctx.fill()
         }
-        d.hotCues.forEach((cue, i) => cue !== null && marker(cue, HOT_CUE_COLORS[i]))
         marker(d.cue, '#ff8a3d')
       }
 
@@ -274,11 +272,6 @@ export function OverviewWaveform({ deck }: { deck: DeckId }) {
         ctx.fillRect(0, h / 2 - 2, px, 4)
         ctx.globalAlpha = 1
       }
-      d.hotCues.forEach((cue, i) => {
-        if (cue === null) return
-        ctx.fillStyle = HOT_CUE_COLORS[i]
-        ctx.fillRect((cue / d.duration) * w, 0, 2, h)
-      })
       ctx.fillStyle = '#ff8a3d'
       ctx.fillRect((d.cue / d.duration) * w, 0, 1, h)
       ctx.fillStyle = '#fff'

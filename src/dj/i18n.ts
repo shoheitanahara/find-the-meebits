@@ -21,8 +21,6 @@ const copy = {
     play: 'Play',
     pause: 'Pause',
     cue: 'CUE',
-    hotCue: 'Hot cue',
-    hotCueHint: 'Click to set / jump · right-click to clear',
     pitch: 'PITCH',
     trim: 'TRIM',
     filter: 'FILTER',
@@ -61,7 +59,6 @@ const copy = {
     shortcutList: [
       ['Q / P', 'Play deck A / B'],
       ['W / O', 'Cue deck A / B'],
-      ['1–4 / 7–0', 'Hot cues A / B'],
       ['← / →', 'Crossfader'],
       ['M', 'Automix on / off'],
     ] as [string, string][],
@@ -87,8 +84,6 @@ const copy = {
     play: '再生',
     pause: '一時停止',
     cue: 'CUE',
-    hotCue: 'ホットキュー',
-    hotCueHint: 'クリックで登録 / ジャンプ・右クリックで消去',
     pitch: 'PITCH',
     trim: 'TRIM',
     filter: 'FILTER',
@@ -127,7 +122,6 @@ const copy = {
     shortcutList: [
       ['Q / P', 'デッキ A / B 再生'],
       ['W / O', 'デッキ A / B CUE'],
-      ['1–4 / 7–0', 'ホットキュー A / B'],
       ['← / →', 'クロスフェーダー'],
       ['M', 'オートミックス切替'],
     ] as [string, string][],

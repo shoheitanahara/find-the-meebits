@@ -6,7 +6,6 @@ import {
   insertIntoQueue,
   enqueueMany,
   getDeckPosition,
-  hotCue,
   jumpToStart,
   moveQueueItem,
   pressCue,
@@ -24,8 +23,9 @@ import { formatTime, useDjCopy } from '../i18n'
 import type { DeckId } from '../types'
 import { Fader } from './controls'
 import { DeckMark } from './deckMarks'
+import { JogWheel } from './JogWheel'
 import { useDragAutoScroll } from './useDragAutoScroll'
-import { DECK_ACCENT, HOT_CUE_COLORS, OverviewWaveform, readDraggedTrackIds, TRACK_DRAG_TYPE } from './waveforms'
+import { DECK_ACCENT, OverviewWaveform, readDraggedTrackIds, TRACK_DRAG_TYPE } from './waveforms'
 
 const QUEUE_DRAG_TYPE = 'application/x-meebits-dj-queue'
 
@@ -394,8 +394,7 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
             <Disc3
               size={22}
               strokeWidth={1.5}
-              className={d.playing ? 'animate-spin' : undefined}
-              style={{ color: accent, animationDuration: '1.8s' }}
+              style={{ color: accent }}
             />
             <span
               className="absolute -bottom-1 -right-1.5 rounded-sm bg-[#12151c] px-1 font-mono text-[10px] font-bold leading-[14px]"
@@ -428,91 +427,73 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
           </div>
         </div>
 
-        {/* サムネイル + 時間 + 全体波形 */}
-        <div className="flex items-center gap-3">
-          <Artwork deck={deck} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <div className="flex items-baseline justify-between font-mono tabular-nums">
-              <span className="text-lg font-bold text-white">{formatTime(pos)}</span>
-              <span className="text-xs text-white/45">-{formatTime(Math.max(0, d.duration - pos))}</span>
+        {/* ジョグ + サムネイル・時間・波形・トランスポート */}
+        <div className="flex items-center gap-4">
+          <JogWheel deck={deck} />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            {/* サムネイル + 時間 + 全体波形 */}
+            <div className="flex items-center gap-3">
+              <Artwork deck={deck} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between font-mono tabular-nums">
+                  <span className="text-lg font-bold text-white">{formatTime(pos)}</span>
+                  <span className="text-xs text-white/45">-{formatTime(Math.max(0, d.duration - pos))}</span>
+                </div>
+                <div className="h-10">
+                  <OverviewWaveform deck={deck} />
+                </div>
+              </div>
             </div>
-            <div className="h-10">
-              <OverviewWaveform deck={deck} />
-            </div>
-          </div>
-        </div>
-
-        {/* トランスポート */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => jumpToStart(deck)}
-            aria-label={t.toStart}
-            title={t.toStart}
-            className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/15 text-white/60 transition hover:border-white/40 hover:text-white disabled:opacity-30"
-          >
-            <SkipBack size={16} fill="currentColor" />
-          </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => pressCue(deck)}
-            className="h-10 w-14 rounded-full border-2 border-[#ff8a3d]/70 text-xs font-black text-[#ff8a3d] transition hover:bg-[#ff8a3d]/10 disabled:opacity-30"
-          >
-            {t.cue}
-          </button>
-          <button
-            type="button"
-            disabled={!ready}
-            onClick={() => togglePlay(deck)}
-            aria-label={d.playing ? t.pause : t.play}
-            className="flex h-10 w-14 items-center justify-center rounded-full border-2 transition disabled:opacity-30"
-            style={{
-              borderColor: d.playing ? '#3ee69a' : '#3ee69a99',
-              background: d.playing ? '#3ee69a22' : 'transparent',
-              color: '#3ee69a',
-            }}
-          >
-            {d.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleRepeat(deck)}
-            aria-label={t.repeat}
-            aria-pressed={d.repeat}
-            title={t.repeat}
-            className="flex h-10 w-10 items-center justify-center rounded-full border-2 transition"
-            style={{
-              borderColor: d.repeat ? DECK_ACCENT[deck] : 'rgba(255,255,255,0.15)',
-              background: d.repeat ? `${DECK_ACCENT[deck]}22` : 'transparent',
-              color: d.repeat ? DECK_ACCENT[deck] : 'rgba(255,255,255,0.45)',
-            }}
-          >
-            <Repeat1 size={16} />
-          </button>
-          <div className="ml-auto flex gap-1" title={t.hotCueHint}>
-            {d.hotCues.map((cue, i) => (
+            {/* トランスポート */}
+            <div className="flex items-center gap-2">
               <button
-                key={i}
                 type="button"
                 disabled={!ready}
-                onClick={() => hotCue(deck, i, 'trigger')}
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  hotCue(deck, i, 'clear')
-                }}
-                aria-label={`${t.hotCue} ${i + 1}`}
-                className="h-9 w-9 rounded-md text-xs font-black transition disabled:opacity-30"
+                onClick={() => jumpToStart(deck)}
+                aria-label={t.toStart}
+                title={t.toStart}
+                className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/15 text-white/60 transition hover:border-white/40 hover:text-white disabled:opacity-30"
+              >
+                <SkipBack size={16} fill="currentColor" />
+              </button>
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={() => pressCue(deck)}
+                className="h-10 w-14 rounded-full border-2 border-[#ff8a3d]/70 text-xs font-black text-[#ff8a3d] transition hover:bg-[#ff8a3d]/10 disabled:opacity-30"
+              >
+                {t.cue}
+              </button>
+              <button
+                type="button"
+                disabled={!ready}
+                onClick={() => togglePlay(deck)}
+                aria-label={d.playing ? t.pause : t.play}
+                className="flex h-10 w-14 items-center justify-center rounded-full border-2 transition disabled:opacity-30"
                 style={{
-                  background: cue !== null ? HOT_CUE_COLORS[i] : 'rgba(255,255,255,0.05)',
-                  color: cue !== null ? '#000' : HOT_CUE_COLORS[i],
-                  boxShadow: cue !== null ? `0 0 12px ${HOT_CUE_COLORS[i]}55` : undefined,
+                  borderColor: d.playing ? '#3ee69a' : '#3ee69a99',
+                  background: d.playing ? '#3ee69a22' : 'transparent',
+                  color: '#3ee69a',
                 }}
               >
-                {i + 1}
+                {d.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => toggleRepeat(deck)}
+                aria-label={t.repeat}
+                aria-pressed={d.repeat}
+                title={t.repeat}
+                className="flex h-10 w-10 items-center justify-center rounded-full border-2 transition"
+                style={{
+                  borderColor: d.repeat ? DECK_ACCENT[deck] : 'rgba(255,255,255,0.15)',
+                  background: d.repeat ? `${DECK_ACCENT[deck]}22` : 'transparent',
+                  color: d.repeat ? DECK_ACCENT[deck] : 'rgba(255,255,255,0.45)',
+                }}
+              >
+                <Repeat1 size={16} />
+              </button>
+            </div>
           </div>
         </div>
 

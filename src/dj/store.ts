@@ -68,7 +68,6 @@ function createDeckState(): DeckState {
     bpm: null,
     beatOffset: 0,
     cue: 0,
-    hotCues: [null, null, null, null],
     eq: { high: 0.5, mid: 0.5, low: 0.5 },
     kills: { high: false, mid: false, low: false },
     filter: 0,
@@ -409,9 +408,6 @@ const runtime: Record<DeckId, DeckRuntime> = {
   B: { source: null, loadToken: 0, ytContainer: null, autoplay: false, cued: false },
 }
 
-/** トラック ID ごとのホットキュー（デッキに読み直しても残す） */
-const hotCueMemory = new Map<string, (number | null)[]>()
-
 export function registerYoutubeContainer(deck: DeckId, element: HTMLElement | null) {
   runtime[deck].ytContainer = element
 }
@@ -480,6 +476,55 @@ export function endScrub(deck: DeckId) {
     window.setTimeout(settle, 80)
   }
   window.setTimeout(settle, 80)
+}
+
+/* ------------------------------------------------------------------ */
+/* Jog wheel（レコードを手で回す操作）                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 盤面 1 回転あたりの秒数。再生中の回転と、手で回したときの進み・戻りの両方に使う
+ * （同じ値なので、盤面の角度と曲の位置がぴったり連動する。目印を元の角度に戻せば曲も元の位置）
+ */
+export const JOG_SECONDS_PER_TURN = 3
+
+const jog: Record<DeckId, { resume: boolean; position: number; token: number } | null> = { A: null, B: null }
+
+/** 盤面に触れた。再生中なら手で押さえたように止める。触れられないときは false */
+export function jogStart(deck: DeckId) {
+  const rt = runtime[deck]
+  const source = rt.source
+  if (!source || !canSeek(deck) || jog[deck]) return false
+  const resume = source.isPlaying()
+  if (resume) source.pause()
+  jog[deck] = { resume, position: getDeckPosition(deck), token: rt.loadToken }
+  return true
+}
+
+/** 回した分だけ進める・戻す（秒） */
+export function jogMove(deck: DeckId, deltaSeconds: number) {
+  const state = jog[deck]
+  if (!state || state.token !== runtime[deck].loadToken) return
+  const duration = get().decks[deck].duration
+  state.position = Math.max(0, Math.min(duration - 0.05, state.position + deltaSeconds))
+  scrubDeck(deck, state.position)
+}
+
+/** 盤面から手を離した。止める前に再生していたら、その位置から再開 */
+export function jogEnd(deck: DeckId) {
+  const state = jog[deck]
+  jog[deck] = null
+  if (!state || state.token !== runtime[deck].loadToken) return
+  if (scrub[deck]) endScrub(deck)
+  const source = runtime[deck].source
+  if (state.resume && source && get().decks[deck].playing) {
+    resumeAudio()
+    source.play()
+  }
+}
+
+export function isJogging(deck: DeckId) {
+  return jog[deck] !== null
 }
 
 export function getTrack(id: string | null) {
@@ -731,7 +776,6 @@ function forgetTracks(ids: Set<string>) {
   if (!ids.size) return
   for (const id of ids) {
     dropCachedAnalysis(id)
-    hotCueMemory.delete(id)
   }
   set((state) => ({ tracks: state.tracks.filter((t) => !ids.has(t.id)) }))
 }
@@ -1026,7 +1070,6 @@ export async function loadTrack(
     bpm: track.bpm,
     beatOffset: track.beatOffset ?? 0,
     cue: 0,
-    hotCues: hotCueMemory.get(trackId) ?? [null, null, null, null],
     filter: prev.filter,
   })
 
@@ -1160,28 +1203,6 @@ export function seekDeck(deck: DeckId, seconds: number) {
   if (!source) return
   scrub[deck] = null
   source.seek(seconds)
-}
-
-export function hotCue(deck: DeckId, index: number, mode: 'trigger' | 'clear') {
-  const source = runtime[deck].source
-  const d = get().decks[deck]
-  if (!source || !d.trackId) return
-  const hotCues = [...d.hotCues]
-  if (mode === 'clear') {
-    hotCues[index] = null
-  } else if (hotCues[index] === null) {
-    hotCues[index] = quantize(deck, source.getPosition(), 0.08)
-  } else {
-    resumeAudio()
-    seekDeck(deck, hotCues[index]!)
-    if (!source.isPlaying()) {
-      source.play()
-      patchDeck(deck, { playing: true })
-    }
-    return
-  }
-  hotCueMemory.set(d.trackId, hotCues)
-  patchDeck(deck, { hotCues })
 }
 
 function applyRate(deck: DeckId) {
@@ -1340,6 +1361,8 @@ let automixHold = false
 export function automixTick() {
   const state = get()
   if (!state.automix) return
+  // ジョグで盤面を押さえている間は、止まって見えても何もしない
+  if (DECK_IDS.some((deck) => jog[deck])) return
 
   const playing = DECK_IDS.filter((deck) => runtime[deck].source?.isPlaying())
 

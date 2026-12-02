@@ -134,6 +134,7 @@ type YtDjPlayer = YtPlayer & {
   loadVideoById: (videoId: string, startSeconds?: number) => void
   cueVideoById: (videoId: string, startSeconds?: number) => void
   pauseVideo: () => void
+  getVolume: () => number
   setPlaybackRate: (rate: number) => void
   getAvailablePlaybackRates: () => number[]
 }
@@ -250,6 +251,9 @@ export class YoutubeSource implements DeckSource {
     if (autoplay) {
       // すぐ再生：読み込みと同時に再生を始め、長さは取れ次第知らせる
       source.wantPlaying = true
+      // 前の曲の音量のまま鳴り出さないよう、ミキサーの音量を反映するまで消しておく
+      source.safe(() => player.mute(), undefined)
+      source.sentVolume = -1
       player.loadVideoById(videoId, 0)
       void source.waitForDuration()
     } else {
@@ -305,6 +309,8 @@ export class YoutubeSource implements DeckSource {
   private handleState(state: number) {
     if (this.destroyed) return
     if (this.priming) return
+    // 曲の読み込み・再生開始のタイミングで YouTube が音量を戻すことがあるので、必ず送り直す
+    if (state === YT_PLAYING || state === YT_BUFFERING) this.forceGain()
     if (state === YT_PLAYING && !this.duration) {
       this.setDuration(this.safe(() => this.player.getDuration(), 0))
     }
@@ -372,15 +378,35 @@ export class YoutubeSource implements DeckSource {
       if (volume <= 0) {
         this.player.mute()
       } else {
-        this.player.unMute()
+        // 先に音量を下げてからミュート解除（逆だと一瞬前の大きい音量で鳴る）
         this.player.setVolume(volume)
+        this.player.unMute()
       }
     }, undefined)
   }
 
+  private forceGain() {
+    if (this.priming || this.destroyed) return
+    this.sentVolume = -1
+    this.applyGain()
+  }
+
+  /**
+   * YouTube は音量を youtube.com 側に保存して共有するため、もう一方のデッキや曲の切り替えで
+   * 勝手に音量が変わることがある。実際の音量・ミュートを定期的に見て、ずれていたら直す
+   */
+  private watchdog = window.setInterval(() => {
+    if (this.priming || this.destroyed || this.sentVolume < 0) return
+    const muted = this.safe(() => this.player.isMuted(), false)
+    const volume = this.safe(() => this.player.getVolume(), this.sentVolume)
+    const wantMuted = this.sentVolume <= 0
+    if (muted !== wantMuted || (!wantMuted && Math.abs(volume - this.sentVolume) > 1)) this.forceGain()
+  }, 500)
+
   destroy() {
     this.destroyed = true
     this.wantPlaying = false
+    window.clearInterval(this.watchdog)
     // 後から読み込んだ別の曲のリスナーは消さない
     if (this.host.stateListener === this.listener) this.host.stateListener = null
     this.safe(() => this.player.pauseVideo(), undefined)

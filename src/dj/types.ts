@@ -39,7 +39,6 @@ export type DeckState = {
   bpm: number | null
   beatOffset: number
   cue: number
-  hotCues: (number | null)[]
   eq: Record<EqBand, number>
   kills: Record<EqBand, boolean>
   /** -1 (LPF) .. 0 (off) .. 1 (HPF) */
