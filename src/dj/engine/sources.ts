@@ -261,7 +261,7 @@ export class YoutubeSource implements DeckSource {
       source.safe(() => player.pauseVideo(), undefined)
       source.safe(() => player.seekTo(0, true), undefined)
       source.priming = false
-      source.applyGain()
+      // ミュートは解除しないまま返す。音量はミキサーの反映（setOutputGain）か再生（play）のときに初めて戻す
     }
     return source
   }

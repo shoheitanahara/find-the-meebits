@@ -60,12 +60,17 @@ export function Knob({
         className="relative cursor-ns-resize touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         style={{ width: size, height: size }}
         onPointerDown={(e) => {
-          if (disabled) return
+          if (disabled || e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
           drag.current = { y: e.clientY, value }
         }}
         onPointerMove={(e) => {
+          // ボタンを押したままのときだけ動かす（離したあとのホバーでは絶対に動かない）
           if (!drag.current) return
+          if (!(e.buttons & 1)) {
+            drag.current = null
+            return
+          }
           const delta = (drag.current.y - e.clientY) / (e.shiftKey ? 600 : 160)
           let next = drag.current.value + delta * (max - min)
           next = Math.max(min, Math.min(max, next))
@@ -74,6 +79,12 @@ export function Knob({
           onChange(next)
         }}
         onPointerUp={() => {
+          drag.current = null
+        }}
+        onPointerCancel={() => {
+          drag.current = null
+        }}
+        onLostPointerCapture={() => {
           drag.current = null
         }}
         onDoubleClick={() => !disabled && onChange(defaultValue)}
@@ -147,6 +158,7 @@ export function Fader({
   centerMark = false,
 }: FaderProps) {
   const trackRef = useRef<HTMLDivElement>(null)
+  const dragging = useRef(false)
   const vertical = orientation === 'vertical'
   let t = (value - min) / (max - min)
   if (vertical !== invert) t = 1 - t // vertical は上 = max が標準
@@ -175,11 +187,28 @@ export function Fader({
       className="relative shrink-0 cursor-pointer touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded"
       style={vertical ? { height: length, width: 28 } : { width: length, height: 28 }}
       onPointerDown={(e) => {
+        if (e.button !== 0) return
         e.currentTarget.setPointerCapture(e.pointerId)
+        dragging.current = true
         setFromPointer(e.clientX, e.clientY)
       }}
       onPointerMove={(e) => {
-        if (e.buttons & 1) setFromPointer(e.clientX, e.clientY)
+        // 押してドラッグしているあいだだけ動かす
+        if (!dragging.current) return
+        if (!(e.buttons & 1)) {
+          dragging.current = false
+          return
+        }
+        setFromPointer(e.clientX, e.clientY)
+      }}
+      onPointerUp={() => {
+        dragging.current = false
+      }}
+      onPointerCancel={() => {
+        dragging.current = false
+      }}
+      onLostPointerCapture={() => {
+        dragging.current = false
       }}
       onDoubleClick={() => defaultValue !== undefined && onChange(defaultValue)}
       onKeyDown={(e) => {
