@@ -1353,7 +1353,7 @@ export function automixTick() {
   const remaining = (duration - source.getPosition()) / (liveState.rate || 1)
   if (remaining > state.mixSeconds || !deckIsCued(incoming)) return
 
-  setVolume(incoming, Math.max(incomingState.volume, 0.85))
+  // 音量フェーダーなどには触らない。オートミックスが動かすのはクロスフェーダー（左右の振り）だけ
   runtime[incoming].source!.seek(incomingState.cue)
   playDeck(incoming)
   animateCrossfader(incoming === 'A' ? 0 : 1, Math.max(1, Math.min(state.mixSeconds, remaining)))

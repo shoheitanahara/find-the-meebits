@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderPlus, GripVertical, Loader2, Music2, Shuffle, Trash2, X, TvMinimalPlay } from 'lucide-react'
+import { FolderPlus, Search, GripVertical, Loader2, Music2, Shuffle, Trash2, X, TvMinimalPlay } from 'lucide-react'
 import {
   addLocalFiles,
   addYoutube,
@@ -17,6 +17,11 @@ import { formatTime, useDjCopy } from '../i18n'
 import { DECK_IDS, type DeckId, type Track } from '../types'
 import { DECK_ACCENT, TRACK_DRAG_TYPE } from './waveforms'
 import { AddToDeckButton, DeckMark } from './deckMarks'
+
+/** 検索用に文字をそろえる（全角英数→半角、大文字→小文字） */
+function normalizeSearch(text: string) {
+  return text.normalize('NFKC').toLowerCase()
+}
 
 function TrackArt({ track }: { track: Track }) {
   if (track.source === 'youtube' && track.videoId) {
@@ -77,7 +82,19 @@ export function Library() {
   const t = useDjCopy()
   const allTracks = useDjStore((s) => s.tracks)
   // プレイリストから削除済みで、A・B のリストにだけ残っている曲は表示しない
-  const tracks = allTracks.filter((track) => track.inLibrary !== false)
+  const libraryTracks = allTracks.filter((track) => track.inLibrary !== false)
+  // 文字検索（曲名・アーティスト・ファイル名。全角半角・大文字小文字は区別しない）
+  const [query, setQuery] = useState('')
+  const searchRef = useRef<HTMLInputElement>(null)
+  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean)
+  const tracks = terms.length
+    ? libraryTracks.filter((track) => {
+        const haystack = normalizeSearch(`${track.title} ${track.artist} ${track.fileName ?? ''}`)
+        return terms.every((term) => haystack.includes(term))
+      })
+    : libraryTracks
+  const filtering = terms.length > 0
+  const numberOf = new Map(libraryTracks.map((track, i) => [track.id, i + 1]))
   const decks = useDjStore((s) => s.decks)
   const automix = useDjStore((s) => s.automix)
   const queues = useDjStore((s) => s.queues)
@@ -94,6 +111,13 @@ export function Library() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedIds([])
+      // 「/」で検索欄へ（入力中は除く）
+      const el = document.activeElement as HTMLElement | null
+      const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      if (e.key === '/' && !typing) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -137,7 +161,9 @@ export function Library() {
       <div className="flex flex-wrap items-center gap-2 border-b border-white/5 p-3">
         <div className="mr-1 flex items-baseline gap-2">
           <h2 className="text-sm font-black tracking-wide text-white">{t.playlist}</h2>
-          <span className="text-xs text-white/40">{t.tracks(tracks.length)}</span>
+          <span className="text-xs text-white/40">
+            {filtering ? `${tracks.length} / ${t.tracks(libraryTracks.length)}` : t.tracks(libraryTracks.length)}
+          </span>
         </div>
         <input
           ref={fileInput}
@@ -175,7 +201,7 @@ export function Library() {
               type="button"
               title={b.label}
               aria-label={b.label}
-              disabled={!tracks.length}
+              disabled={!libraryTracks.length}
               onClick={b.onClick}
               className="flex h-9 w-9 items-center justify-center rounded-md bg-white/5 text-white/60 transition-transform duration-100 hover:bg-white/10 active:scale-90 disabled:opacity-30"
             >
@@ -209,11 +235,54 @@ export function Library() {
             {t.clearSelection}
           </button>
         </div>
-      ) : tracks.length > 1 ? (
-        <p className="border-b border-white/5 px-4 py-1 text-[10px] text-white/25">{t.selectHint}</p>
       ) : null}
 
-      {tracks.length === 0 ? (
+      {libraryTracks.length ? (
+        <div className="flex items-center gap-3 border-b border-white/5 px-3 py-1.5">
+          <div className="relative w-64 max-w-full">
+            <Search size={13} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-white/35" />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setQuery('')
+                  e.currentTarget.blur()
+                }
+              }}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              className="h-7 w-full rounded-md border border-white/10 bg-black/30 pl-7 pr-7 text-xs text-white placeholder:text-white/30 outline-none focus:border-white/30 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('')
+                  searchRef.current?.focus()
+                }}
+                aria-label={t.clearSearch}
+                title={t.clearSearch}
+                className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-white/40 hover:bg-white/10 hover:text-white/80"
+              >
+                <X size={12} />
+              </button>
+            ) : null}
+          </div>
+          {selection.length <= 1 && libraryTracks.length > 1 ? (
+            <p className="hidden truncate text-[10px] text-white/25 md:block">{t.selectHint}</p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {libraryTracks.length > 0 && tracks.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 p-8 text-center">
+          <p className="text-sm font-bold text-white/60">{t.noMatches}</p>
+          <p className="text-xs text-white/35">“{query.trim()}”</p>
+        </div>
+      ) : tracks.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
           <Music2 size={28} className="text-white/20" />
           <p className="text-sm font-bold text-white/70">{t.emptyLibrary}</p>
@@ -229,7 +298,14 @@ export function Library() {
             if (!dragIds) return
             e.preventDefault()
             e.stopPropagation()
-            moveTracks(dragIds, tracks[dropIndex ?? tracks.length]?.id ?? null)
+            // 検索で絞り込み中に末尾へ落としたら、絞り込み結果の最後の曲の直後へ（全体の末尾ではなく）
+            const target = dropIndex ?? tracks.length
+            let beforeId = tracks[target]?.id ?? null
+            if (!beforeId && filtering && tracks.length) {
+              const last = libraryTracks.findIndex((track) => track.id === tracks[tracks.length - 1].id)
+              beforeId = libraryTracks[last + 1]?.id ?? null
+            }
+            moveTracks(dragIds, beforeId)
             setDragIds(null)
             setDropIndex(null)
           }}
@@ -292,7 +368,9 @@ export function Library() {
                   <div className="absolute inset-x-2 -bottom-px h-0.5 rounded bg-white/70" />
                 ) : null}
                 <GripVertical size={14} className="shrink-0 cursor-grab text-white/20 group-hover:text-white/40" />
-                <span className="w-5 shrink-0 text-right font-mono text-[11px] text-white/30">{index + 1}</span>
+                <span className="w-5 shrink-0 text-right font-mono text-[11px] text-white/30">
+                  {numberOf.get(track.id) ?? index + 1}
+                </span>
                 <TrackArt track={track} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
