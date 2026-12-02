@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { BIN_RATE, getCachedAnalysis, type TrackAnalysis } from '../engine/analysis'
-import { getDeckPosition, getDeckSource, getTrack, seekDeck, useDjStore } from '../store'
+import { canSeek, endScrub, getDeckPosition, getDeckSource, getTrack, scrubDeck, useDjStore } from '../store'
 import type { DeckId } from '../types'
 
 export const DECK_ACCENT: Record<DeckId, string> = { A: '#4fd1ff', B: '#ffb547' }
@@ -167,20 +167,28 @@ export function ZoomWaveform({ deck, zoom }: { deck: DeckId; zoom: number }) {
       className="block h-full w-full cursor-grab touch-none active:cursor-grabbing"
       onPointerDown={(e) => {
         const source = getDeckSource(deck)
-        if (!source) return
+        // 曲の長さが分からないあいだは動かせない
+        if (!source || !canSeek(deck)) return
         e.currentTarget.setPointerCapture(e.pointerId)
         const wasPlaying = source.isPlaying()
         if (wasPlaying && source.kind === 'local') source.pause()
-        drag.current = { x: e.clientX, pos: source.getPosition(), wasPlaying }
+        drag.current = { x: e.clientX, pos: getDeckPosition(deck), wasPlaying }
       }}
       onPointerMove={(e) => {
         if (!drag.current) return
         const pps = 120 * zoomRef.current
-        seekDeck(deck, drag.current.pos - (e.clientX - drag.current.x) / pps)
+        scrubDeck(deck, drag.current.pos - (e.clientX - drag.current.x) / pps)
       }}
       onPointerUp={() => {
+        if (!drag.current) return
+        endScrub(deck)
         const source = getDeckSource(deck)
-        if (drag.current?.wasPlaying && source && !source.isPlaying()) source.play()
+        if (drag.current.wasPlaying && source?.kind === 'local' && !source.isPlaying()) source.play()
+        drag.current = null
+      }}
+      onPointerCancel={() => {
+        if (!drag.current) return
+        endScrub(deck)
         drag.current = null
       }}
     />
@@ -280,25 +288,39 @@ export function OverviewWaveform({ deck }: { deck: DeckId }) {
     return () => cancelAnimationFrame(raf)
   }, [deck, size])
 
+  // 曲の長さが分かるまでは触れない（位置が決められないため）
+  const seekable = useDjStore((s) => !s.decks[deck].loading && s.decks[deck].duration > 0)
+  const dragging = useRef(false)
+
   const seekFromEvent = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const d = useDjStore.getState().decks[deck]
     if (!d.duration) return
     const rect = e.currentTarget.getBoundingClientRect()
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    seekDeck(deck, ratio * d.duration)
+    scrubDeck(deck, ratio * d.duration)
+  }
+  const finish = () => {
+    if (!dragging.current) return
+    dragging.current = false
+    endScrub(deck)
   }
 
   return (
     <canvas
       ref={ref}
-      className="block h-full w-full cursor-pointer touch-none rounded"
+      aria-disabled={!seekable}
+      className={`block h-full w-full touch-none rounded ${seekable ? 'cursor-pointer' : 'cursor-not-allowed'}`}
       onPointerDown={(e) => {
+        if (!canSeek(deck)) return
         e.currentTarget.setPointerCapture(e.pointerId)
+        dragging.current = true
         seekFromEvent(e)
       }}
       onPointerMove={(e) => {
-        if (e.buttons & 1) seekFromEvent(e)
+        if (dragging.current) seekFromEvent(e)
       }}
+      onPointerUp={finish}
+      onPointerCancel={finish}
     />
   )
 }

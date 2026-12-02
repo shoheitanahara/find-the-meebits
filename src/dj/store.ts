@@ -424,7 +424,65 @@ export function getDeckSource(deck: DeckId) {
 }
 
 export function getDeckPosition(deck: DeckId) {
+  // ドラッグ中・シーク直後は、YouTube の現在位置が追いつくまで指で示した位置を出す
+  const preview = scrub[deck]
+  if (preview) return preview.position
   return runtime[deck].source?.getPosition() ?? 0
+}
+
+/* ------------------------------------------------------------------ */
+/* Scrub（位置バー・波形のドラッグ）                                     */
+/* ------------------------------------------------------------------ */
+
+type ScrubState = { position: number; lastSeekAt: number; releasedAt: number | null }
+const scrub: Record<DeckId, ScrubState | null> = { A: null, B: null }
+
+/** 曲の長さが分かっていて、位置を動かせるか */
+export function canSeek(deck: DeckId) {
+  const source = runtime[deck].source
+  const d = get().decks[deck]
+  return Boolean(source && !d.loading && d.duration > 0)
+}
+
+/** ドラッグ中の位置更新。ローカルはその場でシーク、YouTube は間引いて軽くシークし、表示は指に追従させる */
+export function scrubDeck(deck: DeckId, seconds: number) {
+  const source = runtime[deck].source
+  if (!source || !canSeek(deck)) return
+  const duration = get().decks[deck].duration
+  const position = Math.max(0, Math.min(duration - 0.05, seconds))
+  if (source.kind === 'local') {
+    source.seek(position)
+    return
+  }
+  const now = performance.now()
+  const state: ScrubState = { position, lastSeekAt: scrub[deck]?.lastSeekAt ?? 0, releasedAt: null }
+  if (now - state.lastSeekAt > 150) {
+    source.seek(position, false)
+    state.lastSeekAt = now
+  }
+  scrub[deck] = state
+}
+
+/** ドラッグを離したとき。YouTube は最後の位置に本番のシークをかけ、追いつくまで表示を保つ */
+export function endScrub(deck: DeckId) {
+  const state = scrub[deck]
+  const source = runtime[deck].source
+  if (!state || !source) {
+    scrub[deck] = null
+    return
+  }
+  source.seek(state.position, true)
+  state.releasedAt = performance.now()
+  const settle = () => {
+    if (scrub[deck] !== state) return
+    const actual = source.getPosition()
+    if (Math.abs(actual - state.position) < 0.75 || performance.now() - (state.releasedAt ?? 0) > 1500) {
+      scrub[deck] = null
+      return
+    }
+    window.setTimeout(settle, 80)
+  }
+  window.setTimeout(settle, 80)
 }
 
 export function getTrack(id: string | null) {
@@ -934,6 +992,7 @@ export async function loadTrack(
   clearPending(deck)
   ensureMixerSubscription()
   const rt = runtime[deck]
+  scrub[deck] = null
   const token = (rt.loadToken += 1)
   rt.source?.destroy()
   rt.source = null
@@ -1076,6 +1135,7 @@ export function toggleRepeat(deck: DeckId) {
 export function seekDeck(deck: DeckId, seconds: number) {
   const source = runtime[deck].source
   if (!source) return
+  scrub[deck] = null
   source.seek(seconds)
 }
 

@@ -9,7 +9,8 @@ export interface DeckSource {
   isPlaying(): boolean
   getPosition(): number
   getDuration(): number
-  seek(seconds: number): void
+  /** final=false はドラッグ中の途中経過（YouTube は軽いシークにする） */
+  seek(seconds: number, final?: boolean): void
   setRate(rate: number): void
   /** YouTube 用の最終出力音量 0..1（ローカルは Web Audio 側で処理するので無視） */
   setOutputGain(gain: number): void
@@ -242,20 +243,37 @@ export class YoutubeSource implements DeckSource {
     const host = ensureYtHost(key, container)
     const player = await host.ready
     const source = new YoutubeSource(host, player, onEnded, onTitle)
+    source.onDuration = onDuration ?? null
     source.listener = (state) => source.handleState(state)
     host.stateListener = source.listener
     if (autoplay) {
       // すぐ再生：読み込みと同時に再生を始め、長さは取れ次第知らせる
       source.wantPlaying = true
       player.loadVideoById(videoId, 0)
-      void source.waitForDuration().then(() => {
-        if (source.duration && !source.destroyed) onDuration?.(source.duration)
-      })
+      void source.waitForDuration()
     } else {
-      player.cueVideoById(videoId, 0)
+      // 待機（次の曲のセット）でも長さを先に知りたい。cue だけだと YouTube は長さを返さないことが多いので、
+      // 音を消して一瞬だけ読み込み再生 → 長さが取れたら止めて頭に戻す
+      source.priming = true
+      source.safe(() => player.mute(), undefined)
+      player.loadVideoById(videoId, 0)
       await source.waitForDuration()
+      source.safe(() => player.pauseVideo(), undefined)
+      source.safe(() => player.seekTo(0, true), undefined)
+      source.priming = false
+      source.applyGain()
     }
     return source
+  }
+
+  private onDuration: ((duration: number) => void) | null = null
+  /** 長さを取るための無音の読み込み中（このあいだの状態変化は無視する） */
+  private priming = false
+
+  private setDuration(duration: number) {
+    if (!(duration > 0) || duration === this.duration) return
+    this.duration = duration
+    if (!this.destroyed) this.onDuration?.(duration)
   }
 
   private listener: ((state: number) => void) | null = null
@@ -265,7 +283,7 @@ export class YoutubeSource implements DeckSource {
     for (let i = 0; i < 60; i += 1) {
       const d = this.safe(() => this.player.getDuration(), 0)
       if (d > 0) {
-        this.duration = d
+        this.setDuration(d)
         break
       }
       await new Promise((r) => window.setTimeout(r, 100))
@@ -284,8 +302,9 @@ export class YoutubeSource implements DeckSource {
 
   private handleState(state: number) {
     if (this.destroyed) return
+    if (this.priming) return
     if (state === YT_PLAYING && !this.duration) {
-      this.duration = this.safe(() => this.player.getDuration(), 0)
+      this.setDuration(this.safe(() => this.player.getDuration(), 0))
     }
     if (state === YT_ENDED && this.wantPlaying) {
       this.wantPlaying = false
@@ -294,7 +313,7 @@ export class YoutubeSource implements DeckSource {
   }
 
   getDuration() {
-    if (!this.duration) this.duration = this.safe(() => this.player.getDuration(), 0)
+    if (!this.duration) this.setDuration(this.safe(() => this.player.getDuration(), 0))
     return this.duration
   }
 
@@ -323,8 +342,11 @@ export class YoutubeSource implements DeckSource {
     this.safe(() => this.player.pauseVideo(), undefined)
   }
 
-  seek(seconds: number) {
-    this.safe(() => this.player.seekTo(Math.max(0, seconds), true), undefined)
+  seek(seconds: number, final = true) {
+    const max = this.duration ? this.duration - 0.25 : Infinity
+    const target = Math.max(0, Math.min(max, seconds))
+    // ドラッグ中は allowSeekAhead=false（読み込み済みの範囲で軽く動かす）、離したときに本番のシーク
+    this.safe(() => this.player.seekTo(target, final), undefined)
     if (!this.wantPlaying) this.safe(() => this.player.pauseVideo(), undefined)
   }
 
@@ -337,7 +359,7 @@ export class YoutubeSource implements DeckSource {
     this.applyGain()
   }
 
-  private applyGain() {
+  applyGain() {
     const volume = Math.round(Math.max(0, Math.min(1, this.gain)) * 100)
     this.safe(() => {
       if (volume <= 0) {
