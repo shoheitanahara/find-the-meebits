@@ -5,6 +5,7 @@ import {
   addYoutube,
   clearLibrary,
   findNextTrack,
+  hasUpcoming,
   loadTrack,
   moveTracks,
   removeTrack,
@@ -79,6 +80,7 @@ export function Library() {
   const decks = useDjStore((s) => s.decks)
   const automix = useDjStore((s) => s.automix)
   const queues = useDjStore((s) => s.queues)
+  const queueCurrent = useDjStore((s) => s.queueCurrent)
   const fileInput = useRef<HTMLInputElement>(null)
   const [dragIds, setDragIds] = useState<string[] | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
@@ -118,7 +120,7 @@ export function Library() {
   const liveDeck = DECK_IDS.find((deck) => decks[deck].playing) ?? null
   // オートミックスで次に流れる曲（各デッキのキューが空のときだけプレイリストから選ばれる）
   const nextId =
-    automix && !queues.A.length && !queues.B.length
+    automix && !hasUpcoming(queues.A, queueCurrent.A) && !hasUpcoming(queues.B, queueCurrent.B)
       ? findNextTrack(liveDeck ? decks[liveDeck].trackId : null)?.id ?? null
       : null
 

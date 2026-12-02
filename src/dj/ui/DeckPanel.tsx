@@ -11,6 +11,7 @@ import {
   moveQueueItem,
   pressCue,
   registerYoutubeContainer,
+  playDeck,
   removeFromQueue,
   setPitch,
   setPitchRange,
@@ -22,6 +23,7 @@ import { youtubeThumb } from '../engine/sources'
 import { formatTime, useDjCopy } from '../i18n'
 import type { DeckId } from '../types'
 import { Fader } from './controls'
+import { DeckMark } from './deckMarks'
 import { DECK_ACCENT, HOT_CUE_COLORS, OverviewWaveform, readDraggedTrackIds, TRACK_DRAG_TYPE } from './waveforms'
 
 const QUEUE_DRAG_TYPE = 'application/x-meebits-dj-queue'
@@ -101,6 +103,22 @@ function DeckQueue({ deck }: { deck: DeckId }) {
   const accent = DECK_ACCENT[deck]
   const pulse = useDjStore((s) => s.deckPulse[deck])
   const flashing = usePulseFlash(pulse)
+  const currentKey = useDjStore((s) => s.queueCurrent[deck])
+  const currentIndex = queue.findIndex((q) => q.key === currentKey)
+  const listRef = useRef<HTMLOListElement>(null)
+
+  /** その曲をデッキに読み込む。再生中なら切り替えてそのまま再生を続ける */
+  const loadNow = async (key: string) => {
+    const wasPlaying = playing
+    if ((await loadFromQueue(deck, key)) && wasPlaying) playDeck(deck)
+  }
+
+  // 今の曲が変わったら、その行が見えるところまでスクロール
+  useEffect(() => {
+    if (!currentKey) return
+    const row = listRef.current?.querySelector<HTMLElement>(`[data-key="${currentKey}"]`)
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [currentKey])
 
   return (
     <div
@@ -117,7 +135,7 @@ function DeckQueue({ deck }: { deck: DeckId }) {
           className="inline-block font-mono text-[10px] animate-[dj-pop_0.35s_ease-out]"
           style={{ color: flashing ? accent : 'rgba(255,255,255,0.35)' }}
         >
-          {queue.length}
+          {currentIndex >= 0 ? `${currentIndex + 1} / ${queue.length}` : queue.length}
         </span>
         <button
           type="button"
@@ -136,6 +154,7 @@ function DeckQueue({ deck }: { deck: DeckId }) {
         // 枠いっぱいまでリストを表示する（中身で枠が伸びないよう absolute で敷き詰める）
         <div className="relative min-h-[7.5rem] flex-1">
           <ol
+            ref={listRef}
             className="absolute inset-0 overflow-y-auto px-1 pb-1"
             onDragOver={(e) => {
               if (dragKey && e.dataTransfer.types.includes(QUEUE_DRAG_TYPE)) e.preventDefault()
@@ -152,9 +171,15 @@ function DeckQueue({ deck }: { deck: DeckId }) {
             {queue.map((item, index) => {
               const track = tracks.find((tr) => tr.id === item.trackId)
               if (!track) return null
+              const current = item.key === currentKey
               return (
                 <li
                   key={item.key}
+                  data-key={item.key}
+                  onDoubleClick={(e) => {
+                    if ((e.target as HTMLElement).closest('button')) return
+                    void loadNow(item.key)
+                  }}
                   draggable
                   onDragStart={(e) => {
                     setDragKey(item.key)
@@ -170,9 +195,11 @@ function DeckQueue({ deck }: { deck: DeckId }) {
                     const rect = e.currentTarget.getBoundingClientRect()
                     setDropIndex(e.clientY < rect.top + rect.height / 2 ? index : index + 1)
                   }}
-                  className={`group relative flex items-center gap-2 rounded px-1.5 py-1 hover:bg-white/[0.04] animate-[dj-slide-in_0.28s_ease-out] ${
+                  className={`group relative flex cursor-default select-none items-center gap-2 rounded px-1.5 py-1 hover:bg-white/[0.04] animate-[dj-slide-in_0.28s_ease-out] ${
                     dragKey === item.key ? 'opacity-30' : ''
                   }`}
+                  // 再生中（読み込み中）の曲はデッキの色で示す
+                  style={current ? { background: `${accent}1a`, boxShadow: `inset 2px 0 0 ${accent}` } : undefined}
                 >
                   {dragKey && dropIndex === index ? (
                     <div className="absolute inset-x-1 -top-px h-0.5 rounded bg-white/70" />
@@ -181,15 +208,24 @@ function DeckQueue({ deck }: { deck: DeckId }) {
                     <div className="absolute inset-x-1 -bottom-px h-0.5 rounded bg-white/70" />
                   ) : null}
                   <GripVertical size={12} className="shrink-0 cursor-grab text-white/20" />
-                  <span className="w-4 shrink-0 text-right font-mono text-[10px] text-white/30">{index + 1}</span>
+                  <span
+                    className="flex w-4 shrink-0 justify-end font-mono text-[10px]"
+                    style={{ color: current ? accent : 'rgba(255,255,255,0.3)' }}
+                  >
+                    {current ? <DeckMark deck={deck} spinning={playing} size={12} showLetter={false} /> : index + 1}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-white/85">{track.title}</div>
+                    <div
+                      className="truncate text-xs font-semibold"
+                      style={{ color: current ? '#fff' : 'rgba(255,255,255,0.85)' }}
+                    >
+                      {track.title}
+                    </div>
                     {track.artist ? <div className="truncate text-[10px] text-white/35">{track.artist}</div> : null}
                   </div>
                   <button
                     type="button"
-                    disabled={playing}
-                    onClick={() => void loadFromQueue(deck, item.key)}
+                    onClick={() => void loadNow(item.key)}
                     title={t.loadNow}
                     aria-label={t.loadNow}
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-white/40 hover:bg-white/10 hover:text-white disabled:opacity-0"
