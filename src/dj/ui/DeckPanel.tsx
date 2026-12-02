@@ -15,6 +15,8 @@ import {
   setPitchRange,
   switchToQueueItem,
   togglePlay,
+  transferQueueItem,
+  otherDeck,
   toggleRepeat,
   useDjStore,
 } from '../store'
@@ -28,6 +30,13 @@ import { useDragAutoScroll } from './useDragAutoScroll'
 import { DECK_ACCENT, OverviewWaveform, readDraggedTrackIds, TRACK_DRAG_TYPE } from './waveforms'
 
 const QUEUE_DRAG_TYPE = 'application/x-meebits-dj-queue'
+/** どのデッキのリストから持ってきたか（dragover 中は中身を読めないので、種類名で区別する） */
+const queueFromType = (deck: DeckId) => `application/x-meebits-dj-queue-from-${deck.toLowerCase()}`
+
+/** もう一方のデッキの NEXT リストからのドラッグか */
+function isTransferDrag(e: React.DragEvent, deck: DeckId) {
+  return e.dataTransfer.types.includes(queueFromType(otherDeck(deck)))
+}
 
 function useDeckClock(deck: DeckId) {
   const [pos, setPos] = useState(0)
@@ -166,11 +175,12 @@ function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: ()
             className="absolute inset-0 overflow-y-auto px-1 pb-1"
             onDragOver={(e) => {
               const reorder = Boolean(dragKey) && e.dataTransfer.types.includes(QUEUE_DRAG_TYPE)
-              const external = isExternalDrag(e)
+              const transfer = isTransferDrag(e, deck)
+              const external = isExternalDrag(e) || transfer
               if (!reorder && !external) return
               e.preventDefault()
               if (external) {
-                e.dataTransfer.dropEffect = 'copy'
+                e.dataTransfer.dropEffect = transfer ? 'move' : 'copy'
                 if (!incoming) setIncoming(true)
                 // 行の外（リストの下の余白）なら末尾に差し込む
                 if (e.target === e.currentTarget) setDropIndex(queue.length)
@@ -188,6 +198,17 @@ function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: ()
             onDrop={(e) => {
               autoScroll.stop()
               const at = dropIndex ?? queue.length
+              if (isTransferDrag(e, deck)) {
+                // もう一方のデッキのリストから、この位置へ移す
+                e.preventDefault()
+                e.stopPropagation()
+                setIncoming(false)
+                setDropIndex(null)
+                onExternalDrop?.()
+                const from = otherDeck(deck)
+                transferQueueItem(from, e.dataTransfer.getData(queueFromType(from)), deck, at)
+                return
+              }
               if (isExternalDrag(e)) {
                 // デッキ全体のドロップ（末尾に追加）には渡さず、この位置に差し込む
                 e.preventDefault()
@@ -226,6 +247,7 @@ function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: ()
                     setDragKey(item.key)
                     e.dataTransfer.effectAllowed = 'move'
                     e.dataTransfer.setData(QUEUE_DRAG_TYPE, item.key)
+                    e.dataTransfer.setData(queueFromType(deck), item.key)
                   }}
                   onDragEnd={() => {
                     autoScroll.stop()
@@ -233,7 +255,7 @@ function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: ()
                     setDropIndex(null)
                   }}
                   onDragOver={(e) => {
-                    if (!dragKey && !isExternalDrag(e)) return
+                    if (!dragKey && !isExternalDrag(e) && !isTransferDrag(e, deck)) return
                     const rect = e.currentTarget.getBoundingClientRect()
                     setDropIndex(e.clientY < rect.top + rect.height / 2 ? index : index + 1)
                   }}
@@ -315,8 +337,9 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
   const dragDepth = useRef(0)
 
   // プレイリストの曲（複数可）と、PC から直接ドラッグした音源ファイルを受け付ける
+  // もう一方のデッキの NEXT リストからのドラッグも受け付ける（移動）
   const isTrackDrag = (e: React.DragEvent) =>
-    e.dataTransfer.types.includes(TRACK_DRAG_TYPE) || e.dataTransfer.types.includes('Files')
+    e.dataTransfer.types.includes(TRACK_DRAG_TYPE) || e.dataTransfer.types.includes('Files') || isTransferDrag(e, deck)
 
   return (
     <section
@@ -339,7 +362,7 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
       onDragOver={(e) => {
         if (!isTrackDrag(e)) return
         e.preventDefault()
-        e.dataTransfer.dropEffect = 'copy'
+        e.dataTransfer.dropEffect = isTransferDrag(e, deck) ? 'move' : 'copy'
       }}
       onDrop={(e) => {
         if (!isTrackDrag(e)) return
@@ -348,6 +371,12 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
         e.stopPropagation()
         dragDepth.current = 0
         setDropActive(false)
+        if (isTransferDrag(e, deck)) {
+          // もう一方のデッキのリストから、このデッキのリストの末尾へ移す
+          const from = otherDeck(deck)
+          transferQueueItem(from, e.dataTransfer.getData(queueFromType(from)), deck, Infinity)
+          return
+        }
         const ids = e.dataTransfer.types.includes(TRACK_DRAG_TYPE)
           ? readDraggedTrackIds(e.dataTransfer.getData(TRACK_DRAG_TYPE))
           : addLocalFiles(Array.from(e.dataTransfer.files))

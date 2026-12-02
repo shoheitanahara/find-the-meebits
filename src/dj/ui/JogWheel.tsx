@@ -113,7 +113,8 @@ export function JogWheel({ deck, size = 136 }: { deck: DeckId; size?: number }) 
             color: '#12151c',
           }}
         >
-          <span className="translate-y-[30%] text-[10px]">{deck}</span>
+          {/* 中央の穴と重ならないよう、ラベルの下側に置く */}
+          <span className="absolute left-1/2 top-[62%] -translate-x-1/2 text-[10px] leading-none">{deck}</span>
         </div>
       </div>
     </div>

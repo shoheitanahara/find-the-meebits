@@ -988,6 +988,15 @@ export function moveQueueItem(deck: DeckId, key: string, toIndex: number) {
   })
 }
 
+/** もう一方のデッキのリストへ曲を移す（元のリストからは外し、移り先の index に差し込む） */
+export function transferQueueItem(from: DeckId, key: string, to: DeckId, index: number) {
+  if (from === to) return moveQueueItem(from, key, index)
+  const item = findQueueItem(from, key)
+  if (!item) return
+  removeFromQueue(from, key)
+  insertIntoQueue(to, [item.trackId], index)
+}
+
 function findQueueItem(deck: DeckId, key: string): QueueItem | null {
   return get().queues[deck].find((q) => q.key === key) ?? null
 }
