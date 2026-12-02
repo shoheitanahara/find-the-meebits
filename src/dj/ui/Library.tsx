@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderPlus, GripVertical, Loader2, Music2, Shuffle, RotateCcw, Trash2, X, TvMinimalPlay } from 'lucide-react'
+import { FolderPlus, GripVertical, Loader2, Music2, Shuffle, Trash2, X, TvMinimalPlay } from 'lucide-react'
 import {
   addLocalFiles,
   addYoutube,
@@ -9,8 +9,7 @@ import {
   loadTrack,
   moveTracks,
   removeTrack,
-  resetPlayed,
-  shuffleUnplayed,
+  shufflePlaylist,
   useDjStore,
 } from '../store'
 import { youtubeThumb } from '../engine/sources'
@@ -76,7 +75,9 @@ function YoutubeForm() {
 
 export function Library() {
   const t = useDjCopy()
-  const tracks = useDjStore((s) => s.tracks)
+  const allTracks = useDjStore((s) => s.tracks)
+  // プレイリストから削除済みで、A・B のリストにだけ残っている曲は表示しない
+  const tracks = allTracks.filter((track) => track.inLibrary !== false)
   const decks = useDjStore((s) => s.decks)
   const automix = useDjStore((s) => s.automix)
   const queues = useDjStore((s) => s.queues)
@@ -124,7 +125,7 @@ export function Library() {
       ? findNextTrack(liveDeck ? decks[liveDeck].trackId : null)?.id ?? null
       : null
 
-  const missingCount = tracks.filter((track) => track.status === 'missing').length
+  const missingCount = allTracks.filter((track) => track.status === 'missing').length
 
   const freeDeck = (): DeckId => {
     if (!decks.A.playing && !decks.B.playing) return decks.A.trackId && !decks.B.trackId ? 'B' : 'A'
@@ -160,8 +161,7 @@ export function Library() {
         <YoutubeForm />
         <div className="flex items-center gap-1">
           {[
-            { icon: <Shuffle size={14} />, label: t.shuffle, onClick: shuffleUnplayed },
-            { icon: <RotateCcw size={14} />, label: t.resetPlayed, onClick: resetPlayed },
+            { icon: <Shuffle size={14} />, label: t.shuffle, onClick: shufflePlaylist },
             {
               icon: <Trash2 size={14} />,
               label: t.clear,
@@ -229,7 +229,7 @@ export function Library() {
             if (!dragIds) return
             e.preventDefault()
             e.stopPropagation()
-            moveTracks(dragIds, dropIndex ?? tracks.length)
+            moveTracks(dragIds, tracks[dropIndex ?? tracks.length]?.id ?? null)
             setDragIds(null)
             setDropIndex(null)
           }}
@@ -275,7 +275,7 @@ export function Library() {
                   else void loadTrack(freeDeck(), track.id)
                 }}
                 className={`group relative flex select-none items-center gap-3 rounded-md px-2 py-1.5 transition-[background-color,transform] duration-100 hover:bg-white/[0.04] active:scale-[0.995] active:bg-white/[0.07] ${
-                  (track.played && !onDeck) || missing ? 'opacity-40' : ''
+                  missing ? 'opacity-40' : ''
                 } ${dragIds?.includes(track.id) ? 'opacity-30' : ''} ${selected ? 'ring-1 ring-inset ring-white/25' : ''}`}
                 style={
                   selected
@@ -334,7 +334,6 @@ export function Library() {
                     type="button"
                     title={t.remove}
                     aria-label={t.remove}
-                    disabled={onDeck !== null && decks[onDeck].playing}
                     onClick={() => removeTrack(track.id)}
                     className="flex h-7 w-7 items-center justify-center rounded text-white/30 hover:bg-white/10 hover:text-white/70 disabled:opacity-20"
                   >

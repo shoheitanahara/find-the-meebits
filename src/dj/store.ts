@@ -48,9 +48,13 @@ type DjState = {
   deckPending: Record<DeckId, string | null>
   /** キューに曲が入るたびに増える（デッキ側の「入った」演出用） */
   deckPulse: Record<DeckId, number>
-  /** いまデッキに読み込まれているキューの項目（キュー以外から読み込んだら null） */
+  /** 各リストの「今の曲」（最後にリストから取り出した項目）。次に流れるのはこの 1 つ下 */
   queueCurrent: Record<DeckId, string | null>
+  /** 各デッキに読み込まれている曲が、どのリストのどの項目か（リスト以外から読み込んだら null） */
+  deckFrom: Record<DeckId, QueueRef | null>
 }
+
+export type QueueRef = { list: DeckId; key: string }
 
 function createDeckState(): DeckState {
   return {
@@ -82,12 +86,20 @@ const STORAGE_KEY = 'meebits-dj:library:v1'
 
 type StoredTrack = Pick<
   Track,
-  'id' | 'source' | 'title' | 'artist' | 'videoId' | 'fileName' | 'fileSize' | 'duration' | 'bpm' | 'beatOffset' | 'played'
+  'id' | 'source' | 'title' | 'artist' | 'videoId' | 'fileName' | 'fileSize' | 'duration' | 'bpm' | 'beatOffset' | 'inLibrary'
 >
-type StoredLibrary = { tracks: StoredTrack[]; queues: Record<DeckId, QueueItem[]> }
+type StoredLibrary = {
+  tracks: StoredTrack[]
+  queues: Record<DeckId, QueueItem[]>
+  pointers?: Record<DeckId, string | null>
+}
 
-function loadStoredLibrary(): { tracks: Track[]; queues: Record<DeckId, QueueItem[]> } {
-  const empty = { tracks: [], queues: { A: [], B: [] } }
+function loadStoredLibrary(): {
+  tracks: Track[]
+  queues: Record<DeckId, QueueItem[]>
+  pointers: Record<DeckId, string | null>
+} {
+  const empty = { tracks: [], queues: { A: [], B: [] }, pointers: { A: null, B: null } }
   try {
     const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(STORAGE_KEY)
     if (!raw) return empty
@@ -98,14 +110,24 @@ function loadStoredLibrary(): { tracks: Track[]; queues: Record<DeckId, QueueIte
       status: t.source === 'local' ? 'missing' : 'ready',
     }))
     const ids = new Set(tracks.map((t) => t.id))
-    const queue = (deck: DeckId) => (data.queues?.[deck] ?? []).filter((q) => ids.has(q.trackId))
-    return { tracks, queues: { A: queue('A'), B: queue('B') } }
+    const queue = (deck: DeckId) =>
+      (data.queues?.[deck] ?? []).filter((q) => ids.has(q.trackId)).map((q) => ({ key: q.key, trackId: q.trackId }))
+    const queues = { A: queue('A'), B: queue('B') }
+    const pointer = (deck: DeckId) => {
+      const key = data.pointers?.[deck] ?? null
+      return key && queues[deck].some((q) => q.key === key) ? key : null
+    }
+    return { tracks, queues, pointers: { A: pointer('A'), B: pointer('B') } }
   } catch {
     return empty
   }
 }
 
-function saveLibrary(tracks: Track[], queues: Record<DeckId, QueueItem[]>) {
+function saveLibrary(
+  tracks: Track[],
+  queues: Record<DeckId, QueueItem[]>,
+  pointers: Record<DeckId, string | null>,
+) {
   try {
     const data: StoredLibrary = {
       tracks: tracks.map((t) => ({
@@ -119,9 +141,10 @@ function saveLibrary(tracks: Track[], queues: Record<DeckId, QueueItem[]>) {
         duration: t.duration,
         bpm: t.bpm,
         beatOffset: t.beatOffset,
-        played: t.played,
+        inLibrary: t.inLibrary,
       })),
       queues,
+      pointers,
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
   } catch (error) {
@@ -179,7 +202,7 @@ const storedSettings = loadStoredSettings()
 
 /* デッキにセットされている曲と位置 */
 const DECKS_KEY = 'meebits-dj:decks:v1'
-type DeckSlot = { trackId: string; position: number; cue: number; queueKey?: string | null }
+type DeckSlot = { trackId: string; position: number; cue: number; from?: QueueRef | null }
 
 function loadStoredDecks(): Record<DeckId, DeckSlot | null> {
   const slots: Record<DeckId, DeckSlot | null> = { A: null, B: null }
@@ -213,7 +236,8 @@ export const useDjStore = create<DjState>(() => ({
   youtubeImport: { status: 'idle', message: null },
   deckPending: { A: pendingSlots.A?.trackId ?? null, B: pendingSlots.B?.trackId ?? null },
   deckPulse: { A: 0, B: 0 },
-  queueCurrent: { A: pendingSlots.A?.queueKey ?? null, B: pendingSlots.B?.queueKey ?? null },
+  queueCurrent: storedLibrary.pointers,
+  deckFrom: { A: null, B: null },
 }))
 
 const get = () => useDjStore.getState()
@@ -285,7 +309,7 @@ function saveDeckSlots() {
         trackId: d.trackId,
         position: getDeckPosition(deck),
         cue: d.cue,
-        queueKey: get().queueCurrent[deck],
+        from: get().deckFrom[deck],
       }
     } else if (pendingSlots[deck]) {
       // まだ復元できていない（ファイル未接続など）曲はそのまま残す
@@ -301,7 +325,7 @@ function saveDeckSlots() {
 
 useDjStore.subscribe((state, prev) => {
   if (
-    state.queueCurrent !== prev.queueCurrent ||
+    state.deckFrom !== prev.deckFrom ||
     DECK_IDS.some(
       (deck) => state.decks[deck].trackId !== prev.decks[deck].trackId || state.decks[deck].cue !== prev.decks[deck].cue,
     )
@@ -332,7 +356,8 @@ async function restoreSlot(deck: DeckId) {
     return
   }
   if (track.status === 'missing') return
-  await loadTrack(deck, slot.trackId, slot.queueKey ?? null)
+  const from = slot.from && get().queues[slot.from.list].some((q) => q.key === slot.from!.key) ? slot.from : null
+  await loadTrack(deck, slot.trackId, from, { keepPointer: true })
   const source = runtime[deck].source
   if (source && get().decks[deck].trackId === slot.trackId) {
     patchDeck(deck, { cue: slot.cue })
@@ -347,12 +372,12 @@ export function restoreDecks() {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 useDjStore.subscribe((state, prev) => {
-  if (state.tracks === prev.tracks && state.queues === prev.queues) return
+  if (state.tracks === prev.tracks && state.queues === prev.queues && state.queueCurrent === prev.queueCurrent) return
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     saveTimer = null
-    const { tracks, queues } = get()
-    saveLibrary(tracks, queues)
+    const { tracks, queues, queueCurrent } = get()
+    saveLibrary(tracks, queues, queueCurrent)
   }, 300)
 })
 
@@ -378,11 +403,13 @@ type DeckRuntime = {
   ytContainer: HTMLElement | null
   /** 読み込みが終わったらすぐ再生する（再生中に曲を切り替えたとき） */
   autoplay: boolean
+  /** 読み込んで待機中（オートミックスで次にかける曲がスタンバイしている） */
+  cued: boolean
 }
 
 const runtime: Record<DeckId, DeckRuntime> = {
-  A: { source: null, loadToken: 0, ytContainer: null, autoplay: false },
-  B: { source: null, loadToken: 0, ytContainer: null, autoplay: false },
+  A: { source: null, loadToken: 0, ytContainer: null, autoplay: false, cued: false },
+  B: { source: null, loadToken: 0, ytContainer: null, autoplay: false, cued: false },
 }
 
 /** トラック ID ごとのホットキュー（デッキに読み直しても残す） */
@@ -493,7 +520,6 @@ export function addLocalFiles(files: Iterable<File>): string[] {
       bpm: null,
       beatOffset: null,
       status: 'pending',
-      played: false,
     })
   }
   if (!added.length && !relinked.size) return []
@@ -502,7 +528,8 @@ export function addLocalFiles(files: Iterable<File>): string[] {
     tracks: [
       ...state.tracks.map((t) => {
         const file = relinked.get(t.id)
-        return file ? { ...t, file, fileSize: file.size, status: 'pending' as const } : t
+        // 追加し直した曲はプレイリストにも戻す
+        return file ? { ...t, file, fileSize: file.size, status: 'pending' as const, inLibrary: true } : t
       }),
       ...added,
     ],
@@ -600,7 +627,6 @@ function youtubeTrack(videoId: string): Track {
     bpm: null,
     beatOffset: null,
     status: 'ready',
-    played: false,
   }
 }
 
@@ -634,30 +660,71 @@ export async function addYoutube(input: string) {
   }
 }
 
-export function removeTrack(id: string) {
+/** A・B のリストかデッキ（復元待ちを含む）で使われている曲 */
+function referencedTrackIds() {
+  const { queues, decks } = get()
+  const ids = new Set<string>()
   for (const deck of DECK_IDS) {
-    if (get().decks[deck].trackId === id || pendingSlots[deck]?.trackId === id) ejectDeck(deck)
+    for (const q of queues[deck]) ids.add(q.trackId)
+    if (decks[deck].trackId) ids.add(decks[deck].trackId!)
+    if (pendingSlots[deck]) ids.add(pendingSlots[deck]!.trackId)
   }
-  dropCachedAnalysis(id)
-  hotCueMemory.delete(id)
-  set((state) => ({
-    tracks: state.tracks.filter((t) => t.id !== id),
-    queues: {
-      A: state.queues.A.filter((q) => q.trackId !== id),
-      B: state.queues.B.filter((q) => q.trackId !== id),
-    },
-  }))
+  return ids
 }
 
-/** 複数の曲をまとめて toIndex（移動前のリスト基準）の位置へ移す。順番は今のプレイリスト順を保つ */
-export function moveTracks(ids: string[], toIndex: number) {
+function forgetTracks(ids: Set<string>) {
+  if (!ids.size) return
+  for (const id of ids) {
+    dropCachedAnalysis(id)
+    hotCueMemory.delete(id)
+  }
+  set((state) => ({ tracks: state.tracks.filter((t) => !ids.has(t.id)) }))
+}
+
+/**
+ * プレイリストから削除する。A・B のリストやデッキで使っている曲はそちらに残す
+ * （プレイリストからは見えなくなり、どこからも使われなくなった時点で消える）
+ */
+export function removeTracks(ids: string[]) {
+  const target = new Set(ids)
+  const referenced = referencedTrackIds()
+  set((state) => ({
+    tracks: state.tracks.map((t) => (target.has(t.id) && referenced.has(t.id) ? { ...t, inLibrary: false } : t)),
+  }))
+  forgetTracks(new Set([...target].filter((id) => !referenced.has(id))))
+}
+
+export function removeTrack(id: string) {
+  removeTracks([id])
+}
+
+/** プレイリストから消され、どこからも使われなくなった曲を片付ける */
+function pruneHiddenTracks() {
+  const referenced = referencedTrackIds()
+  forgetTracks(new Set(get().tracks.filter((t) => t.inLibrary === false && !referenced.has(t.id)).map((t) => t.id)))
+}
+
+useDjStore.subscribe((state, prev) => {
+  if (
+    state.queues !== prev.queues ||
+    DECK_IDS.some((deck) => state.decks[deck].trackId !== prev.decks[deck].trackId) ||
+    state.deckPending !== prev.deckPending
+  ) {
+    // 状態更新の途中で走らないよう、次のタスクで片付ける
+    window.setTimeout(pruneHiddenTracks, 0)
+  }
+})
+
+/** 複数の曲をまとめて beforeId の曲の前（null なら末尾）へ移す。順番は今のプレイリスト順を保つ */
+export function moveTracks(ids: string[], beforeId: string | null) {
   const moving = new Set(ids)
   set((state) => {
     const picked = state.tracks.filter((t) => moving.has(t.id))
     if (!picked.length) return state
-    const before = state.tracks.slice(0, toIndex).filter((t) => !moving.has(t.id))
-    const after = state.tracks.slice(toIndex).filter((t) => !moving.has(t.id))
-    return { tracks: [...before, ...picked, ...after] }
+    const rest = state.tracks.filter((t) => !moving.has(t.id))
+    const at = beforeId ? rest.findIndex((t) => t.id === beforeId) : -1
+    const index = at < 0 ? rest.length : at
+    return { tracks: [...rest.slice(0, index), ...picked, ...rest.slice(index)] }
   })
 }
 
@@ -678,28 +745,21 @@ export function moveTrack(fromId: string, toIndex: number) {
   })
 }
 
-export function shuffleUnplayed() {
+/** プレイリストの並びをシャッフルする */
+export function shufflePlaylist() {
   set((state) => {
-    const loaded = new Set(DECK_IDS.map((d) => state.decks[d].trackId))
-    const fixed = state.tracks.filter((t) => t.played || loaded.has(t.id))
-    const rest = state.tracks.filter((t) => !t.played && !loaded.has(t.id))
-    for (let i = rest.length - 1; i > 0; i -= 1) {
+    const tracks = [...state.tracks]
+    for (let i = tracks.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1))
-      ;[rest[i], rest[j]] = [rest[j], rest[i]]
+      ;[tracks[i], tracks[j]] = [tracks[j], tracks[i]]
     }
-    return { tracks: [...fixed, ...rest] }
+    return { tracks }
   })
 }
 
+/** プレイリストを空にする。A・B のリストとデッキにセットした曲はそのまま残す */
 export function clearLibrary() {
-  for (const deck of DECK_IDS) ejectDeck(deck)
-  for (const t of get().tracks) dropCachedAnalysis(t.id)
-  hotCueMemory.clear()
-  set({ tracks: [], queues: { A: [], B: [] }, queueCurrent: { A: null, B: null } })
-}
-
-export function resetPlayed() {
-  set((state) => ({ tracks: state.tracks.map((t) => ({ ...t, played: false })) }))
+  removeTracks(get().tracks.map((t) => t.id))
 }
 
 /* ------------------------------------------------------------------ */
@@ -715,8 +775,15 @@ function onSourceEnded(deck: DeckId, token: number) {
     playDeck(deck)
     return
   }
-  // オートミックス中は automixTick が次の曲を段取りする。それ以外はこのデッキのキューを続けて再生
-  if (!get().automix && firstPlayableQueueItem(deck)) void playNextFromQueue(deck)
+  // このデッキのリストの次へ。オートミックスでもう片方のデッキに引き継いだ（そちらが鳴っている）ときは進めない
+  const handedOver = get().automix && Boolean(runtime[otherDeck(deck)].source?.isPlaying())
+  if (!handedOver && firstPlayableQueueItem(deck)) void playNextFromQueue(deck)
+}
+
+/** A・B どちらのリストも使っていない（オートミックスはプレイリストを順に流す） */
+function queuesUnused() {
+  const { queues } = get()
+  return DECK_IDS.every((deck) => queues[deck].length === 0)
 }
 
 /* ------------------------------------------------------------------ */
@@ -771,7 +838,9 @@ export function removeFromQueue(deck: DeckId, key: string) {
       state.queueCurrent[deck] === key
         ? { ...state.queueCurrent, [deck]: index > 0 ? queue[index - 1].key : null }
         : state.queueCurrent
-    return { queues: { ...state.queues, [deck]: queue.filter((q) => q.key !== key) }, queueCurrent }
+    const deckFrom = { ...state.deckFrom }
+    for (const d of DECK_IDS) if (deckFrom[d]?.list === deck && deckFrom[d]?.key === key) deckFrom[d] = null
+    return { queues: { ...state.queues, [deck]: queue.filter((q) => q.key !== key) }, queueCurrent, deckFrom }
   })
 }
 
@@ -779,6 +848,10 @@ export function clearQueue(deck: DeckId) {
   set((state) => ({
     queues: { ...state.queues, [deck]: [] },
     queueCurrent: { ...state.queueCurrent, [deck]: null },
+    deckFrom: {
+      A: state.deckFrom.A?.list === deck ? null : state.deckFrom.A,
+      B: state.deckFrom.B?.list === deck ? null : state.deckFrom.B,
+    },
   }))
 }
 
@@ -798,15 +871,22 @@ function findQueueItem(deck: DeckId, key: string): QueueItem | null {
   return get().queues[deck].find((q) => q.key === key) ?? null
 }
 
-/** キューの曲（指定がなければ先頭）をデッキに読み込む */
-export async function loadFromQueue(deck: DeckId, key?: string, options: { autoplay?: boolean } = {}) {
-  const targetKey = key ?? firstPlayableQueueItem(deck)?.key
-  if (!targetKey || !isPlayable(getTrack(get().queues[deck].find((q) => q.key === targetKey)?.trackId ?? null))) {
-    return false
-  }
-  const item = findQueueItem(deck, targetKey)
-  if (item) await loadTrack(deck, item.trackId, item.key, options)
-  return Boolean(item)
+/**
+ * リスト（list）の曲をデッキ（target、省略時はリストと同じデッキ）に読み込む。
+ * key を省略したら「今の曲」の次。オートミックスでは A のリストの曲を B で流すこともある
+ */
+export async function loadFromQueue(
+  list: DeckId,
+  key?: string,
+  options: { autoplay?: boolean } = {},
+  target: DeckId = list,
+) {
+  const targetKey = key ?? firstPlayableQueueItem(list)?.key
+  if (!targetKey) return false
+  const item = findQueueItem(list, targetKey)
+  if (!item || !isPlayable(getTrack(item.trackId))) return false
+  await loadTrack(target, item.trackId, { list, key: item.key }, options)
+  return true
 }
 
 async function playNextFromQueue(deck: DeckId) {
@@ -815,8 +895,9 @@ async function playNextFromQueue(deck: DeckId) {
 
 export function ejectDeck(deck: DeckId) {
   clearPending(deck)
-  if (get().queueCurrent[deck]) set((state) => ({ queueCurrent: { ...state.queueCurrent, [deck]: null } }))
+  if (get().deckFrom[deck]) set((state) => ({ deckFrom: { ...state.deckFrom, [deck]: null } }))
   const rt = runtime[deck]
+  rt.cued = false
   rt.loadToken += 1
   rt.source?.destroy()
   rt.source = null
@@ -836,13 +917,19 @@ export function ejectDeck(deck: DeckId) {
 export async function loadTrack(
   deck: DeckId,
   trackId: string,
-  queueKey: string | null = null,
-  options: { autoplay?: boolean } = {},
+  from: QueueRef | null = null,
+  options: { autoplay?: boolean; keepPointer?: boolean } = {},
 ) {
   const track = getTrack(trackId)
   if (!track || track.status === 'missing') return
   runtime[deck].autoplay = Boolean(options.autoplay)
-  set((state) => ({ queueCurrent: { ...state.queueCurrent, [deck]: queueKey } }))
+  runtime[deck].cued = false
+  set((state) => ({
+    deckFrom: { ...state.deckFrom, [deck]: from },
+    // リストから読み込んだら、そのリストの「今の曲」を進める（リロード後の復元では動かさない）
+    queueCurrent:
+      from && !options.keepPointer ? { ...state.queueCurrent, [from.list]: from.key } : state.queueCurrent,
+  }))
   // 復元待ちはここで終わり（位置の復元が必要なら restoreSlot 側で行う）
   clearPending(deck)
   ensureMixerSubscription()
@@ -915,13 +1002,13 @@ export async function loadTrack(
     source.setRate(1)
     patchDeck(deck, { loading: false })
     applyMixer(get())
+    rt.cued = !rt.autoplay
     if (rt.autoplay) {
       // YouTube は読み込みと同時に再生を始めているので、play() は念押し。状態は必ず「再生中」に
       rt.autoplay = false
       resumeAudio()
       source.play()
       patchDeck(deck, { playing: true })
-      patchTrack(trackId, { played: true })
     }
   } catch (error) {
     console.warn('[dj] load failed', error)
@@ -952,9 +1039,8 @@ export function togglePlay(deck: DeckId) {
     patchDeck(deck, { playing: false })
   } else {
     source.play()
+    runtime[deck].cued = false
     patchDeck(deck, { playing: true })
-    const id = get().decks[deck].trackId
-    if (id) patchTrack(id, { played: true })
   }
 }
 
@@ -1008,7 +1094,6 @@ export function hotCue(deck: DeckId, index: number, mode: 'trigger' | 'clear') {
     if (!source.isPlaying()) {
       source.play()
       patchDeck(deck, { playing: true })
-      patchTrack(d.trackId, { played: true })
     }
     return
   }
@@ -1118,14 +1203,18 @@ export function findNextTrack(afterTrackId: string | null): Track | null {
   const { tracks, decks } = get()
   const loaded = new Set(DECK_IDS.map((d) => decks[d].trackId))
   const startIndex = afterTrackId ? tracks.findIndex((t) => t.id === afterTrackId) : -1
-  return tracks.slice(startIndex + 1).find((t) => !t.played && !loaded.has(t.id) && isPlayable(t)) ?? null
+  return (
+    tracks
+      .slice(startIndex + 1)
+      .find((t) => t.inLibrary !== false && !loaded.has(t.id) && isPlayable(t)) ?? null
+  )
 }
 
-function deckHasFreshTrack(deck: DeckId) {
+/** デッキに曲が読み込まれて待機中か（読み込み後、まだ再生ボタンが押されていない） */
+function deckIsCued(deck: DeckId) {
   const d = get().decks[deck]
   if (!d.trackId || d.loading || d.error || !runtime[deck].source) return false
-  const track = getTrack(d.trackId)
-  return Boolean(track && !track.played)
+  return runtime[deck].cued
 }
 
 /** 250ms ごとに呼ぶ。片方のデッキの残りが mixSeconds を切ったら、もう片方で次の曲をかけてクロスフェード */
@@ -1137,7 +1226,7 @@ export function automixTick() {
 
   if (playing.length === 0) {
     if (isCrossfading()) return
-    const ready = DECK_IDS.find((deck) => deckHasFreshTrack(deck))
+    const ready = DECK_IDS.find((deck) => deckIsCued(deck))
     if (ready) {
       playDeck(ready)
       animateCrossfader(ready === 'A' ? 0 : 1, 0.6)
@@ -1149,7 +1238,8 @@ export function automixTick() {
       void loadFromQueue(queued)
       return
     }
-    const next = findNextTrack(null)
+    // リストを使っているときは、リストに無い曲をデッキに勝手にセットしない
+    const next = queuesUnused() ? findNextTrack(null) : null
     if (next) void loadTrack('A', next.id)
     else set({ automix: false })
     return
@@ -1161,12 +1251,15 @@ export function automixTick() {
   const liveState = state.decks[live]
   const incomingState = state.decks[incoming]
 
-  // 次の曲を先読みしておく（そのデッキのキュー優先、空ならプレイリストの続き）
-  if (!incomingState.loading && !deckHasFreshTrack(incoming) && !incomingState.error) {
+  // 次の曲を先読みしておく。各デッキは自分のリストの曲だけを流す（A の曲が B に、B の曲が A に入ることはない）。
+  // 入ってくるデッキのリストが尽きていたらクロスフェードせず、今のデッキが自分のリストの次へ進む（onSourceEnded）。
+  // A・B どちらのリストも使っていないときだけ、プレイリストの続きを交互にかける
+  if (!incomingState.loading && !deckIsCued(incoming) && !incomingState.error) {
     if (firstPlayableQueueItem(incoming)) {
       void loadFromQueue(incoming)
       return
     }
+    if (!queuesUnused()) return
     const next = findNextTrack(liveState.trackId)
     if (next) void loadTrack(incoming, next.id)
     return
@@ -1179,7 +1272,7 @@ export function automixTick() {
   const duration = source.getDuration()
   if (!duration) return
   const remaining = (duration - source.getPosition()) / (liveState.rate || 1)
-  if (remaining > state.mixSeconds || !deckHasFreshTrack(incoming)) return
+  if (remaining > state.mixSeconds || !deckIsCued(incoming)) return
 
   setVolume(incoming, Math.max(incomingState.volume, 0.85))
   runtime[incoming].source!.seek(incomingState.cue)

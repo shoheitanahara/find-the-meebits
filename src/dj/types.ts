@@ -20,7 +20,8 @@ export type Track = {
   /** 最初の拍の位置（秒）。ビートグリッド表示に使う */
   beatOffset: number | null
   status: 'pending' | 'analyzing' | 'ready' | 'error' | 'missing'
-  played: boolean
+  /** false ならプレイリストからは削除済み（A・B のリストやデッキで使われている間だけ残している） */
+  inLibrary?: boolean
 }
 
 export type EqBand = 'high' | 'mid' | 'low'
