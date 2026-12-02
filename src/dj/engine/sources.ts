@@ -236,15 +236,29 @@ export class YoutubeSource implements DeckSource {
     videoId: string,
     onEnded: () => void,
     onTitle: (title: string, author: string) => void,
+    autoplay = false,
+    onDuration?: (duration: number) => void,
   ) {
     const host = ensureYtHost(key, container)
     const player = await host.ready
     const source = new YoutubeSource(host, player, onEnded, onTitle)
-    host.stateListener = (state) => source.handleState(state)
-    player.cueVideoById(videoId, 0)
-    await source.waitForDuration()
+    source.listener = (state) => source.handleState(state)
+    host.stateListener = source.listener
+    if (autoplay) {
+      // すぐ再生：読み込みと同時に再生を始め、長さは取れ次第知らせる
+      source.wantPlaying = true
+      player.loadVideoById(videoId, 0)
+      void source.waitForDuration().then(() => {
+        if (source.duration && !source.destroyed) onDuration?.(source.duration)
+      })
+    } else {
+      player.cueVideoById(videoId, 0)
+      await source.waitForDuration()
+    }
     return source
   }
+
+  private listener: ((state: number) => void) | null = null
 
   private async waitForDuration() {
     // cue 直後は duration が 0。メタデータが取れるまで少し待つ
@@ -338,7 +352,8 @@ export class YoutubeSource implements DeckSource {
   destroy() {
     this.destroyed = true
     this.wantPlaying = false
-    if (this.host.stateListener) this.host.stateListener = null
+    // 後から読み込んだ別の曲のリスナーは消さない
+    if (this.host.stateListener === this.listener) this.host.stateListener = null
     this.safe(() => this.player.pauseVideo(), undefined)
   }
 }

@@ -7,14 +7,13 @@ import {
   getDeckPosition,
   hotCue,
   jumpToStart,
-  loadFromQueue,
   moveQueueItem,
   pressCue,
   registerYoutubeContainer,
-  playDeck,
   removeFromQueue,
   setPitch,
   setPitchRange,
+  switchToQueueItem,
   togglePlay,
   toggleRepeat,
   useDjStore,
@@ -108,10 +107,7 @@ function DeckQueue({ deck }: { deck: DeckId }) {
   const listRef = useRef<HTMLOListElement>(null)
 
   /** その曲をデッキに読み込む。再生中なら切り替えてそのまま再生を続ける */
-  const loadNow = async (key: string) => {
-    const wasPlaying = playing
-    if ((await loadFromQueue(deck, key)) && wasPlaying) playDeck(deck)
-  }
+  const loadNow = (key: string) => switchToQueueItem(deck, key)
 
   // 今の曲が変わったら、その行が見えるところまでスクロール
   useEffect(() => {

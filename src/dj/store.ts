@@ -7,7 +7,13 @@ import {
   getAudioGraph,
   resumeAudio,
 } from './engine/audioGraph'
-import { analyzeBuffer, getCachedAnalysis, setCachedAnalysis, dropCachedAnalysis } from './engine/analysis'
+import {
+  analyzeBuffer,
+  getCachedAnalysis,
+  setCachedAnalysis,
+  dropCachedAnalysis,
+  type TrackAnalysis,
+} from './engine/analysis'
 import {
   LocalSource,
   YoutubeSource,
@@ -370,11 +376,13 @@ type DeckRuntime = {
   source: DeckSource | null
   loadToken: number
   ytContainer: HTMLElement | null
+  /** 読み込みが終わったらすぐ再生する（再生中に曲を切り替えたとき） */
+  autoplay: boolean
 }
 
 const runtime: Record<DeckId, DeckRuntime> = {
-  A: { source: null, loadToken: 0, ytContainer: null },
-  B: { source: null, loadToken: 0, ytContainer: null },
+  A: { source: null, loadToken: 0, ytContainer: null, autoplay: false },
+  B: { source: null, loadToken: 0, ytContainer: null, autoplay: false },
 }
 
 /** トラック ID ごとのホットキュー（デッキに読み直しても残す） */
@@ -528,10 +536,21 @@ async function decodeFile(file: File) {
   return ctx.decodeAudioData(data)
 }
 
-async function analyzeTrack(track: Track, decoded?: AudioBuffer) {
-  if (!track.file) return null
+/** 同じ曲の解析を二重に走らせない */
+const analysisInFlight = new Map<string, Promise<TrackAnalysis | null>>()
+
+function analyzeTrack(track: Track, decoded?: AudioBuffer): Promise<TrackAnalysis | null> {
   const cached = getCachedAnalysis(track.id)
-  if (cached) return cached
+  if (cached) return Promise.resolve(cached)
+  const running = analysisInFlight.get(track.id)
+  if (running) return running
+  const job = runAnalysis(track, decoded).finally(() => analysisInFlight.delete(track.id))
+  analysisInFlight.set(track.id, job)
+  return job
+}
+
+async function runAnalysis(track: Track, decoded?: AudioBuffer) {
+  if (!track.file) return null
   patchTrack(track.id, { status: 'analyzing' })
   try {
     const buffer = decoded ?? (await decodeFile(track.file))
@@ -780,18 +799,18 @@ function findQueueItem(deck: DeckId, key: string): QueueItem | null {
 }
 
 /** キューの曲（指定がなければ先頭）をデッキに読み込む */
-export async function loadFromQueue(deck: DeckId, key?: string) {
+export async function loadFromQueue(deck: DeckId, key?: string, options: { autoplay?: boolean } = {}) {
   const targetKey = key ?? firstPlayableQueueItem(deck)?.key
   if (!targetKey || !isPlayable(getTrack(get().queues[deck].find((q) => q.key === targetKey)?.trackId ?? null))) {
     return false
   }
   const item = findQueueItem(deck, targetKey)
-  if (item) await loadTrack(deck, item.trackId, item.key)
+  if (item) await loadTrack(deck, item.trackId, item.key, options)
   return Boolean(item)
 }
 
 async function playNextFromQueue(deck: DeckId) {
-  if (await loadFromQueue(deck)) playDeck(deck)
+  await loadFromQueue(deck, undefined, { autoplay: true })
 }
 
 export function ejectDeck(deck: DeckId) {
@@ -814,9 +833,15 @@ export function ejectDeck(deck: DeckId) {
   })
 }
 
-export async function loadTrack(deck: DeckId, trackId: string, queueKey: string | null = null) {
+export async function loadTrack(
+  deck: DeckId,
+  trackId: string,
+  queueKey: string | null = null,
+  options: { autoplay?: boolean } = {},
+) {
   const track = getTrack(trackId)
   if (!track || track.status === 'missing') return
+  runtime[deck].autoplay = Boolean(options.autoplay)
   set((state) => ({ queueCurrent: { ...state.queueCurrent, [deck]: queueKey } }))
   // 復元待ちはここで終わり（位置の復元が必要なら restoreSlot 側で行う）
   clearPending(deck)
@@ -846,14 +871,15 @@ export async function loadTrack(deck: DeckId, trackId: string, queueKey: string 
       const graph = getAudioGraph()
       const buffer = await decodeFile(track.file)
       if (rt.loadToken !== token) return
-      const analysis = getCachedAnalysis(track.id) ?? (await analyzeTrack(track, buffer))
-      if (rt.loadToken !== token) return
       source = new LocalSource(graph.ctx, buffer, graph.channels[deck].input, () => onSourceEnded(deck, token))
+      const analysis = getCachedAnalysis(track.id)
       patchDeck(deck, {
         duration: buffer.duration,
-        bpm: analysis?.bpm ?? null,
-        beatOffset: analysis?.beatOffset ?? 0,
+        bpm: analysis?.bpm ?? track.bpm ?? null,
+        beatOffset: analysis?.beatOffset ?? track.beatOffset ?? 0,
       })
+      // 解析（BPM・波形）は待たずに再生できるようにし、終わったら反映する
+      if (!analysis) void analyzeTrack(track, buffer)
     } else if (track.source === 'youtube' && track.videoId) {
       const container = rt.ytContainer
       if (!container) throw new Error('no-container')
@@ -865,6 +891,13 @@ export async function loadTrack(deck: DeckId, trackId: string, queueKey: string 
         (title, author) => {
           const current = getTrack(trackId)
           if (current && current.title.startsWith('YouTube · ')) patchTrack(trackId, { title, artist: author })
+        },
+        // すぐ再生するときは読み込みと同時に再生を始める（長さの取得を待たない）
+        rt.autoplay,
+        (duration) => {
+          if (rt.loadToken !== token) return
+          patchDeck(deck, { duration })
+          patchTrack(trackId, { duration })
         },
       )
       if (rt.loadToken !== token) {
@@ -882,11 +915,31 @@ export async function loadTrack(deck: DeckId, trackId: string, queueKey: string 
     source.setRate(1)
     patchDeck(deck, { loading: false })
     applyMixer(get())
+    if (rt.autoplay) {
+      // YouTube は読み込みと同時に再生を始めているので、play() は念押し。状態は必ず「再生中」に
+      rt.autoplay = false
+      resumeAudio()
+      source.play()
+      patchDeck(deck, { playing: true })
+      patchTrack(trackId, { played: true })
+    }
   } catch (error) {
     console.warn('[dj] load failed', error)
     if (rt.loadToken !== token) return
+    rt.autoplay = false
     patchDeck(deck, { loading: false, error: 'load' })
   }
+}
+
+/** デッキが再生中か、再生するつもりで次の曲を読み込み中か */
+export function isDeckLive(deck: DeckId) {
+  const rt = runtime[deck]
+  return Boolean(rt.source?.isPlaying()) || (rt.autoplay && get().decks[deck].loading)
+}
+
+/** キューの曲に切り替える。再生中ならそのまま再生を続け、停止中なら止まったまま */
+export function switchToQueueItem(deck: DeckId, key: string) {
+  return loadFromQueue(deck, key, { autoplay: isDeckLive(deck) })
 }
 
 export function togglePlay(deck: DeckId) {
