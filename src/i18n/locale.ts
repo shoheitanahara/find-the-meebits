@@ -84,6 +84,10 @@ export function getLocaleHomePath(
     return locale === 'ja' ? '/jp/jazz-bar' : '/jazz-bar'
   }
 
+  if (segments.includes('dj')) {
+    return locale === 'ja' ? '/jp/dj' : '/dj'
+  }
+
   if (segments.includes('shore-fishing')) {
     return locale === 'ja' ? '/jp/shore-fishing' : '/shore-fishing'
   }

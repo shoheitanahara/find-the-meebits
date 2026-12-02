@@ -21,6 +21,7 @@ AI エージェントが作業を中断・再開しても文脈を失わない�
 | `/shore-fishing` `/jp/shore-fishing` | `fishing` | Shore Fishing（孤島釣り） |
 | `/opensea-market` `/jp/opensea-market` | `opensea` | OpenSea Market（出品／直近売却を彫刻展示） |
 | `/meet-sergito` `/jp/meet-sergito` | `sergito` | Meet Sergito |
+| `/dj` `/jp/dj` | `dj` | Meebits DJ（2デッキ Web DJ。ローカル音源 / YouTube プレイリスト。Park 内に建物なし・`src/dj/`） |
 
 - ルート判定: `src/game/appEdition.ts`（`getAppEdition`）
 - Park 設計: **[parkDesigner.md](./parkDesigner.md)**（共通骨格・橋ゲート・カージナル導線）

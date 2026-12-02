@@ -21,6 +21,7 @@ import { JazzBarApp } from './jazzBar/JazzBarApp'
 import { ShoreFishingApp } from './shoreFishing/ShoreFishingApp'
 import { PhotoStudioApp } from './photoStudio/PhotoStudioApp'
 import { TopApp } from './top/TopApp'
+import { DjApp } from './dj/DjApp'
 import { TabPauseSystem } from './systems/TabPauseSystem'
 import { VenueBgmSystem } from './systems/VenueBgmSystem'
 import { GameTimerSystem } from './systems/GameTimerSystem'
@@ -250,6 +251,15 @@ export default function App() {
     return (
       <>
         <ShoreFishingApp />
+        <Analytics />
+      </>
+    )
+  }
+
+  if (edition === 'dj') {
+    return (
+      <>
+        <DjApp />
         <Analytics />
       </>
     )

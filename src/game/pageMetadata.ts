@@ -75,6 +75,10 @@ const metadata = {
       title: 'Shore Fishing | Meebits Park',
       description: 'Spot fish shadows, cast from the shore, and reel in your catch in 90 seconds.',
     },
+    dj: {
+      title: 'Meebits DJ | Meebits Park',
+      description: 'A two-deck web DJ booth. Load local tracks or a YouTube playlist, line them up, and mix.',
+    },
     pfp: {
       title: 'Photo Booth | Meebits Park',
       description: 'Shoot a clean square Meebit PFP and issue today’s visit pass with your park records.',
@@ -152,6 +156,10 @@ const metadata = {
     fishing: {
       title: 'ショアフィッシング | Meebits Park',
       description: '水面の影を見つけてキャスト。大きく沈んだらすぐ引け。90秒勝負。',
+    },
+    dj: {
+      title: 'Meebits DJ | Meebits Park',
+      description: '2デッキのWeb DJブース。ローカル音源やYouTubeプレイリストを並べてミックスしよう。',
     },
     pfp: {
       title: 'フォトブース | Meebits Park',

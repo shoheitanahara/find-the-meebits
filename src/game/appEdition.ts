@@ -19,6 +19,7 @@ export type AppEdition =
   | 'jazzBar'
   | 'fishing'
   | 'pfp'
+  | 'dj'
   | 'top'
 
 export function getPathSegments(pathname = typeof window !== 'undefined' ? window.location.pathname : '/') {
@@ -27,6 +28,9 @@ export function getPathSegments(pathname = typeof window !== 'undefined' ? windo
 
 export function getAppEdition(pathname = typeof window !== 'undefined' ? window.location.pathname : '/'): AppEdition {
   const segments = getPathSegments(pathname)
+  if (segments.includes('dj')) {
+    return 'dj'
+  }
   if (segments.includes('shore-fishing')) {
     return 'fishing'
   }
