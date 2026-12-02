@@ -788,6 +788,28 @@ export function enqueueMany(deck: DeckId, trackIds: string[]) {
   for (const id of trackIds) enqueue(deck, id)
 }
 
+/**
+ * デッキのリストの index の位置へ曲を差し込む（プレイリストからリストの途中へドロップしたとき）。
+ * 「今の曲」の印は項目に付いているので、上に差し込んでも次に流れる曲はずれない。
+ * デッキが空なら、差し込んだ最初の曲をそのまま読み込む
+ */
+export function insertIntoQueue(deck: DeckId, trackIds: string[], index: number) {
+  const items = trackIds.filter((id) => getTrack(id)).map((trackId) => ({ key: newId('q'), trackId }))
+  if (!items.length) return
+  set((state) => {
+    const queue = [...state.queues[deck]]
+    queue.splice(Math.max(0, Math.min(queue.length, index)), 0, ...items)
+    return {
+      queues: { ...state.queues, [deck]: queue },
+      deckPulse: { ...state.deckPulse, [deck]: state.deckPulse[deck] + 1 },
+    }
+  })
+  if (deckIsIdle(deck)) {
+    const first = items.find((item) => isPlayable(getTrack(item.trackId)))
+    if (first) void loadFromQueue(deck, first.key)
+  }
+}
+
 export function moveTrack(fromId: string, toIndex: number) {
   set((state) => {
     const tracks = [...state.tracks]

@@ -17,6 +17,7 @@ import { formatTime, useDjCopy } from '../i18n'
 import { DECK_IDS, type DeckId, type Track } from '../types'
 import { DECK_ACCENT, TRACK_DRAG_TYPE } from './waveforms'
 import { AddToDeckButton, DeckMark } from './deckMarks'
+import { useDragAutoScroll } from './useDragAutoScroll'
 
 /** 検索用に文字をそろえる（全角英数→半角、大文字→小文字） */
 function normalizeSearch(text: string) {
@@ -100,6 +101,7 @@ export function Library() {
   const queues = useDjStore((s) => s.queues)
   const queueCurrent = useDjStore((s) => s.queueCurrent)
   const fileInput = useRef<HTMLInputElement>(null)
+  const autoScroll = useDragAutoScroll<HTMLOListElement>()
   const [dragIds, setDragIds] = useState<string[] | null>(null)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   // 複数選択（プレイリスト順で扱う）
@@ -290,11 +292,17 @@ export function Library() {
         </div>
       ) : (
         <ol
+          ref={autoScroll.ref}
           className="min-h-0 flex-1 overflow-y-auto p-1.5"
           onDragOver={(e) => {
-            if (dragIds) e.preventDefault()
+            if (!dragIds) return
+            e.preventDefault()
+            // 並べ替えのドラッグ中、上下の端へ寄せると自動でスクロール
+            autoScroll.onDragOver(e)
           }}
+          onDragLeave={autoScroll.onDragLeave}
           onDrop={(e) => {
+            autoScroll.stop()
             if (!dragIds) return
             e.preventDefault()
             e.stopPropagation()
@@ -337,6 +345,7 @@ export function Library() {
                   }
                 }}
                 onDragEnd={() => {
+                  autoScroll.stop()
                   setDragIds(null)
                   setDropIndex(null)
                 }}

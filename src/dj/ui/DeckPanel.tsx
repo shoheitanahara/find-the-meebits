@@ -3,6 +3,7 @@ import { Disc3, GripVertical, Pause, Play, Repeat1, SkipBack, Trash2, Upload, X 
 import {
   clearQueue,
   addLocalFiles,
+  insertIntoQueue,
   enqueueMany,
   getDeckPosition,
   hotCue,
@@ -23,6 +24,7 @@ import { formatTime, useDjCopy } from '../i18n'
 import type { DeckId } from '../types'
 import { Fader } from './controls'
 import { DeckMark } from './deckMarks'
+import { useDragAutoScroll } from './useDragAutoScroll'
 import { DECK_ACCENT, HOT_CUE_COLORS, OverviewWaveform, readDraggedTrackIds, TRACK_DRAG_TYPE } from './waveforms'
 
 const QUEUE_DRAG_TYPE = 'application/x-meebits-dj-queue'
@@ -92,19 +94,29 @@ function usePulseFlash(pulse: number, ms = 500) {
   return flashing
 }
 
-function DeckQueue({ deck }: { deck: DeckId }) {
+/** プレイリストの曲・PC の音源ファイルのドラッグか（リスト内の並べ替えではない） */
+function isExternalDrag(e: React.DragEvent) {
+  const types = e.dataTransfer.types
+  return types.includes(TRACK_DRAG_TYPE) || types.includes('Files')
+}
+
+function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: () => void }) {
   const t = useDjCopy()
   const queue = useDjStore((s) => s.queues[deck])
   const tracks = useDjStore((s) => s.tracks)
   const playing = useDjStore((s) => s.decks[deck].playing)
   const [dragKey, setDragKey] = useState<string | null>(null)
+  // プレイリストの曲や音源ファイルを、リストの上でドラッグしている（ドロップした位置に差し込む）
+  const [incoming, setIncoming] = useState(false)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   const accent = DECK_ACCENT[deck]
   const pulse = useDjStore((s) => s.deckPulse[deck])
   const flashing = usePulseFlash(pulse)
   const currentKey = useDjStore((s) => s.queueCurrent[deck])
   const currentIndex = queue.findIndex((q) => q.key === currentKey)
-  const listRef = useRef<HTMLOListElement>(null)
+  // 並べ替えのドラッグ中、枠の上下の端へ寄せると自動でスクロール
+  const autoScroll = useDragAutoScroll<HTMLOListElement>()
+  const listRef = autoScroll.ref
 
   /** その曲をデッキに読み込む。再生中なら切り替えてそのまま再生を続ける */
   const loadNow = (key: string) => switchToQueueItem(deck, key)
@@ -153,13 +165,46 @@ function DeckQueue({ deck }: { deck: DeckId }) {
             ref={listRef}
             className="absolute inset-0 overflow-y-auto px-1 pb-1"
             onDragOver={(e) => {
-              if (dragKey && e.dataTransfer.types.includes(QUEUE_DRAG_TYPE)) e.preventDefault()
+              const reorder = Boolean(dragKey) && e.dataTransfer.types.includes(QUEUE_DRAG_TYPE)
+              const external = isExternalDrag(e)
+              if (!reorder && !external) return
+              e.preventDefault()
+              if (external) {
+                e.dataTransfer.dropEffect = 'copy'
+                if (!incoming) setIncoming(true)
+                // 行の外（リストの下の余白）なら末尾に差し込む
+                if (e.target === e.currentTarget) setDropIndex(queue.length)
+              }
+              autoScroll.onDragOver(e)
+            }}
+            onDragLeave={(e) => {
+              autoScroll.onDragLeave(e)
+              if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return
+              if (incoming) {
+                setIncoming(false)
+                setDropIndex(null)
+              }
             }}
             onDrop={(e) => {
+              autoScroll.stop()
+              const at = dropIndex ?? queue.length
+              if (isExternalDrag(e)) {
+                // デッキ全体のドロップ（末尾に追加）には渡さず、この位置に差し込む
+                e.preventDefault()
+                e.stopPropagation()
+                setIncoming(false)
+                setDropIndex(null)
+                onExternalDrop?.()
+                const ids = e.dataTransfer.types.includes(TRACK_DRAG_TYPE)
+                  ? readDraggedTrackIds(e.dataTransfer.getData(TRACK_DRAG_TYPE))
+                  : addLocalFiles(Array.from(e.dataTransfer.files))
+                insertIntoQueue(deck, ids, at)
+                return
+              }
               if (!dragKey || !e.dataTransfer.types.includes(QUEUE_DRAG_TYPE)) return
               e.preventDefault()
               e.stopPropagation()
-              moveQueueItem(deck, dragKey, dropIndex ?? queue.length)
+              moveQueueItem(deck, dragKey, at)
               setDragKey(null)
               setDropIndex(null)
             }}
@@ -183,11 +228,12 @@ function DeckQueue({ deck }: { deck: DeckId }) {
                     e.dataTransfer.setData(QUEUE_DRAG_TYPE, item.key)
                   }}
                   onDragEnd={() => {
+                    autoScroll.stop()
                     setDragKey(null)
                     setDropIndex(null)
                   }}
                   onDragOver={(e) => {
-                    if (!dragKey) return
+                    if (!dragKey && !isExternalDrag(e)) return
                     const rect = e.currentTarget.getBoundingClientRect()
                     setDropIndex(e.clientY < rect.top + rect.height / 2 ? index : index + 1)
                   }}
@@ -197,11 +243,17 @@ function DeckQueue({ deck }: { deck: DeckId }) {
                   // 再生中（読み込み中）の曲はデッキの色で示す
                   style={current ? { background: `${accent}1a`, boxShadow: `inset 2px 0 0 ${accent}` } : undefined}
                 >
-                  {dragKey && dropIndex === index ? (
-                    <div className="absolute inset-x-1 -top-px h-0.5 rounded bg-white/70" />
+                  {(dragKey || incoming) && dropIndex === index ? (
+                    <div
+                      className="absolute inset-x-1 -top-px h-0.5 rounded"
+                      style={{ background: incoming ? accent : 'rgba(255,255,255,0.7)' }}
+                    />
                   ) : null}
-                  {dragKey && dropIndex === index + 1 && index === queue.length - 1 ? (
-                    <div className="absolute inset-x-1 -bottom-px h-0.5 rounded bg-white/70" />
+                  {(dragKey || incoming) && dropIndex === index + 1 && index === queue.length - 1 ? (
+                    <div
+                      className="absolute inset-x-1 -bottom-px h-0.5 rounded"
+                      style={{ background: incoming ? accent : 'rgba(255,255,255,0.7)' }}
+                    />
                   ) : null}
                   <GripVertical size={12} className="shrink-0 cursor-grab text-white/20" />
                   <span
@@ -464,7 +516,14 @@ export function DeckPanel({ deck }: { deck: DeckId }) {
           </div>
         </div>
 
-        <DeckQueue deck={deck} />
+        <DeckQueue
+          deck={deck}
+          onExternalDrop={() => {
+            // リストの途中に差し込んだときは、デッキ全体のドロップ表示もここで消す
+            dragDepth.current = 0
+            setDropActive(false)
+          }}
+        />
       </div>
 
       {dropActive ? (
