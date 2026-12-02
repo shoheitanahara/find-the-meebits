@@ -215,6 +215,7 @@ export class YoutubeSource implements DeckSource {
   private wantPlaying = false
   private duration = 0
   private gain = 1
+  sentVolume = -1
   private destroyed = false
   private onEnded: () => void
   private onTitle: (title: string, author: string) => void
@@ -261,6 +262,7 @@ export class YoutubeSource implements DeckSource {
       source.safe(() => player.pauseVideo(), undefined)
       source.safe(() => player.seekTo(0, true), undefined)
       source.priming = false
+      source.sentVolume = -1
       // ミュートは解除しないまま返す。音量はミキサーの反映（setOutputGain）か再生（play）のときに初めて戻す
     }
     return source
@@ -356,11 +358,16 @@ export class YoutubeSource implements DeckSource {
 
   setOutputGain(gain: number) {
     this.gain = gain
+    // 長さ取得中（ミュートで仮再生中）は鳴らさない。値だけ覚えて後で反映
+    if (this.priming) return
+    // 同じ音量なら送らない（iframe への連続した postMessage はノイズ・もたつきの元）
+    if (Math.round(Math.max(0, Math.min(1, gain)) * 100) === this.sentVolume) return
     this.applyGain()
   }
 
   applyGain() {
     const volume = Math.round(Math.max(0, Math.min(1, this.gain)) * 100)
+    this.sentVolume = volume
     this.safe(() => {
       if (volume <= 0) {
         this.player.mute()

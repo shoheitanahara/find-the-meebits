@@ -1243,15 +1243,18 @@ export function setMaster(value: number) {
 /* ------------------------------------------------------------------ */
 
 /**
- * クロスフェードのタイマー。requestAnimationFrame は別タブを見ていると完全に止まり、
- * フェードが途中で固まって無音になるため、経過時間ベースの setInterval で進める
- * （裏タブでは 1 秒刻みに間引かれても、時間どおりに最後まで進む）
+ * クロスフェード。表示中は requestAnimationFrame で滑らかに動かす。
+ * 別タブ（非表示）のときはタイマーが間引かれて音量がガタガタ跳ね、ノイズの元になるため、
+ * 細かく動かさずに一気に最後の位置へ切り替える（安定性優先）。
  */
-let fadeTimer = 0
+let fadeRaf = 0
+let fadeActive = false
+let fadeTarget = 0
 
 function stopCrossfade() {
-  if (fadeTimer) window.clearInterval(fadeTimer)
-  fadeTimer = 0
+  if (fadeRaf) cancelAnimationFrame(fadeRaf)
+  fadeRaf = 0
+  fadeActive = false
 }
 
 export function setCrossfader(value: number, fromUser = true) {
@@ -1262,21 +1265,38 @@ export function setCrossfader(value: number, fromUser = true) {
 
 export function animateCrossfader(target: number, seconds: number) {
   stopCrossfade()
+  if (document.hidden) {
+    set({ crossfader: target })
+    return
+  }
   const from = get().crossfader
   const start = performance.now()
   const duration = Math.max(0.2, seconds) * 1000
+  fadeActive = true
+  fadeTarget = target
   const step = () => {
+    if (!fadeActive) return
     const t = Math.min(1, (performance.now() - start) / duration)
     const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
     set({ crossfader: from + (target - from) * eased })
     if (t >= 1) stopCrossfade()
+    else fadeRaf = requestAnimationFrame(step)
   }
-  fadeTimer = window.setInterval(step, 30)
   step()
 }
 
+// rAF は非表示で止まるので、別タブへ移った瞬間に最後の位置へ切り替える
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !fadeActive) return
+    const target = fadeTarget
+    stopCrossfade()
+    set({ crossfader: target })
+  })
+}
+
 export function isCrossfading() {
-  return fadeTimer !== 0
+  return fadeActive
 }
 
 export function setAutomix(on: boolean) {
