@@ -17,13 +17,16 @@ import { DECK_IDS, type DeckId } from './types'
 import { DeckPanel } from './ui/DeckPanel'
 import { Library } from './ui/Library'
 import { Mixer } from './ui/Mixer'
+import { SfxPads } from './ui/SfxPads'
 import { DECK_ACCENT, ZoomWaveform } from './ui/waveforms'
 
 const ZOOM_STEPS = [0.35, 0.5, 0.75, 1, 1.5, 2, 3]
 
 function isTypingTarget(target: EventTarget | null) {
   const el = target as HTMLElement | null
-  return Boolean(el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable))
+  return Boolean(
+    el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable),
+  )
 }
 
 function useKeyboardShortcuts() {
@@ -158,7 +161,7 @@ export function DjApp() {
     <main className="fixed inset-0 overflow-y-auto bg-[#0b0d12] text-white [color-scheme:dark]">
       <style>{DJ_KEYFRAMES}</style>
       <div className="mx-auto flex min-h-full max-w-[1680px] flex-col gap-3 p-3">
-        <header className="flex items-center gap-3">
+        <header className="relative z-30 flex items-center gap-3">
           {/* 他の UI と同じ書体（字間は詰めずに標準）。Meebits はデッキ A、DJ はデッキ B の色 */}
           <h1 className="flex items-baseline gap-1.5 text-base font-black tracking-normal">
             <span style={{ color: DECK_ACCENT.A }}>Meebits</span>
@@ -191,19 +194,22 @@ export function DjApp() {
           </div>
         </header>
 
-        {/* 拡大波形（A / B を上下に並べて拍を目で合わせる） */}
-        <div className="overflow-hidden rounded-xl border border-white/5">
-          {DECK_IDS.map((deck) => (
-            <div key={deck} className="relative h-16 border-b border-white/5 last:border-b-0 sm:h-20">
-              <span
-                className="pointer-events-none absolute left-2 top-1.5 z-10 text-[10px] font-black"
-                style={{ color: DECK_ACCENT[deck] }}
-              >
-                {deck}
-              </span>
-              <ZoomWaveform deck={deck} zoom={zoom} />
-            </div>
-          ))}
+        {/* 拡大波形（A / B を上下に並べて拍を目で合わせる）＋右に効果音パッド */}
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <div className="min-w-0 flex-1 overflow-hidden rounded-xl border border-white/5">
+            {DECK_IDS.map((deck) => (
+              <div key={deck} className="relative h-16 border-b border-white/5 last:border-b-0 sm:h-20">
+                <span
+                  className="pointer-events-none absolute left-2 top-1.5 z-10 text-[10px] font-black"
+                  style={{ color: DECK_ACCENT[deck] }}
+                >
+                  {deck}
+                </span>
+                <ZoomWaveform deck={deck} zoom={zoom} />
+              </div>
+            ))}
+          </div>
+          <SfxPads />
         </div>
 
         <div className="flex flex-col gap-3 xl:flex-row">

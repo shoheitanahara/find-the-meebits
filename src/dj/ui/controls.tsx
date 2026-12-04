@@ -17,6 +17,8 @@ type KnobProps = {
   bipolar?: boolean
   disabled?: boolean
   size?: number
+  /** 見た目のラベルを出さない（aria-label には使う） */
+  hideLabel?: boolean
   children?: ReactNode
 }
 
@@ -31,6 +33,7 @@ export function Knob({
   bipolar = false,
   disabled = false,
   size = 40,
+  hideLabel = false,
   children,
 }: KnobProps) {
   const drag = useRef<{ y: number; value: number } | null>(null)
@@ -117,10 +120,12 @@ export function Knob({
           <div className="absolute left-1/2 top-[3px] h-[35%] w-[2px] -translate-x-1/2 rounded bg-white/85" />
         </div>
       </div>
-      <div className="flex items-center gap-1 text-[9px] font-bold tracking-[0.12em] text-white/45">
-        {label}
-        {children}
-      </div>
+      {hideLabel ? null : (
+        <div className="flex items-center gap-1 text-[9px] font-bold tracking-[0.12em] text-white/45">
+          {label}
+          {children}
+        </div>
+      )}
     </div>
   )
 }
