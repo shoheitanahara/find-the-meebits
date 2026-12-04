@@ -12,15 +12,16 @@ import { getAudioGraph, resumeAudio } from './engine/audioGraph'
 export const SFX_PAD_COUNT = 8
 
 /** デフォルトの 8 パッド（public/audio/dj-sfx/）。src が無いパッドは空き（画面から音を入れる） */
-export const DEFAULT_SFX_PADS: { name: string; src?: string }[] = [
+/** normalize: false のパッドは音量の補正をかけず、元の大きさのまま鳴らす */
+export const DEFAULT_SFX_PADS: { name: string; src?: string; normalize?: boolean }[] = [
   { name: 'Jump', src: '/audio/dj-sfx/jump.mp3' },
-  { name: 'Wa', src: '/audio/dj-sfx/wa.mp3' },
+  { name: 'Wa', src: '/audio/dj-sfx/wa.mp3', normalize: false },
   { name: 'Coin', src: '/audio/dj-sfx/coin.mp3' },
   { name: 'Yahoo', src: '/audio/dj-sfx/yahoo.mp3' },
-  { name: 'Power Up', src: '/audio/dj-sfx/power-up.mp3' },
+  { name: 'Here We Go', src: '/audio/dj-sfx/here-we-go.mp3' },
+  { name: 'Yoshi', src: '/audio/dj-sfx/yoshi.mp3' },
   { name: 'Level Up', src: '/audio/dj-sfx/level-up.mp3' },
   { name: 'Star', src: '/audio/dj-sfx/star.mp3' },
-  { name: 'Death', src: '/audio/dj-sfx/death.mp3' },
 ]
 
 export type SfxPadState = {
@@ -104,9 +105,11 @@ function levelFor(buffer: AudioBuffer) {
   return Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, level))
 }
 
-function setBuffer(index: number, buffer: AudioBuffer | null) {
+/** custom = 画面から差し替えた音（いつも補正する）。デフォルトの音は normalize: false なら元の大きさ */
+function setBuffer(index: number, buffer: AudioBuffer | null, custom: boolean) {
   buffers[index] = buffer
-  levels[index] = buffer ? levelFor(buffer) : 1
+  const normalize = custom || DEFAULT_SFX_PADS[index]?.normalize !== false
+  levels[index] = buffer && normalize ? levelFor(buffer) : 1
 }
 
 /** 確認用：パッドごとの補正倍率 */
@@ -220,7 +223,7 @@ export async function initSfx() {
       }
       const custom = Boolean(buffer)
       if (!buffer) buffer = await loadDefault(index)
-      setBuffer(index, buffer)
+      setBuffer(index, buffer, custom)
       patchPad(index, { ready: Boolean(buffer), custom })
     }),
   )
@@ -294,7 +297,7 @@ export async function assignSfxFile(index: number, file: File) {
   } catch {
     return false
   }
-  setBuffer(index, buffer)
+  setBuffer(index, buffer, true)
   const pad = useSfxStore.getState().pads[index]
   const name = !pad.name || pad.name === DEFAULT_SFX_PADS[index]?.name ? baseName(file) : pad.name
   patchPad(index, { ready: true, custom: true, name })
@@ -325,6 +328,6 @@ export async function resetSfxPad(index: number) {
     // ignore
   }
   const buffer = await loadDefault(index)
-  setBuffer(index, buffer)
+  setBuffer(index, buffer, false)
   patchPad(index, { name: DEFAULT_SFX_PADS[index]?.name ?? '', ready: Boolean(buffer), custom: false })
 }
