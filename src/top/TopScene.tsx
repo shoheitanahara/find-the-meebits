@@ -81,6 +81,23 @@ import { buildParkGroveTreeModel, buildParkPineTreeModel } from './landmarks/par
 import { VoxelModelMesh } from './voxel/VoxelModelMesh'
 import { parkPlayerWorld, setParkPlayerWorld } from './parkPlayerWorld'
 import { useTopStore, type AttractionId } from './topStore'
+import { PopcornStand } from './PopcornCart'
+import {
+  POPCORN_VENDOR_LOOK_DISTANCE,
+  POPCORN_VENDOR_NPC_ID,
+  getPopcornSpotAt,
+  getPopcornStand,
+  getPopcornVendorMeebitId,
+  popcornVendorRecord,
+} from './popcorn'
+import { PopcornBucket } from '../world/popcorn/PopcornBucket'
+import {
+  applyPopcornArmPose,
+  npcHoldsPopcorn,
+  placePopcornAtHand,
+  usePopcornCarry,
+} from '../world/popcorn/usePopcornCarry'
+import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
 
 const MOVE_SPEED = 7
 const ENTRANCE_HALF_WIDTH = 1.45
@@ -239,6 +256,9 @@ export function TopScene({
           <AboutMeebitsBoard locale={locale} />
         </group>
       ) : null}
+      <group userData={OCCLUDER_USER_DATA}>
+        <PopcornStand zoneId={activeZoneId} />
+      </group>
       {/* 全エリアの手前にパークマップ（現在地はエリアごと） */}
       <group userData={OCCLUDER_USER_DATA}>
         <ParkMapBoard locale={locale} zoneId={activeZoneId} />
@@ -1502,6 +1522,8 @@ function TopNpcCrowd({
   const started = useTopStore((state) => state.started)
   // visitors（日次固定ID）だけ依存。位置はマウントごとにランダム。
   const spawns = useMemo(() => createTopNpcSpawns(visitors, zoneId), [visitors, zoneId])
+  /** ポップコーンの店員（エリアごとに日替わり） */
+  const vendorMeebitId = useMemo(() => getPopcornVendorMeebitId(zoneId), [zoneId])
 
   useEffect(() => {
     setParkDialogueContext(featuredId, themeTrait)
@@ -1513,6 +1535,7 @@ function TopNpcCrowd({
         isFeatured: visitor.meebitNumber === featuredId,
       })),
       ...(includeCreator ? [parkCreatorRecord()] : []),
+      popcornVendorRecord(vendorMeebitId),
     ]
     registerParkNpcs(records)
     // 前ゾーン／ミュージアムの座標が残ると、見えなくなった NPC が nearest を奪う
@@ -1520,7 +1543,7 @@ function TopNpcCrowd({
     return () => {
       useNpcStore.getState().setNearestNpcId(null)
     }
-  }, [visitors, featuredId, themeTrait, includeCreator])
+  }, [visitors, featuredId, themeTrait, includeCreator, vendorMeebitId])
 
   if (!started) return null
 
@@ -1530,6 +1553,7 @@ function TopNpcCrowd({
         <TopNpc key={`${zoneId}-${spawn.meebitNumber}-${index}`} spawn={spawn} index={index} />
       ))}
       {includeCreator ? <ParkCreatorNpc /> : null}
+      <PopcornVendorNpc key={`vendor-${zoneId}`} meebitNumber={vendorMeebitId} zoneId={zoneId} />
     </group>
   )
 }
@@ -1603,6 +1627,59 @@ function getParkNpcStoppedForPlayer({
 function seededNoise(seed: number) {
   const value = Math.sin(seed * 12.9898) * 43758.5453
   return value - Math.floor(value)
+}
+
+/** ポップコーンワゴン横の店員。歩かず、近づくとプレイヤーの方を向く */
+function PopcornVendorNpc({ meebitNumber, zoneId }: { meebitNumber: number; zoneId: ParkZoneId }) {
+  const { vendor: vendorPosition, vendorRotationY } = getPopcornStand(zoneId)
+  const groupRef = useRef<Group>(null)
+  const npcId = POPCORN_VENDOR_NPC_ID
+  const isNearest = useNpcStore((state) => state.nearestNpcId === npcId)
+  const rotationYRef = useRef(vendorRotationY)
+  const localTimeRef = useRef(1.3)
+  const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, CREATOR_VRM_LOAD_PRIORITY + 20, true, true)
+
+  useEffect(() => {
+    useNpcStore
+      .getState()
+      .setNpcPosition(npcId, [vendorPosition[0], 0, vendorPosition[2]])
+  }, [npcId, vendorPosition])
+
+  useFrame((_, delta) => {
+    const safeDelta = Math.min(Math.max(delta, 0), 0.05)
+    localTimeRef.current += safeDelta
+    const group = groupRef.current
+    if (!group) return
+
+    const dx = parkPlayerWorld.x - vendorPosition[0]
+    const dz = parkPlayerWorld.z - vendorPosition[2]
+    const talking = useDialogueStore.getState().activeNpcId === npcId
+    const target =
+      talking || Math.hypot(dx, dz) < POPCORN_VENDOR_LOOK_DISTANCE
+        ? Math.atan2(dx, dz)
+        : vendorRotationY
+    const diff = Math.atan2(
+      Math.sin(target - rotationYRef.current),
+      Math.cos(target - rotationYRef.current),
+    )
+    rotationYRef.current += diff * (1 - Math.exp(-safeDelta * 5))
+    group.rotation.y = rotationYRef.current
+
+    applyVRMLocomotion(vrmRef.current, {
+      elapsedTime: localTimeRef.current,
+      isMoving: false,
+      isRunning: false,
+      idleOffset: 0.7,
+    })
+    update(safeDelta)
+  })
+
+  return (
+    <group ref={groupRef} position={[vendorPosition[0], 0.06, vendorPosition[2]]}>
+      {vrmScene ? <primitive object={vrmScene} scale={VRM_WORLD_SCALE} /> : <MeebitSilhouette />}
+      {isNearest ? <ParkInteractionPin /> : null}
+    </group>
+  )
 }
 
 /** 看板そばからスタートし、来場者と同じくパーク内を歩き回る作成者。 */
@@ -1758,6 +1835,20 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
     // ロコモーションが届かず T ポーズのままになるため単独ロードする。
     true,
   )
+  /** 来場者の 2 割ほどがポップコーンを持っている（番号ごとに固定） */
+  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(spawn.meebitNumber, 0.2), [spawn.meebitNumber])
+  const popcornRef = useRef<Group>(null)
+  /** 持っているのはそのエリアのワゴンの味 */
+  const popcornFlavor = getPopcornStand(useTopStore((state) => state.activeZoneId)).flavor
+
+  /** ポーズのあと: ポップコーンの構え → VRM 更新 → バケツを手へ */
+  const finishFrame = (dt: number) => {
+    if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
+    update(dt)
+    if (holdsPopcorn && popcornRef.current) {
+      placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)
+    }
+  }
 
   useFrame((state, delta) => {
     const safeDelta = Math.min(Math.max(delta, 0), 0.05)
@@ -1791,7 +1882,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       }
       applyHeadTurn(vrm, headTurnRef.current, target, safeDelta)
 
-      update(safeDelta)
+      finishFrame(safeDelta)
       return
     }
 
@@ -1820,7 +1911,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
         idleOffset: index * 0.61,
         walkPhaseOffset,
       })
-      update(safeDelta)
+      finishFrame(safeDelta)
       return
     }
 
@@ -1842,7 +1933,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
         idleOffset: index * 0.61,
         walkPhaseOffset,
       })
-      update(safeDelta)
+      finishFrame(safeDelta)
       return
     }
 
@@ -1894,7 +1985,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       idleOffset: index * 0.61,
       walkPhaseOffset,
     })
-    update(safeDelta)
+    finishFrame(safeDelta)
   })
 
   return (
@@ -1904,6 +1995,11 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       rotation={[0, spawn.rotationY, 0]}
     >
       {vrmScene ? <primitive object={vrmScene} scale={VRM_WORLD_SCALE} /> : null}
+      {vrmScene && holdsPopcorn ? (
+        <group ref={popcornRef}>
+          <PopcornBucket flavor={popcornFlavor} />
+        </group>
+      ) : null}
       {isNearest ? <ParkInteractionPin /> : null}
     </group>
   )
@@ -1937,6 +2033,7 @@ function TopPlayer() {
   const rootRef = useRef<Group>(null)
   const meebitNumber = useTopStore((state) => state.meebitNumber)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const popcorn = usePopcornCarry()
   /** 会話中は、顔だけを相手の NPC へ向ける（左右 30° まで） */
   const headTurnRef = useRef(createHeadTurn())
 
@@ -1955,6 +2052,7 @@ function TopPlayer() {
       isMoving: parkPlayerWorld.isMoving,
       isRunning: parkPlayerWorld.isMoving,
     })
+    popcorn.applyArm(vrmRef.current, delta)
     const dialogue = useDialogueStore.getState()
     const talkPosition =
       dialogue.isOpen && dialogue.activeNpcId ? useNpcStore.getState().npcPositions[dialogue.activeNpcId] : undefined
@@ -1963,11 +2061,15 @@ function TopPlayer() {
       : 0
     applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, Math.min(delta, 0.05))
     update(delta)
+    popcorn.follow(vrmRef.current, rootRef.current)
   })
 
   return (
     <group ref={rootRef}>
       {vrmScene ? <primitive object={vrmScene} scale={VRM_WORLD_SCALE} /> : <MeebitSilhouette />}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }
@@ -2078,6 +2180,11 @@ function TopPlayerController({ onEnter }: { onEnter: (id: AttractionId) => void 
     }
     if (useTopStore.getState().nearestGateId != null) {
       useTopStore.getState().setNearestGateId(null)
+    }
+
+    const popcornSpot = getPopcornSpotAt(state.activeZoneId, x, z, usePopcornCarryStore.getState().holding)
+    if (popcornSpot !== state.nearestPopcornSpot) {
+      useTopStore.getState().setNearestPopcornSpot(popcornSpot)
     }
 
     const nearAboutBoard =

@@ -4,6 +4,7 @@ import { usePlayerStore } from '../stores/playerStore'
 import { getMeebitTalkCount, recordMeebitTalk } from '../systems/save/localStorage'
 import { playSfx, unlockAudioIfNeeded } from '../ui/sfx'
 import { interactWithAboutMeebitsBoard } from './AboutMeebitsBrowser'
+import { buildPopcornVendorLines, interactWithPopcorn } from './popcorn'
 import type { DailyThemeTrait } from './dailyFeatured'
 import { selectParkDialogueLines } from './parkDialogue'
 import { getParkNpcById } from './parkNpcRegistry'
@@ -27,7 +28,17 @@ export function interactWithNearestParkNpc(): boolean {
   if (!nearestId) return false
 
   const npc = getParkNpcById(nearestId)
-  if (!npc || !parkDialogueContext) return false
+  if (!npc) return false
+
+  if (npc.isPopcornVendor) {
+    void unlockAudioIfNeeded()
+    playSfx('talk')
+    usePlayerStore.getState().setMovementLocked(true)
+    dialogue.openDialogue(nearestId, buildPopcornVendorLines(top.activeZoneId))
+    return true
+  }
+
+  if (!parkDialogueContext) return false
 
   void unlockAudioIfNeeded()
   playSfx('talk')
@@ -55,7 +66,26 @@ export function closeParkDialogue() {
 export function advanceParkDialogue() {
   const dialogue = useDialogueStore.getState()
   if (!dialogue.isOpen) return
+  // 選択肢の行では「次へ」＝いま選んでいる選択肢を決定
+  if (dialogue.lines[dialogue.currentIndex]?.choices?.length) {
+    selectParkDialogueChoice(dialogue.choiceIndex)
+    return
+  }
   if (!dialogue.nextLine()) {
+    closeParkDialogue()
+  }
+}
+
+/** 選択肢を決定。続きのセリフがあれば差し替え、なければ閉じる */
+export function selectParkDialogueChoice(index: number) {
+  const dialogue = useDialogueStore.getState()
+  const choice = dialogue.lines[dialogue.currentIndex]?.choices?.[index]
+  if (!choice) return
+  playSfx('uiClick')
+  const next = choice.onSelect()
+  if (next && next.length > 0) {
+    useDialogueStore.getState().replaceLines(next)
+  } else {
     closeParkDialogue()
   }
 }
@@ -74,6 +104,21 @@ export function handleParkDialogueKeyDown(event: KeyboardEvent) {
   }
 
   if (dialogue.isOpen) {
+    const choices = dialogue.lines[dialogue.currentIndex]?.choices
+    if (choices?.length) {
+      const step =
+        event.code === 'ArrowLeft' || event.code === 'ArrowUp' || event.code === 'KeyA' || event.code === 'KeyW'
+          ? -1
+          : event.code === 'ArrowRight' || event.code === 'ArrowDown' || event.code === 'KeyD' || event.code === 'KeyS'
+            ? 1
+            : 0
+      if (step !== 0) {
+        event.preventDefault()
+        dialogue.setChoiceIndex((dialogue.choiceIndex + step + choices.length) % choices.length)
+        playSfx('uiClick')
+        return
+      }
+    }
     if (event.code === 'Enter' || event.code === 'KeyE' || event.code === 'Space') {
       event.preventDefault()
       advanceParkDialogue()
@@ -84,6 +129,7 @@ export function handleParkDialogueKeyDown(event: KeyboardEvent) {
   if (event.code === 'KeyE') {
     event.preventDefault()
     if (interactWithAboutMeebitsBoard()) return
+    if (interactWithPopcorn()) return
     interactWithNearestParkNpc()
   }
 }

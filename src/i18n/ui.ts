@@ -30,6 +30,8 @@ type UiMessages = {
   inspectAction: string
   viewAction: string
   readAboutAction: string
+  pressETossPopcorn: string
+  tossPopcornAction: string
   retry: string
   retryStage: string
   titleBtn: string
@@ -171,6 +173,8 @@ const en: UiMessages = {
   inspectAction: 'Talk',
   viewAction: 'View',
   readAboutAction: 'Read',
+  pressETossPopcorn: 'Press E to throw it away',
+  tossPopcornAction: 'Toss',
   retry: 'Retry',
   retryStage: 'Retry Stage',
   titleBtn: 'Title',
@@ -321,6 +325,8 @@ const ja: UiMessages = {
   inspectAction: '話す',
   viewAction: '見る',
   readAboutAction: '読む',
+  pressETossPopcorn: 'Eでゴミ箱に捨てる',
+  tossPopcornAction: '捨てる',
   retry: 'リトライ',
   retryStage: 'リトライ',
   titleBtn: 'タイトル',

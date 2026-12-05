@@ -13,6 +13,8 @@ import { resolveClubMovement } from '../collisions'
 import { CLUB } from '../config'
 import { useClubControlsStore } from '../controlsStore'
 import { setClubPlayerWorld } from '../playerWorld'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
 const cameraPosition = new Vector3()
@@ -35,6 +37,7 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
   const keys = useKeyboardControls()
   const meebitNumber = usePlayerStore((state) => state.meebitNumber)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const popcorn = usePopcornCarry()
 
   useEffect(() => {
     if (!enabled) {
@@ -150,7 +153,9 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
       idleOffset: 0.2,
       walkPhaseOffset: 0.15,
     })
+    popcorn.applyArm(vrmRef.current, dt)
     update(dt)
+    popcorn.follow(vrmRef.current, groupRef.current)
 
     const pitch = lookPitchRef.current
     const flatDist = Math.hypot(CLUB.cameraFollow.x, CLUB.cameraFollow.z)
@@ -183,6 +188,9 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
           <MeebitSilhouette />
         </group>
       )}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }

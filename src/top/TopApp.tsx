@@ -13,6 +13,7 @@ import { TopMobileControls } from './TopControls'
 import { getAttractionById } from './topConfig'
 import { takeParkLocaleResume } from './parkSession'
 import { TopScene } from './TopScene'
+import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
 import { ParkDialogueBox } from './ParkDialogueBox'
 import { ParkDialogueSystem } from './ParkDialogueSystem'
 import { ParkInteractionPrompt } from './ParkInteractionPrompt'
@@ -259,6 +260,8 @@ export function TopApp() {
     setShowParkTips(false)
     const meebitNumber = normalizePlayerMeebitNumber(meebitInput)
     setParkCollisionZone('plaza')
+    // 新しく入園したときは手ぶらから（アトラクション帰り・言語切替では持ったまま）
+    usePopcornCarryStore.getState().setFlavor(null)
     useTopStore.getState().start(meebitNumber, { zoneId: 'plaza' })
     void unlockAudioIfNeeded().then(() => playSfx('timerStart'))
   }

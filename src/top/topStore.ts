@@ -12,6 +12,8 @@ import {
   type ParkZoneId,
 } from './parkZones'
 
+export type PopcornSpot = 'trash'
+
 export type AttractionId =
   | 'find'
   | 'traits'
@@ -41,6 +43,8 @@ type TopState = {
   nearestAboutBoard: boolean
   /** アプリ内ブラウザ表示中 */
   aboutBrowserOpen: boolean
+  /** Plaza のポップコーン用ゴミ箱のそば（E で捨てる） */
+  nearestPopcornSpot: PopcornSpot | null
   activeZoneId: ParkZoneId
   /** ゾーン切替中の短いフェード用 */
   zoneTransitioning: boolean
@@ -55,6 +59,7 @@ type TopState = {
   setNearestGateId: (gateId: string | null) => void
   setNearestAboutBoard: (nearestAboutBoard: boolean) => void
   setAboutBrowserOpen: (aboutBrowserOpen: boolean) => void
+  setNearestPopcornSpot: (spot: PopcornSpot | null) => void
   setActiveZone: (zoneId: ParkZoneId, spawn?: { x: number; z: number; rotationY: number }) => void
   setZoneTransitioning: (zoneTransitioning: boolean) => void
   setTimeOfDay: (timeOfDay: ParkTimeOfDay) => void
@@ -67,6 +72,7 @@ export const useTopStore = create<TopState>((set) => ({
   nearestGateId: null,
   nearestAboutBoard: false,
   aboutBrowserOpen: false,
+  nearestPopcornSpot: null,
   activeZoneId: readStoredParkZone(),
   zoneTransitioning: false,
   timeOfDay: getParkTimeOfDayFromDate(),
@@ -87,6 +93,7 @@ export const useTopStore = create<TopState>((set) => ({
       nearestGateId: null,
       nearestAboutBoard: false,
       aboutBrowserOpen: false,
+      nearestPopcornSpot: null,
       zoneTransitioning: false,
     })
   },
@@ -95,6 +102,7 @@ export const useTopStore = create<TopState>((set) => ({
   setNearestGateId: (nearestGateId) => set({ nearestGateId }),
   setNearestAboutBoard: (nearestAboutBoard) => set({ nearestAboutBoard }),
   setAboutBrowserOpen: (aboutBrowserOpen) => set({ aboutBrowserOpen }),
+  setNearestPopcornSpot: (nearestPopcornSpot) => set({ nearestPopcornSpot }),
   setActiveZone: (zoneId, spawn) => {
     const zone = getParkZone(zoneId)
     writeStoredParkZone(zoneId)
@@ -109,6 +117,7 @@ export const useTopStore = create<TopState>((set) => ({
       nearestGateId: null,
       nearestAboutBoard: false,
       aboutBrowserOpen: false,
+      nearestPopcornSpot: null,
     })
   },
   setZoneTransitioning: (zoneTransitioning) => set({ zoneTransitioning }),

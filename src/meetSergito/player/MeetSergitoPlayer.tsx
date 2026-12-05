@@ -17,6 +17,8 @@ import { MEET_SERGITO, SERGITO_NPC_ID } from '../config'
 import { useMeetSergitoControlsStore } from '../controlsStore'
 import { setMeetSergitoPlayerWorld } from '../playerWorld'
 import { useMeetSergitoStore } from '../store'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
 const cameraPosition = new Vector3()
@@ -52,6 +54,7 @@ export function MeetSergitoPlayer() {
   const setPlayerVrmReady = useMeetSergitoStore((state) => state.setPlayerVrmReady)
   const meebitNumber = usePlayerStore((state) => state.meebitNumber)
   const { vrmRef, vrmScene, status, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const popcorn = usePopcornCarry()
   /** 会話中は、顔だけを Sergito へ向ける（左右 30° まで） */
   const headTurnRef = useRef(createHeadTurn())
   const controlsLocked = movementLocked || bootPhase !== 'ready'
@@ -180,7 +183,9 @@ export function MeetSergitoPlayer() {
         ? headYawToward(xRef.current, zRef.current, rotationYRef.current, MEET_SERGITO.sergito.x, MEET_SERGITO.sergito.z)
         : 0
     applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, dt)
+    popcorn.applyArm(vrmRef.current, dt)
     update(dt)
+    popcorn.follow(vrmRef.current, groupRef.current)
 
     const dialogue = useDialogueStore.getState()
     const isMobile = isTouchUiMode()
@@ -266,6 +271,9 @@ export function MeetSergitoPlayer() {
           <MeebitSilhouette />
         </group>
       )}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }

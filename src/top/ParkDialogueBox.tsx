@@ -5,7 +5,8 @@ import { TargetPreview } from '../ui/TargetPreview'
 import { playSfx, unlockAudioIfNeeded } from '../ui/sfx'
 import { usePlayerStore } from '../stores/playerStore'
 import { getLocale } from '../i18n/locale'
-import { advanceParkDialogue, closeParkDialogue } from './interactWithParkNpc'
+import type { DialogueChoice } from '../npc/npcTypes'
+import { advanceParkDialogue, closeParkDialogue, selectParkDialogueChoice } from './interactWithParkNpc'
 import { getParkNpcById } from './parkNpcRegistry'
 import { useTopStore } from './topStore'
 
@@ -15,6 +16,7 @@ export function ParkDialogueBox() {
   const activeNpcId = useDialogueStore((state) => state.activeNpcId)
   const lines = useDialogueStore((state) => state.lines)
   const currentIndex = useDialogueStore((state) => state.currentIndex)
+  const choiceIndex = useDialogueStore((state) => state.choiceIndex)
   const playerMeebitNumber = useTopStore((state) => state.meebitNumber)
   const setPlayerMeebitNumber = usePlayerStore((state) => state.setMeebitNumber)
   const setTopMeebitNumber = useTopStore((state) => state.setMeebitNumber)
@@ -32,7 +34,11 @@ export function ParkDialogueBox() {
     ? getLocale() === 'ja'
       ? '作成者'
       : 'Creator'
-    : getParkRoleLabel(npc.isFeatured, npc.matched)
+    : npc.isPopcornVendor
+      ? getLocale() === 'ja'
+        ? 'ポップコーン屋さん'
+        : 'Popcorn Vendor'
+      : getParkRoleLabel(npc.isFeatured, npc.matched)
   const name = npc.isCreator ? 'Shawn T. Art' : `Meebit #${npc.meebitNumber}`
 
   const handleUseAvatar = () => {
@@ -67,6 +73,8 @@ export function ParkDialogueBox() {
             useAvatarLabel={t.useThisAvatar}
             closeLabel={t.close}
             nextLabel={isLastLine ? t.done : t.nextLine}
+            choices={currentLine.choices}
+            choiceIndex={choiceIndex}
           />
         </div>
         <div className="lg:hidden">
@@ -85,6 +93,8 @@ export function ParkDialogueBox() {
             useAvatarLabel={t.useThisAvatar}
             closeLabel={t.close}
             nextLabel={isLastLine ? t.done : t.nextLine}
+            choices={currentLine.choices}
+            choiceIndex={choiceIndex}
             compact
           />
         </div>
@@ -115,6 +125,8 @@ function ParkDialogueContent({
   useAvatarLabel,
   closeLabel,
   nextLabel,
+  choices,
+  choiceIndex,
   compact = false,
 }: {
   role: string
@@ -131,6 +143,8 @@ function ParkDialogueContent({
   useAvatarLabel: string
   closeLabel: string
   nextLabel: string
+  choices?: DialogueChoice[]
+  choiceIndex: number
   compact?: boolean
 }) {
   const avatarAction = isCurrentAvatar ? (
@@ -203,6 +217,27 @@ function ParkDialogueContent({
         <p className="text-xs font-medium text-[#8f897e]">
           {currentIndex + 1} / {linesLength}
         </p>
+        {choices?.length ? (
+          <div className="flex items-center gap-2">
+            {choices.map((choice, index) => (
+              <button
+                key={choice.label}
+                type="button"
+                className={`rounded-full border font-bold transition hover:brightness-110 ${
+                  compact ? 'px-4 py-2 text-xs' : 'px-5 py-2.5 text-sm'
+                } ${
+                  index === choiceIndex
+                    ? 'border-[#ead394]/60 bg-gradient-to-b from-[#b18a3f] to-[#7f5d22] text-[#fff9e9]'
+                    : 'border-white/20 bg-white/5 text-[#d8c9aa] hover:bg-white/10'
+                }`}
+                onMouseEnter={() => useDialogueStore.getState().setChoiceIndex(index)}
+                onClick={() => selectParkDialogueChoice(index)}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        ) : (
         <button
           type="button"
           className={`rounded-full border border-[#ead394]/50 bg-gradient-to-b from-[#b18a3f] to-[#7f5d22] font-bold text-[#fff9e9] transition hover:brightness-110 ${
@@ -212,6 +247,7 @@ function ParkDialogueContent({
         >
           {nextLabel}
         </button>
+        )}
       </div>
     </div>
   )

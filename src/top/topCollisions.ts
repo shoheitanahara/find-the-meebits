@@ -10,6 +10,13 @@ import {
   PARK_MAP_BOARD_HALF_Z,
   PARK_MAP_BOARD_SPOTS,
 } from './ParkMapBoard'
+import {
+  POPCORN_CART_HALF_X,
+  POPCORN_CART_HALF_Z,
+  POPCORN_TRASH_RADIUS,
+  POPCORN_VENDOR_RADIUS,
+  getPopcornStand,
+} from './popcorn'
 import { getAttractionsForZone } from './topConfig'
 import {
   DEFAULT_PARK_ZONE,
@@ -216,6 +223,18 @@ function buildParkMapBoardObstacle(zoneId: ParkZoneId): ObstacleBox[] {
   ]
 }
 
+function buildPopcornCartObstacle(zoneId: ParkZoneId): ObstacleBox[] {
+  const { cart } = getPopcornStand(zoneId)
+  return [
+    boxFromCenter(
+      cart[0],
+      cart[2],
+      POPCORN_CART_HALF_X,
+      POPCORN_CART_HALF_Z,
+    ),
+  ]
+}
+
 /** ゲート開口の半幅（柵の切れ目）。斜め時は投影幅を使う */
 function gateOpeningHalf(gate: { halfWidth: number; alcoveDepth: number; yaw?: number }) {
   const yaw = gate.yaw ?? 0
@@ -288,6 +307,11 @@ function buildCircleObstacles(zoneId: ParkZoneId): ObstacleCircle[] {
     circles.push({ x, z, radius: TREE_RADIUS })
   }
   circles.push(...buildGateRockCircles(zoneId))
+  {
+    const { trash, vendor } = getPopcornStand(zoneId)
+    circles.push({ x: trash[0], z: trash[2], radius: POPCORN_TRASH_RADIUS })
+    circles.push({ x: vendor[0], z: vendor[2], radius: POPCORN_VENDOR_RADIUS })
+  }
 
   return circles
 }
@@ -304,6 +328,7 @@ function rebuildObstacles(zoneId: ParkZoneId) {
     ...buildFeaturedBoardObstacle(zoneId),
     ...buildAboutMeebitsBoardObstacle(zoneId),
     ...buildParkMapBoardObstacle(zoneId),
+    ...buildPopcornCartObstacle(zoneId),
     ...buildRailingObstacles(zoneId),
     ...buildPerimeterObstacles(zoneId),
     ...buildGatePillarObstacles(zoneId),

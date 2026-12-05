@@ -304,6 +304,17 @@ L4 NPC・プレイヤー
 - 禁止帯の目安: `x>12`（東ゲート＋Street）/ `x<-16`（西封印門）/ `|x|<3.5`（中央 NS）/ 各入口前
 - 木は手前〜中段の左右（中央導線の外）。衝突は `TREE_RADIUS`（`topCollisions.ts`）
 
+### ポップコーンワゴン（全エリア）
+
+- 配置・味は `src/top/popcorn.ts` の `POPCORN_STANDS`。基本はマップ看板と左右対称の右手前 `(7.4, 12.0)`
+  - Sea は波打ち際とヤシを避けて `(8.4, 8.0)`、Jungle は右手前に看板があるので左手前 `(-9.4, 12.0)`
+- 並びはどこも同じ: 店員＝ワゴンの左 `(-1.35, +0.15)`、ゴミ箱＝右 `(+1.4, +0.2)`
+- 味: Plaza 塩 / Mountain キャラメル / Culture ブラックペッパー / Sea ソーダ / Astro わたあめ / Music&Art いちご / Jungle カレー（色は `src/world/popcorn/popcornFlavors.ts`）
+- 店員はエリアごとに日替わりの女性 Meebit（`POPCORN_VENDOR_POOL`）。話しかけて「はい」で受け取る（`DialogueLine.choices`）
+- 持つのは**左手**。座っていても持つ。持っている味は sessionStorage でアトラクションにも引き継ぐ（新しく入園すると手ぶら）
+- カップは画像を使わず形だけ（縦縞パネル＋胴に沿った曲面のロゴ）
+- パークの来場者の 2 割、Podcast / Cinema / Learn Art の観客の 1/4 が持つ。Jazz バーは観客は持たず、テーブルに置く
+
 ---
 
 ## 10. 衝突

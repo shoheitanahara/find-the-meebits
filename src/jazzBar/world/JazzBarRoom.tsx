@@ -1,6 +1,8 @@
 import { JAZZ_BAR } from '../config'
 import { useJazzBarStore } from '../store'
 import { OCCLUDER_USER_DATA } from '../../world/CameraOcclusionFader'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { pickPopcornFlavor } from '../../world/popcorn/popcornFlavors'
 
 /** Jazz Bar：ステージスクリーン＋丸テーブル／丸椅子 */
 export function JazzBarRoom() {
@@ -132,7 +134,7 @@ export function JazzBarRoom() {
       ) : null}
 
       {tables.map((table, index) => (
-        <JazzBarRoundTable key={`table-${index}`} x={table.x} z={table.z} />
+        <JazzBarRoundTable key={`table-${index}`} x={table.x} z={table.z} index={index} />
       ))}
       {stools.map((stool, index) => (
         <JazzBarStool key={`stool-${index}`} x={stool.x} z={stool.z} />
@@ -230,10 +232,35 @@ function JazzBarStool({ x, z }: { x: number; z: number }) {
   )
 }
 
-function JazzBarRoundTable({ x, z }: { x: number; z: number }) {
+/** テーブル番号から決まる 0..1（毎回同じ配置にする） */
+function tableNoise(index: number, salt: number) {
+  const v = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453
+  return v - Math.floor(v)
+}
+
+/** 天板の上に置くポップコーン（半分ほどのテーブルに 1〜2 個） */
+function getTablePopcorn(index: number): Array<[number, number]> {
+  if (tableNoise(index, 1) > 0.55) return []
+  const count = tableNoise(index, 2) < 0.35 ? 2 : 1
+  const spots: Array<[number, number]> = []
+  for (let i = 0; i < count; i += 1) {
+    const angle = tableNoise(index, 3 + i) * Math.PI * 2 + i * Math.PI
+    const radius = 0.26 + tableNoise(index, 5 + i) * 0.16
+    spots.push([Math.cos(angle) * radius, Math.sin(angle) * radius])
+  }
+  return spots
+}
+
+function JazzBarRoundTable({ x, z, index }: { x: number; z: number; index: number }) {
   const { table, tableTop } = JAZZ_BAR.colors
+  const popcorn = getTablePopcorn(index)
   return (
     <group position={[x, JAZZ_BAR.tableGroundY, z]}>
+      {popcorn.map(([px, pz], i) => (
+        <group key={i} position={[px, 0.76, pz]} rotation={[0, tableNoise(index, 9 + i) * Math.PI * 2, 0]}>
+          <PopcornBucket flavor={pickPopcornFlavor(index * 3 + i)} />
+        </group>
+      ))}
       <mesh position={[0, 0.72, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.72, 0.74, 0.08, 28]} />
         <meshStandardMaterial color={tableTop} roughness={0.55} metalness={0.22} />

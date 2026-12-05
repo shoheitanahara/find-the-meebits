@@ -9,6 +9,8 @@ export type ParkNpcRecord = {
   isFeatured: boolean
   /** パークに立つ作成者 Shawn T. Art */
   isCreator?: boolean
+  /** Plaza のポップコーンワゴンの店員 */
+  isPopcornVendor?: boolean
 }
 
 /** 噴水右・看板そば（作成者の定位置） */

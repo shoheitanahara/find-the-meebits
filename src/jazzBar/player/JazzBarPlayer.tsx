@@ -21,6 +21,8 @@ import {
 } from '../jazzBarSeats'
 import { useJazzBarStore } from '../store'
 import { createSitStandGuard } from '../../game/sitStandGuard'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
 const cameraPosition = new Vector3()
@@ -45,6 +47,7 @@ export function JazzBarPlayer({ enabled }: { enabled: boolean }) {
   const emptySeatIndices = useJazzBarStore((state) => state.emptySeatIndices)
   const setNearestEmptySeatIndex = useJazzBarStore((state) => state.setNearestEmptySeatIndex)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const popcorn = usePopcornCarry()
   const prevSeatRef = useRef<number | null>(null)
   /** 座った直後の残り入力で立ち上がらないためのガード */
   const sitGuardRef = useRef(createSitStandGuard())
@@ -235,7 +238,9 @@ export function JazzBarPlayer({ enabled }: { enabled: boolean }) {
         walkPhaseOffset: 0.15,
       })
     }
+    popcorn.applyArm(vrmRef.current, dt)
     update(dt)
+    popcorn.follow(vrmRef.current, groupRef.current)
 
     const pitch = lookPitchRef.current
     const flatDist = Math.hypot(JAZZ_BAR.cameraFollow.x, JAZZ_BAR.cameraFollow.z)
@@ -268,6 +273,9 @@ export function JazzBarPlayer({ enabled }: { enabled: boolean }) {
           <MeebitSilhouette />
         </group>
       )}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }

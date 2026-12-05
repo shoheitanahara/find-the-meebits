@@ -17,6 +17,8 @@ import { OPEN_SEA_MARKET } from '../config'
 import { useOpenSeaMarketControlsStore } from '../controlsStore'
 import { marketNpcPositions, setOpenSeaMarketPlayerWorld } from '../playerWorld'
 import { useOpenSeaMarketStore } from '../store'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
 const cameraPosition = new Vector3()
@@ -54,6 +56,7 @@ export function MarketPlayer() {
   const setPlayerVrmReady = useOpenSeaMarketStore((state) => state.setPlayerVrmReady)
   const meebitNumber = usePlayerStore((state) => state.meebitNumber)
   const { vrmRef, vrmScene, status, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const popcorn = usePopcornCarry()
   /** 会話中は、顔だけを相手（案内係・作品）へ向ける（左右 30° まで） */
   const headTurnRef = useRef(createHeadTurn())
   const controlsLocked = movementLocked || bootPhase !== 'ready' || isSwitchingGallery
@@ -210,7 +213,9 @@ export function MarketPlayer() {
       ? headYawToward(xRef.current, zRef.current, rotationYRef.current, talkTarget.x, talkTarget.z)
       : 0
     applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, dt)
+    popcorn.applyArm(vrmRef.current, dt)
     update(dt)
+    popcorn.follow(vrmRef.current, groupRef.current)
 
     const dialogue = useDialogueStore.getState()
     const isMobile = isTouchUiMode()
@@ -415,6 +420,9 @@ export function MarketPlayer() {
           <MeebitSilhouette />
         </group>
       )}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }

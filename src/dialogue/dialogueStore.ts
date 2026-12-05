@@ -9,6 +9,11 @@ type DialogueState = {
   lines: DialogueLine[]
   currentIndex: number
   completionAction: DialogueCompletionAction | null
+  /** 選択肢のある行で、いま選んでいる番号 */
+  choiceIndex: number
+  setChoiceIndex: (choiceIndex: number) => void
+  /** 同じ相手のまま、セリフを差し替えて先頭から（選択肢のあと） */
+  replaceLines: (lines: DialogueLine[]) => void
   openDialogue: (
     npcId: string,
     lines: DialogueLine[],
@@ -24,12 +29,16 @@ export const useDialogueStore = create<DialogueState>((set, get) => ({
   lines: [],
   currentIndex: 0,
   completionAction: null,
+  choiceIndex: 0,
+  setChoiceIndex: (choiceIndex) => set({ choiceIndex }),
+  replaceLines: (lines) => set({ lines, currentIndex: 0, choiceIndex: 0 }),
   openDialogue: (npcId, lines, completionAction = undefined) =>
     set({
       isOpen: true,
       activeNpcId: npcId,
       lines,
       currentIndex: 0,
+      choiceIndex: 0,
       completionAction: completionAction ?? null,
     }),
   nextLine: () => {
@@ -39,7 +48,7 @@ export const useDialogueStore = create<DialogueState>((set, get) => ({
       return false
     }
 
-    set({ currentIndex: currentIndex + 1 })
+    set({ currentIndex: currentIndex + 1, choiceIndex: 0 })
     return true
   },
   closeDialogue: () => {
@@ -50,6 +59,7 @@ export const useDialogueStore = create<DialogueState>((set, get) => ({
       activeNpcId: null,
       lines: [],
       currentIndex: 0,
+      choiceIndex: 0,
       completionAction: null,
     })
 

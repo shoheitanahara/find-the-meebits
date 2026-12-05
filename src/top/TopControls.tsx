@@ -4,6 +4,7 @@ import { useNpcStore } from '../stores/npcStore'
 import { useDialogueStore } from '../dialogue/dialogueStore'
 import { ui } from '../i18n/ui'
 import { interactWithAboutMeebitsBoard } from './AboutMeebitsBrowser'
+import { interactWithPopcorn } from './popcorn'
 import {
   advanceParkDialogue,
   interactWithNearestParkNpc,
@@ -40,6 +41,7 @@ export function TopMobileControls() {
 function ParkTalkButton() {
   const nearestNpcId = useNpcStore((state) => state.nearestNpcId)
   const nearestAboutBoard = useTopStore((state) => state.nearestAboutBoard)
+  const nearestPopcornSpot = useTopStore((state) => state.nearestPopcornSpot)
   const isDialogueOpen = useDialogueStore((state) => state.isOpen)
   const lines = useDialogueStore((state) => state.lines)
   const currentIndex = useDialogueStore((state) => state.currentIndex)
@@ -82,6 +84,26 @@ function ParkTalkButton() {
         <InspectIcon />
         <span className="mt-1 text-[0.6rem] font-black uppercase tracking-[0.15em]">
           {t.readAboutAction}
+        </span>
+      </button>
+    )
+  }
+
+  if (nearestPopcornSpot) {
+    return (
+      <button
+        type="button"
+        className="pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-[#e0b04a]/60 bg-neutral-950/85 text-white shadow-2xl backdrop-blur-md active:scale-95"
+        onPointerDown={(event) => {
+          event.preventDefault()
+          void unlockAudioIfNeeded().then(() => {
+            interactWithPopcorn()
+          })
+        }}
+      >
+        <InspectIcon />
+        <span className="mt-1 text-[0.6rem] font-black uppercase tracking-[0.15em]">
+          {t.tossPopcornAction}
         </span>
       </button>
     )

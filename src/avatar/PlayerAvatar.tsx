@@ -13,6 +13,8 @@ import { VRM_WORLD_SCALE } from '../game/gameConfig'
 import { PLAYER_VRM_LOAD_PRIORITY } from '../game/perfConfig'
 import { usePlayerStore } from '../stores/playerStore'
 import { savePlayerPosition } from '../systems/save/localStorage'
+import { PopcornBucket } from '../world/popcorn/PopcornBucket'
+import { usePopcornCarry } from '../world/popcorn/usePopcornCarry'
 
 let positionSaveTimer = 0
 
@@ -27,6 +29,7 @@ export function PlayerAvatar() {
     gamePhase === 'preparing' ||
     gamePhase === 'playing' ||
     gamePhase === 'timedOut'
+  const popcorn = usePopcornCarry()
   const { vrmRef, vrmScene, status, update } = useVRMModel(
     meebitNumber,
     shouldLoadPlayerVrm,
@@ -92,8 +95,10 @@ export function PlayerAvatar() {
         ? headYawToward(world.x, world.z, world.rotationY, talkPosition[0], talkPosition[2])
         : 0
       applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, Math.min(delta, 0.05))
+      popcorn.applyArm(vrmRef.current, delta)
       update(delta)
     }
+    popcorn.follow(shouldLoadPlayerVrm ? vrmRef.current : null, rootRef.current)
 
     if (gamePhase === 'playing') {
       positionSaveTimer += delta
@@ -107,6 +112,9 @@ export function PlayerAvatar() {
   return (
     <group ref={rootRef}>
       {vrmScene ? <primitive object={vrmScene} scale={VRM_WORLD_SCALE} /> : <MeebitSilhouette />}
+      <group ref={popcorn.propRef} visible={popcorn.holding}>
+        <PopcornBucket flavor={popcorn.flavor} />
+      </group>
     </group>
   )
 }

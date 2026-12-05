@@ -36,6 +36,14 @@ export type DialogueLine = {
   id: string
   text: string
   category: DialogueCategory
+  /** あると「次へ」の代わりに選択肢を出す（はい／いいえ など） */
+  choices?: DialogueChoice[]
+}
+
+export type DialogueChoice = {
+  label: string
+  /** 選んだあとに続けるセリフ。null なら会話を閉じる */
+  onSelect: () => DialogueLine[] | null
 }
 
 export type NPCProfile = {

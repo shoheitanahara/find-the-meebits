@@ -13,6 +13,8 @@ type SfxKind =
   | 'shootGalleryHit'
   | 'shootGalleryHitGold'
   | 'shootGalleryHitRed'
+  | 'popcornGet'
+  | 'popcornToss'
 
 let audioContext: AudioContext | null = null
 
@@ -357,6 +359,29 @@ export function playSfx(kind: SfxKind) {
   if (kind === 'uiConfirm') {
     scheduleBeep(ctx, { frequency: 520, durationMs: 30, type: 'triangle', gain: 0.055 })
     scheduleBeep(ctx, { frequency: 780, durationMs: 26, type: 'triangle', gain: 0.04 })
+    return
+  }
+
+  if (kind === 'popcornGet') {
+    // ポンポンと弾ける音 → 明るい上昇 2 音
+    const now = ctx.currentTime
+    for (const [offset, freq] of [
+      [0, 1180],
+      [0.045, 1420],
+      [0.08, 1260],
+    ] as const) {
+      scheduleBeep(ctx, { frequency: freq, durationMs: 22, type: 'square', gain: 0.025, startTime: now + offset })
+    }
+    scheduleBeep(ctx, { frequency: 659.25, durationMs: 90, type: 'triangle', gain: 0.06, startTime: now + 0.13 })
+    scheduleBeep(ctx, { frequency: 987.77, durationMs: 140, type: 'triangle', gain: 0.055, startTime: now + 0.2 })
+    return
+  }
+
+  if (kind === 'popcornToss') {
+    // ゴミ箱へ落ちる低めのコトン
+    const now = ctx.currentTime
+    scheduleBeep(ctx, { frequency: 330, durationMs: 50, type: 'triangle', gain: 0.07, startTime: now })
+    scheduleBeep(ctx, { frequency: 196, durationMs: 110, type: 'sine', gain: 0.08, startTime: now + 0.06 })
     return
   }
 
