@@ -11,6 +11,7 @@ import {
   setAutomix,
   setCrossfader,
   togglePlay,
+  togglePauseAll,
   useDjStore,
 } from './store'
 import { DECK_IDS, type DeckId } from './types'
@@ -18,6 +19,7 @@ import { DeckPanel } from './ui/DeckPanel'
 import { Library } from './ui/Library'
 import { Mixer } from './ui/Mixer'
 import { SfxPads } from './ui/SfxPads'
+import { stopAllSfx } from './sfx'
 import { DECK_ACCENT, ZoomWaveform } from './ui/waveforms'
 
 const ZOOM_STEPS = [0.35, 0.5, 0.75, 1, 1.5, 2, 3]
@@ -48,8 +50,34 @@ function useKeyboardShortcuts() {
       else return
       e.preventDefault()
     }
+    // Shift を単独で押して離したら、全部まとめて一時停止 / 再開。
+    // Shift+クリック（範囲選択）や Shift+キーのときは反応しない
+    let shiftTap = false
+    const onShiftDown = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') {
+        if (!e.repeat) shiftTap = !(e.metaKey || e.ctrlKey || e.altKey) && !isTypingTarget(e.target)
+      } else shiftTap = false
+    }
+    const onShiftUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || !shiftTap) return
+      shiftTap = false
+      if (togglePauseAll() === 'paused') stopAllSfx()
+    }
+    const cancelTap = () => {
+      shiftTap = false
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('keydown', onShiftDown)
+    window.addEventListener('keyup', onShiftUp)
+    window.addEventListener('pointerdown', cancelTap)
+    window.addEventListener('blur', cancelTap)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keydown', onShiftDown)
+      window.removeEventListener('keyup', onShiftUp)
+      window.removeEventListener('pointerdown', cancelTap)
+      window.removeEventListener('blur', cancelTap)
+    }
   }, [])
 }
 

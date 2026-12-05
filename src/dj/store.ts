@@ -1177,6 +1177,28 @@ export function togglePlay(deck: DeckId) {
   }
 }
 
+/** Shift で一時停止したデッキ（もう一度押すと、同じ曲が載っていれば再開する） */
+let pausedByShortcut: { deck: DeckId; trackId: string }[] = []
+
+/**
+ * 全部まとめて一時停止 / 再開。再生中のデッキがあれば全部止め、なければ前に止めたデッキを同時に再開する。
+ * 戻り値: 'paused' | 'resumed' | 'none'
+ */
+export function togglePauseAll(): 'paused' | 'resumed' | 'none' {
+  const playing = DECK_IDS.filter((deck) => runtime[deck].source?.isPlaying())
+  if (playing.length) {
+    pausedByShortcut = playing.map((deck) => ({ deck, trackId: get().decks[deck].trackId ?? '' }))
+    for (const deck of playing) togglePlay(deck)
+    return 'paused'
+  }
+  const resume = pausedByShortcut.filter(
+    ({ deck, trackId }) => get().decks[deck].trackId === trackId && runtime[deck].source && !get().decks[deck].loading,
+  )
+  pausedByShortcut = []
+  for (const { deck } of resume) togglePlay(deck)
+  return resume.length ? 'resumed' : 'none'
+}
+
 export function playDeck(deck: DeckId) {
   if (!runtime[deck].source?.isPlaying()) togglePlay(deck)
 }
