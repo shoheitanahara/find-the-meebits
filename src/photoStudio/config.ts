@@ -211,7 +211,7 @@ export const PHOTO_STUDIO = {
     { id: 'point', label: { en: 'Point', ja: '指差し' } },
     { id: 'shoot', label: { en: 'Shoot', ja: '射撃' } },
     { id: 'gm', label: { en: 'GM', ja: 'GM' } },
-    /** 左手にパークのポップコーン（味＝色を選べる）、右手で 1 粒つまむ */
+    /** 左手にパークのポップコーン（味＝色を選べる）、右腕は下ろす */
     { id: 'popcorn', label: { en: 'Popcorn', ja: 'ポップコーン' } },
     { id: 'walk', label: { en: 'Walk', ja: '歩き' } },
     { id: 'jump', label: { en: 'Jump', ja: 'ジャンプ' } },
@@ -256,13 +256,6 @@ export const PHOTO_STUDIO = {
    * GM ポーズのマグカップ（右手追従・射撃と同じ前方持ち）。
    * GM 文字色はスタジオ背景色に連動。本体色は白／黒を選択可。
    */
-  /** ポップコーンポーズで右手につまむ 1 粒（右手ボーンからのずれ） */
-  popcornKernel: {
-    handOffsetX: 0.02,
-    handOffsetY: 0.02,
-    handOffsetZ: 0.07,
-    fallbackPosition: [-0.2, 1.3, 0.25] as const,
-  },
   gmMug: {
     /** マグ全体スケール（見た目の大きさ） */
     scale: 1.5,
