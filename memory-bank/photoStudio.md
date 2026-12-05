@@ -31,6 +31,7 @@
 | `point` | 射撃と同じ前方出し（`x ≈ π/2`）。銃なし。少し上を指す |
 | `shoot` | `applyVRMShootingPose` + `ShootingPistol` 右手追従 |
 | `gm` | 射撃と同じ腕。前傾リセット。顎上げ。マグ右手追従（白／黒選択・GM 文字は背景色） |
+| `popcorn` | 直立ベース。左手はパークと同じ持ち方（`applyPopcornArmPose`）でカップ、右手は GM より少し上げて 1 粒つまむ。味（カップの色）を 7 種から選択（`popcornFlavorId`） |
 | `walk` | `applyVRMLocomotion` を **左手前・右足前** の位相で固定（`WALK_POSE_ELAPSED`） |
 | `jump` | `isAirborne: true`（Mountain と同じ脚たたみ）。`jumpLiftY` で浮かせる |
 | `sit` | `applyVRMSitPose` + `StudioSitChair`（Sit 時のみ表示） |
@@ -82,6 +83,7 @@ Photo Booth の Head **正の X ≒ 顎上げ**、**負の X ≒ 顎引き**。
 |------|--------|------------|
 | ピストル | `shootPistol` | `handOffsetZ` で前方へ（手首持ちに見えないように） |
 | マグ | `gmMug` | `handOffsetX/Y/Z` で掌に載せる。`scale`・`colorVariants`（白／黒） |
+| ポップコーンの粒 | `popcornKernel` | 右手でつまむ 1 粒。カップ本体は `src/world/popcorn/` を共用 |
 
 **体型フィット**（mesh 基準）: `src/avatar/vrmHandPropFit.ts`  
 細い mesh を bind 幅で検出。補正は root local の **素直な X/Y/Z**:  

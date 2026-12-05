@@ -7,6 +7,7 @@ import {
   applyVRMShootingPose,
 } from '../avatar/VRMLocomotion'
 import type { PhotoStudioPoseId } from './config'
+import { applyPopcornArmPose } from '../world/popcorn/usePopcornCarry'
 
 /**
  * Meebit VRM（normalized）腕 — Photo Booth。
@@ -40,6 +41,8 @@ const waveArm = {
 const cheerArm = { upperX: 0.28, upperZ: -0.55, bend: 0.28 } as const
 /** GM — マグを顎の下・顔の前で持つ右腕（Meebit の腕の長さではここが上限） */
 const gmArm = { upperX: 0.3, bend: 2.1 } as const
+/** ポップコーン — 右手で 1 粒つまんで口元へ（GM より少し上げる） */
+const popcornEatArm = { upperX: 0.42, bend: 2.25 } as const
 /** フィギュア下垂。attention よりわずかに脇を閉じる */
 const figureArmZ = { left: 1.58, right: -1.58 } as const
 /** 下ろした腕のわずかな肘の緩み（棒立ち感を消す） */
@@ -279,6 +282,21 @@ function applyStudioGmPose(vrm: VRM) {
   setArm(vrm, 'left', { upperX: 0.06, upperZ: attentionArmZ.left, bend: elbowRelaxBend })
 }
 
+/**
+ * ポップコーン — 左手はパークで持つときと同じ構えでカップ、右手で 1 粒つまんで口元へ。
+ */
+function applyStudioPopcornPose(vrm: VRM) {
+  applyStudioAttentionPose(vrm)
+  // 少しうつむいてカップを見る
+  set(bone(vrm, VRMHumanBoneName.Head), { x: -0.08, y: 0.1, z: 0 })
+  setArm(vrm, 'right', {
+    upperX: popcornEatArm.upperX,
+    upperZ: attentionArmZ.right,
+    bend: popcornEatArm.bend,
+  })
+  applyPopcornArmPose(vrm, 1)
+}
+
 /** Runway と同じ歩行モーションを、左手前・右足前の瞬間で固定。 */
 function applyStudioWalkPose(vrm: VRM) {
   applyVRMLocomotion(vrm, {
@@ -341,6 +359,10 @@ export function applyStudioPose(vrm: VRM | null, poseId: PhotoStudioPoseId) {
   }
   if (poseId === 'gm') {
     applyStudioGmPose(vrm)
+    return
+  }
+  if (poseId === 'popcorn') {
+    applyStudioPopcornPose(vrm)
     return
   }
   if (poseId === 'walk') {

@@ -13,6 +13,7 @@ type PhotoStudioCopy = {
   background: string
   pose: string
   mugColor: string
+  popcornFlavor: string
   framing: string
   cameraAngle: string
   brightness: string
@@ -48,6 +49,7 @@ const en: PhotoStudioCopy = {
   background: 'Background',
   pose: 'Pose',
   mugColor: 'Mug',
+  popcornFlavor: 'Flavor',
   framing: 'Framing',
   cameraAngle: 'Camera',
   brightness: 'Brightness',
@@ -83,6 +85,7 @@ const ja: PhotoStudioCopy = {
   background: '背景',
   pose: 'ポーズ',
   mugColor: 'マグ',
+  popcornFlavor: '味',
   framing: '構図',
   cameraAngle: 'カメラ',
   brightness: '明るさ',

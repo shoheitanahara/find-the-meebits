@@ -21,6 +21,9 @@ import { applyStudioVrmShading } from '../studioVrmShading'
 import { usePhotoStudioStore } from '../store'
 import { StudioFigurePedestal } from '../world/StudioFigurePedestal'
 import { StudioGmMug } from '../world/StudioGmMug'
+import { PopcornBucket, PopcornKernels } from '../../world/popcorn/PopcornBucket'
+import { getPopcornFlavor } from '../../world/popcorn/popcornFlavors'
+import { placePopcornAtHand } from '../../world/popcorn/usePopcornCarry'
 import { StudioSitChair } from '../world/StudioSitChair'
 import { StudioSleepSofa } from '../world/StudioSleepSofa'
 
@@ -31,6 +34,9 @@ const handWorld = new Vector3()
  * カスタムのベースとして読み取るときは、収束するまで繰り返し当てる。
  */
 const BASE_POSE_SETTLE_ITERATIONS = 40
+
+/** 右手でつまんだ 1 粒（kernel アンカー原点） */
+const POPCORN_PINCH_KERNEL: [number, number, number, number][] = [[0, 0, 0, 0.7]]
 
 /** 射撃ポーズ時はフラッシュ／リコイルを出さない。 */
 const IDLE_PISTOL_TIMING = { fireFlashUntil: 0, recoilUntil: 0 }
@@ -97,14 +103,18 @@ export function StudioPlayer() {
   })
   const pistolAnchorRef = useRef<Group>(null)
   const mugAnchorRef = useRef<Group>(null)
+  const popcornAnchorRef = useRef<Group>(null)
+  const kernelAnchorRef = useRef<Group>(null)
   const meebitNumber = usePhotoStudioStore((state) => state.meebitNumber)
   const poseId = usePhotoStudioStore((state) => state.poseId)
   const rotYaw = usePhotoStudioStore((state) => state.rotYaw)
   const backgroundId = usePhotoStudioStore((state) => state.backgroundId)
   const gmMugColorId = usePhotoStudioStore((state) => state.gmMugColorId)
+  const popcornFlavorId = usePhotoStudioStore((state) => state.popcornFlavorId)
   const { vrmRef, vrmScene, status, update } = useVRMModel(meebitNumber, true, 0, true, true)
   const isShoot = poseId === 'shoot'
   const isGm = poseId === 'gm'
+  const isPopcorn = poseId === 'popcorn'
   const isJump = poseId === 'jump'
   const isFigure = poseId === 'figure'
   const isSleep = poseId === 'sleep'
@@ -149,6 +159,17 @@ export function StudioPlayer() {
         mugAnchorRef.current,
         rootRef.current,
         PHOTO_STUDIO.gmMug,
+      )
+    } else if (isPopcorn) {
+      // カップはパークと同じく左手、つまんだ 1 粒は右手の先
+      if (popcornAnchorRef.current) {
+        placePopcornAtHand(vrmRef.current, rootRef.current, popcornAnchorRef.current)
+      }
+      followRightHandProp(
+        vrmRef.current,
+        kernelAnchorRef.current,
+        rootRef.current,
+        PHOTO_STUDIO.popcornKernel,
       )
     }
     update(Math.min(delta, 0.05))
@@ -247,6 +268,21 @@ export function StudioPlayer() {
         >
           <StudioGmMug letterColor={letterColor} colorId={gmMugColorId} />
         </group>
+      ) : null}
+      {isPopcorn ? (
+        <>
+          <group ref={popcornAnchorRef}>
+            <PopcornBucket flavor={popcornFlavorId} />
+          </group>
+          <group ref={kernelAnchorRef}>
+            <PopcornKernels
+              spots={POPCORN_PINCH_KERNEL}
+              size={0.026}
+              color={getPopcornFlavor(popcornFlavorId).popcorn}
+              glowColor={getPopcornFlavor(popcornFlavorId).popcornGlow}
+            />
+          </group>
+        </>
       ) : null}
     </group>
   )

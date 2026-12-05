@@ -31,6 +31,7 @@ import {
   PHONE_LAND_OVERLAY_FRAME,
   PHONE_LAND_OVERLAY_TITLE,
 } from '../../ui/phoneLandscape'
+import { POPCORN_FLAVOR_IDS, getPopcornFlavor } from '../../world/popcorn/popcornFlavors'
 
 /** スタート: 引き継いだ ID を表示しつつ変更可能。 */
 export function PhotoStudioStartScreen() {
@@ -196,6 +197,8 @@ export function PhotoStudioControls() {
   const setFramingId = usePhotoStudioStore((state) => state.setFramingId)
   const setCameraAngleId = usePhotoStudioStore((state) => state.setCameraAngleId)
   const setGmMugColorId = usePhotoStudioStore((state) => state.setGmMugColorId)
+  const popcornFlavorId = usePhotoStudioStore((state) => state.popcornFlavorId)
+  const setPopcornFlavorId = usePhotoStudioStore((state) => state.setPopcornFlavorId)
   const setBrightness = usePhotoStudioStore((state) => state.setBrightness)
   const resetRotation = usePhotoStudioStore((state) => state.resetRotation)
   const exitToIdle = usePhotoStudioStore((state) => state.exitToIdle)
@@ -293,6 +296,41 @@ export function PhotoStudioControls() {
         </div>
 
         {poseId === 'custom' ? <CustomPosePanel /> : null}
+
+        {poseId === 'popcorn' ? (
+          <div>
+            <p className="text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/45">
+              {t.popcornFlavor}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {POPCORN_FLAVOR_IDS.map((id) => {
+                const flavor = getPopcornFlavor(id)
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={flavor.label[locale]}
+                    aria-label={flavor.label[locale]}
+                    className={`h-8 w-8 shrink-0 rounded-full border-2 transition ${
+                      popcornFlavorId === id ? 'scale-110 border-white' : 'border-white/20'
+                    }`}
+                    // カップの縞 2 色を半分ずつ
+                    style={{
+                      background: `linear-gradient(90deg, ${flavor.cup} 0 50%, ${flavor.cupStripe} 50% 100%)`,
+                    }}
+                    onClick={() => {
+                      setPopcornFlavorId(id)
+                      playSfx('uiClick')
+                    }}
+                  />
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-[0.6rem] text-white/35">
+              {getPopcornFlavor(popcornFlavorId).label[locale]}
+            </p>
+          </div>
+        ) : null}
 
         {poseId === 'gm' ? (
           <div>
