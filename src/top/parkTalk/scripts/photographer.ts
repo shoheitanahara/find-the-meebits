@@ -11,18 +11,18 @@ const s = scriptMaker('photographer')
 export const PHOTOGRAPHER_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよう、{you}。', '朝の光はやわらかいから、写真がいちばんきれいに撮れるんだ。'], ['Morning, {you}.', 'Morning light is so soft — best time for photos.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['やあ、{you}。', '昼間は影が短くて、色がはっきり写るね。'], ['Hey, {you}.', 'Short shadows at midday. Colors come out so clear.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['{you}、見て。', '夕方の空、ちょっとだけ紫がかってるよ。'], ['{you}, look.', 'The evening sky’s gone a little purple.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}。', '夜のパーク、灯りがやさしくて好きなんだ。'], ['Evening, {you}.', 'I love how soft the lights are at night.'], { times: ['night'] }),
-  s('again-any-1', 'greetAgain', ['あ、{you}。ちょうど会いたかったんだ。'], ['Oh, {you}. I was hoping to see you.']),
-  s('again-any-2', 'greetAgain', ['やあ、{you}。', '今日はなんだか、いい日になりそうな気がする。'], ['Hey, {you}.', 'I have a feeling today’s going to be a good day.']),
-  s('again-any-3', 'greetAgain', ['{you}！ その角度、いい。', '…あ、ごめん。こんにちは。'], ['{you}! That angle — perfect.', '…Oh, sorry. Hi.']),
+  s('again-morning', 'greetAgain', ['おはよう。', '朝の光はやわらかいから、写真がいちばんきれいに撮れるんだ。'], ['Morning.', 'Morning light is so soft — best time for photos.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['やあ。', '昼間は影が短くて、色がはっきり写るね。'], ['Hey there.', 'Short shadows at midday. Colors come out so clear.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['{you}、見て。', '夕方の空、ちょっとだけ紫がかってるよ。'], ['Hey, look.', 'The evening sky’s gone a little purple.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['こんばんは。', '夜のパーク、灯りがやさしくて好きなんだ。'], ['Evening.', 'I love how soft the lights are at night.'], { times: ['night'] }),
+  s('again-any-1', 'greetAgain', ['あ、{you}。ちょうど会いたかったんだ。'], ['Oh, hey. I was hoping to see you.']),
+  s('again-any-2', 'greetAgain', ['やあ。', '今日はなんだか、いい日になりそうな気がする。'], ['Hey there.', 'I have a feeling today’s going to be a good day.']),
+  s('again-any-3', 'greetAgain', ['あっ、その角度、いい。', '…あ、ごめん。こんにちは。'], ['Hey! That angle — perfect.', '…Oh, sorry. Hi.']),
 
-  s('friend-1', 'greetFriend', ['{you}！ きみが来ると、なんだかほっとするんだ。'], ['{you}! I always feel at ease when you’re around.']),
-  s('friend-2', 'greetFriend', ['やあ、{you}。', 'きみと話すの、今日のいちばんの楽しみだったんだ。'], ['Hey, {you}.', 'Talking with you was the thing I was looking forward to most today.']),
-  s('friend-3', 'greetFriend', ['{you}。待ってたよ。', '話したいことが、たくさんあるんだ。'], ['{you}. I was waiting for you.', 'I’ve got so much to tell you.']),
-  s('friend-4', 'greetFriend', ['あ、{you}。今日もいい顔してるね。'], ['Oh, {you}. You look happy today.']),
+  s('friend-1', 'greetFriend', ['あっ、きみが来ると、なんだかほっとするんだ。'], ['Hey! I always feel at ease when you’re around.']),
+  s('friend-2', 'greetFriend', ['やあ。', 'きみと話すの、今日のいちばんの楽しみだったんだ。'], ['Hey there.', 'Talking with you was the thing I was looking forward to most today.']),
+  s('friend-3', 'greetFriend', ['待ってたよ。', '話したいことが、たくさんあるんだ。'], ['Hey. I was waiting for you.', 'I’ve got so much to tell you.']),
+  s('friend-4', 'greetFriend', ['あ、{you}。今日もいい顔してるね。'], ['Oh, hey. You look happy today.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('floor', 'topic',
@@ -39,7 +39,7 @@ export const PHOTOGRAPHER_SCRIPTS = [
     ['I’ve got over ten thousand photos on my phone now.', 'The very first ones are so blurry it’s embarrassing.', 'But they’re precious too.']),
   s('stance', 'topic',
     ['人を見るとき、まず立ち方を見ちゃうんだ。', '顔より、立ち方のほうがその人らしさが出るんだよ。', '…{you} の立ち方も、けっこう好き。'],
-    ['When I meet someone, I notice how they stand first.', 'Posture says more about a person than their face.', '…I kinda like the way you stand, {you}.']),
+    ['When I meet someone, I notice how they stand first.', 'Posture says more about a person than their face.', '…I kinda like the way you stand.']),
 
   // ── エリアの話題 ─────────────────────────
   s('plaza-fountain', 'topic',
@@ -104,7 +104,7 @@ export const PHOTOGRAPHER_SCRIPTS = [
     { zones: ['astro'] }),
   s('music-learnart', 'topic',
     ['Learn Art は、ボクの先生みたいな場所なんだ。', '現代アートの映像を観ると、世界の見え方がちょっと変わる。', '{you} も観てみて。感想を聞かせてほしいな。'],
-    ['Learn Art is like a teacher to me.', 'Every art film changes the way I see the world a little.', 'Watch one, {you}. I want to hear what you think.'],
+    ['Learn Art is like a teacher to me.', 'Every art film changes the way I see the world a little.', 'Watch one. I want to hear what you think.'],
     { zones: ['musicArt'] }),
   s('music-jazz', 'topic',
     ['ジャズバーの照明って、青っぽくて落ち着くんだ。', 'ステージの横に座ってると、音に包まれてる感じがする。', '…ついうとうとしちゃうのは、ないしょね。'],
@@ -130,13 +130,13 @@ export const PHOTOGRAPHER_SCRIPTS = [
   // ── なかよしの話 ─────────────────────────
   s('friend-show', 'friend',
     ['{you}、ボクね、昔は自分の写真を人に見せられなかったんだ。', 'でもきみと話すうちに、見せてもいいかなって思えてきた。', '…今度、いちばんいい一枚を見せるね。'],
-    ['{you}, I used to be too shy to show anyone my photos.', 'But talking with you, I’m starting to think it’s okay.', '…I’ll show you my best one sometime.']),
+    ['Hey, I used to be too shy to show anyone my photos.', 'But talking with you, I’m starting to think it’s okay.', '…I’ll show you my best one sometime.']),
   s('friend-best-shot', 'friend',
     ['ボクね、ずっと「いちばん好きな景色」を探してるんだ。', 'パークのいろんな場所を見てきたけど、まだ決められない。', '…でも、{you} と話してる場所は、候補に入ってるよ。'],
     ['I’ve been searching for my favorite view in the whole park.', 'I’ve seen so many places, but I still can’t decide.', '…The spot where I talk with you is a top candidate, though.']),
   s('friend-ideas', 'friend',
     ['{you} と話してると、見慣れた景色まで新しく見えるんだ。', 'ふしぎだよね。'],
-    ['Talking with you makes even familiar places look new, {you}.', 'Funny how that works.']),
+    ['Talking with you makes even familiar places look new.', 'Funny how that works.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -153,11 +153,11 @@ export const PHOTOGRAPHER_SCRIPTS = [
     ['I’m wearing today’s {trait} too.', 'Whenever I spot someone matching, I can’t help waving.']),
   s('winter', 'winter',
     ['冬の光って、色が澄んでて好きなんだ。', 'イルミネーションを撮ってたら、スマホの容量がいっぱいになっちゃった。', '{you} も、手が冷えないようにね。'],
-    ['I love winter light. The colors are so clear.', 'I took so many photos of the holiday lights, my phone ran out of storage.', 'Keep your hands warm, {you}.']),
+    ['I love winter light. The colors are so clear.', 'I took so many photos of the holiday lights, my phone ran out of storage.', 'Keep your hands warm.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['{you}、いいところに。光がちょうどいいんだ。'], ['{you}, good timing. The light is just right.']),
-  s('again-more-2', 'greetAgain', ['やあ、{you}。いいところで会えた。'], ['Hey, {you}. Good to run into you.']),
-  s('again-more-3', 'greetAgain', ['{you}！ さっき噴水の水しぶきが、虹みたいに光って見えたんだ。'], ['{you}! The fountain spray looked like a little rainbow just now.']),
-  s('again-more-4', 'greetAgain', ['あ、{you}。今日のパーク、いい色してるよ。'], ['Oh, {you}. The park has great colors today.']),
+  s('again-more-1', 'greetAgain', ['{you}、いいところに。光がちょうどいいんだ。'], ['Hey, good timing. The light is just right.']),
+  s('again-more-2', 'greetAgain', ['やあ。いいところで会えた。'], ['Hey there. Good to run into you.']),
+  s('again-more-3', 'greetAgain', ['あっ、さっき噴水の水しぶきが、虹みたいに光って見えたんだ。'], ['Hey! The fountain spray looked like a little rainbow just now.']),
+  s('again-more-4', 'greetAgain', ['あ、{you}。今日のパーク、いい色してるよ。'], ['Oh, hey. The park has great colors today.']),
 ]

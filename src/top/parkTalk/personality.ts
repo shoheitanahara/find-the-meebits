@@ -59,9 +59,23 @@ export function getPersonality(
   return pool[(mixed >>> 7) % pool.length]
 }
 
-/** 性格ごとの、相手の呼び方 */
-export function formatPlayerName(personality: PersonalityId, playerNumber: number, lang: 'ja' | 'en') {
-  const base = `#${playerNumber}`
-  if (lang === 'ja' && personality === 'sage') return `${base}さん`
-  return base
+/**
+ * 性格ごとの、相手（プレイヤー）の呼び方。
+ * 番号で呼ぶと他人行儀なので、二人称で呼ぶ。呼びかけだけの「{you}」はセリフ側で省いてある。
+ */
+const JA_YOU: Record<PersonalityId, string> = {
+  street: 'おまえ',
+  sporty: '相棒',
+  cool: '君',
+  photographer: 'きみ',
+  stylish: 'あなた',
+  bubbly: 'キミ',
+  sisterly: 'あなた',
+  explorer: 'キミ',
+  sage: 'あなた',
+  robot: 'アナタ',
+}
+
+export function formatPlayerName(personality: PersonalityId, lang: 'ja' | 'en') {
+  return lang === 'ja' ? JA_YOU[personality] : 'you'
 }

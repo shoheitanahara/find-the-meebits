@@ -9,15 +9,15 @@ const s = scriptMaker('sage')
 export const SAGE_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはようございます、{you}。', '朝のパークは、光がやわらかいですね。'], ['Good morning, {you}.', 'The light in the park is so gentle in the morning.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['こんにちは、{you}。', '今日も見て回っていらっしゃるんですね。'], ['Good afternoon, {you}.', 'Out exploring again today, I see.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['こんばんは、{you}。', '夕方は、建物の影がいちばん長くなる時間なんですよ。'], ['Good evening, {you}.', 'This is when the buildings cast their longest shadows.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}。', '夜は灯りの色がよく分かって、観察にぴったりです。'], ['Good evening, {you}.', 'Night is perfect for observing — you can really see the colors of the lights.'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['おや、{you}。またお会いできましたね。'], ['Ah, {you}. How nice to see you again.']),
+  s('again-morning', 'greetAgain', ['おはようございます。', '朝のパークは、光がやわらかいですね。'], ['Good morning.', 'The light in the park is so gentle in the morning.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['こんにちは。', '今日も見て回っていらっしゃるんですね。'], ['Good afternoon.', 'Out exploring again today, I see.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['こんばんは。', '夕方は、建物の影がいちばん長くなる時間なんですよ。'], ['Good evening.', 'This is when the buildings cast their longest shadows.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['こんばんは。', '夜は灯りの色がよく分かって、観察にぴったりです。'], ['Good evening.', 'Night is perfect for observing — you can really see the colors of the lights.'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['おや。またお会いできましたね。'], ['Ah. How nice to see you again.']),
 
-  s('friend-1', 'greetFriend', ['{you}。ちょうど、あなたにお話ししたいことがあったんです。'], ['{you}. I was hoping to run into you.']),
-  s('friend-2', 'greetFriend', ['こんにちは、{you}。', 'あなたと話すと、いつも新しい発見があるんです。'], ['Hello, {you}.', 'I always learn something new talking with you.']),
-  s('friend-3', 'greetFriend', ['おや、{you}。今日はどんな発見がありましたか？'], ['Ah, {you}. What have you discovered today?']),
+  s('friend-1', 'greetFriend', ['ちょうど、あなたにお話ししたいことがあったんです。'], ['Hey. I was hoping to run into you.']),
+  s('friend-2', 'greetFriend', ['こんにちは。', 'あなたと話すと、いつも新しい発見があるんです。'], ['Hello.', 'I always learn something new talking with you.']),
+  s('friend-3', 'greetFriend', ['おや。今日はどんな発見がありましたか？'], ['Ah. What have you discovered today?']),
 
   // ── どこでも話す話題 ─────────────────────
   s('traits-fact', 'topic',
@@ -87,11 +87,11 @@ export const SAGE_SCRIPTS = [
 
   // ── なかよしの話 ─────────────────────────
   s('friend-observe', 'friend',
-    ['{you}。わたし、このパークでたくさんのことを観察してきました。', 'でも、いちばん楽しかったのは、あなたと話した時間なんですよ。', '…ふふ、本当です。'],
-    ['{you}, I’ve observed a great many things in this park.', 'But the most fun I’ve had is talking with you.', '…Truly.']),
+    ['わたし、このパークでたくさんのことを観察してきました。', 'でも、いちばん楽しかったのは、あなたと話した時間なんですよ。', '…ふふ、本当です。'],
+    ['Hey, I’ve observed a great many things in this park.', 'But the most fun I’ve had is talking with you.', '…Truly.']),
   s('friend-books', 'friend',
-    ['わたし、昔は本の中のことしか知らなかったんです。', 'このパークに来て、自分の目で見る楽しさを知りました。', 'あなたも、そのきっかけのひとりですよ、{you}。'],
-    ['I used to know the world only through books.', 'Coming to this park taught me the joy of seeing things for myself.', 'And you’re part of that, {you}.']),
+    ['わたし、昔は本の中のことしか知らなかったんです。', 'このパークに来て、自分の目で見る楽しさを知りました。', 'あなたも、そのきっかけのひとりですよ。'],
+    ['I used to know the world only through books.', 'Coming to this park taught me the joy of seeing things for myself.', 'And you’re part of that.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -107,13 +107,13 @@ export const SAGE_SCRIPTS = [
     ['ええ、わたしも今日の {trait} なんです。', '偶然ですが、ちょっとうれしいですね。'],
     ['Yes, I’m wearing today’s {trait} as well.', 'A coincidence, but a nice one.']),
   s('winter', 'winter',
-    ['冬になると、パークの灯りがいっそう映えますね。', '空気が澄んでいるので、遠くの光までよく見えるんです。', 'あたたかくしてお出かけくださいね、{you}。'],
-    ['The park lights look even better in winter.', 'The air is so clear you can see lights far in the distance.', 'Do dress warmly, {you}.']),
+    ['冬になると、パークの灯りがいっそう映えますね。', '空気が澄んでいるので、遠くの光までよく見えるんです。', 'あたたかくしてお出かけくださいね。'],
+    ['The park lights look even better in winter.', 'The air is so clear you can see lights far in the distance.', 'Do dress warmly.']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['おや、{you}。', '今日はもう、パークを半周してきましたよ。'], ['Ah, {you}.', 'I’ve already walked half the park today.']),
-  s('again-any-3', 'greetAgain', ['こんにちは、{you}。', 'ちょうど、面白いことに気づいたところなんです。'], ['Hello, {you}.', 'I just noticed something rather interesting.']),
-  s('friend-4', 'greetFriend', ['{you}。', 'あなたと話す時間は、わたしの一日のいちばんの楽しみなんです。'], ['{you}.', 'Talking with you is the highlight of my day.']),
+  s('again-any-2', 'greetAgain', ['おや。', '今日はもう、パークを半周してきましたよ。'], ['Ah.', 'I’ve already walked half the park today.']),
+  s('again-any-3', 'greetAgain', ['こんにちは。', 'ちょうど、面白いことに気づいたところなんです。'], ['Hello.', 'I just noticed something rather interesting.']),
+  s('friend-4', 'greetFriend', ['やあ。', 'あなたと話す時間は、わたしの一日のいちばんの楽しみなんです。'], ['Hey.', 'Talking with you is the highlight of my day.']),
   s('types', 'topic',
     ['ご存じでしたか？ Meebits には、Human のほかにもいろいろな種類がいるんです。', 'Robot、Pig、Elephant、Skeleton…ほかにも、もっとめずらしい子がいます。', 'パークで見かけたら、ぜひ観察してみてください。'],
     ['Did you know? There are more kinds of Meebits than just Humans.', 'Robots, Pigs, Elephants, Skeletons… and some even rarer ones.', 'If you spot one in the park, do take a closer look.']),
@@ -152,12 +152,12 @@ export const SAGE_SCRIPTS = [
     ['Sheep are said to have a herding instinct.', 'The ones here look scattered, but they loosely stay together.', 'I lose track of time watching them.'],
     { zones: ['jungle'] }),
   s('friend-cover', 'friend',
-    ['{you}。わたし、いちばん大事にしている言葉があるんです。', '「見たものは、だれかに話すと二倍楽しい」。', '…あなたに教わったことですよ。'],
-    ['{you}, there’s a phrase I hold dearest.', '“What you see is twice as fun when you share it.”', '…You taught me that.']),
+    ['わたし、いちばん大事にしている言葉があるんです。', '「見たものは、だれかに話すと二倍楽しい」。', '…あなたに教わったことですよ。'],
+    ['Hey, there’s a phrase I hold dearest.', '“What you see is twice as fun when you share it.”', '…You taught me that.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['こんにちは、{you}。今日もお元気そうですね。'], ['Hello, {you}. You look well today.']),
-  s('again-more-2', 'greetAgain', ['おや、{you}。ちょうどお話ししたいと思っていました。'], ['Ah, {you}. I was hoping to have a chat.']),
-  s('again-more-3', 'greetAgain', ['これは {you}。今日のパークも、いい空気ですね。'], ['Why, {you}. The park feels lovely today.']),
-  s('again-more-4', 'greetAgain', ['{you}。お散歩日和ですね。'], ['{you}. Perfect weather for a stroll.']),
+  s('again-more-1', 'greetAgain', ['こんにちは。今日もお元気そうですね。'], ['Hello. You look well today.']),
+  s('again-more-2', 'greetAgain', ['おや。ちょうどお話ししたいと思っていました。'], ['Ah. I was hoping to have a chat.']),
+  s('again-more-3', 'greetAgain', ['これは {you}。今日のパークも、いい空気ですね。'], ['Why. The park feels lovely today.']),
+  s('again-more-4', 'greetAgain', ['お散歩日和ですね。'], ['Hey. Perfect weather for a stroll.']),
 ]

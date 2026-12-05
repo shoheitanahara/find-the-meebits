@@ -10,15 +10,15 @@ const s = scriptMaker('street')
 export const STREET_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよ、{you}。', '朝イチのパーク、人が少なくて好きなんだよね。'], ['Morning, {you}.', 'Love the park first thing. Nobody around.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['よう、{you}。今日もいい感じじゃん。'], ['Yo, {you}. Looking good today.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['お、{you}。', '夕方の光って、スニーカーがいちばんきれいに見える時間なんだよ。'], ['Oh, {you}.', 'Evening light’s when sneakers look their best.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['よう、{you}。', '夜のパーク、灯りがいい感じに効いてんな。'], ['Yo, {you}.', 'The lights are really hitting tonight.'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['お、{you}。また会ったじゃん。'], ['Oh, {you}. Here we are again.']),
+  s('again-morning', 'greetAgain', ['おはよ。', '朝イチのパーク、人が少なくて好きなんだよね。'], ['Morning.', 'Love the park first thing. Nobody around.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['よう。今日もいい感じじゃん。'], ['Yo. Looking good today.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['お、{you}。', '夕方の光って、スニーカーがいちばんきれいに見える時間なんだよ。'], ['Oh, hey.', 'Evening light’s when sneakers look their best.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['よう。', '夜のパーク、灯りがいい感じに効いてんな。'], ['Yo.', 'The lights are really hitting tonight.'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['お、{you}。また会ったじゃん。'], ['Oh, hey. Here we are again.']),
 
-  s('friend-1', 'greetFriend', ['{you}！ 待ってたぜ…って言うと、ガラじゃないか。', 'まあ、来てくれてうれしいよ。'], ['{you}! Been waiting— okay, that’s not really my style.', 'Good to see you, though.']),
-  s('friend-2', 'greetFriend', ['よう、{you}。', '{you} が来ると、なんか空気が上がるんだよね。'], ['Yo, {you}.', 'The vibe always picks up when you show.']),
-  s('friend-3', 'greetFriend', ['{you}。ちょうどいいとこ来た。', '聞いてほしい話があんだよ。'], ['{you}. Perfect timing.', 'Got something to tell you.']),
+  s('friend-1', 'greetFriend', ['あっ、待ってたぜ…って言うと、ガラじゃないか。', 'まあ、来てくれてうれしいよ。'], ['Hey! Been waiting— okay, that’s not really my style.', 'Good to see you, though.']),
+  s('friend-2', 'greetFriend', ['よう。', '{you} が来ると、なんか空気が上がるんだよね。'], ['Yo.', 'The vibe always picks up when you show.']),
+  s('friend-3', 'greetFriend', ['ちょうどいいとこ来た。', '聞いてほしい話があんだよ。'], ['Hey. Perfect timing.', 'Got something to tell you.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('sneakers', 'topic',
@@ -89,10 +89,10 @@ export const STREET_SCRIPTS = [
   // ── なかよしの話 ─────────────────────────
   s('friend-trends', 'friend',
     ['{you} にだけ言うけどさ。', '俺、最初は流行りの服ばっかり追いかけてたんだよ。', 'でもパークでいろんなやつを見てたら、自分が好きなもんを着るのが一番だって分かった。'],
-    ['I’ll only tell you this, {you}.', 'I used to chase every trend going.', 'But seeing all kinds of people here taught me — just wear what you actually like.']),
+    ['I’ll only tell you this.', 'I used to chase every trend going.', 'But seeing all kinds of people here taught me — just wear what you actually like.']),
   s('friend-taste', 'friend',
     ['{you} のセンス、俺わりと信用してんだよね。', '今度、俺のコーデも見てくれよ。正直に言っていいから。'],
-    ['I kinda trust your taste, {you}.', 'Look over my fit sometime. Be honest.']),
+    ['I kinda trust your taste.', 'Look over my fit sometime. Be honest.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -109,12 +109,12 @@ export const STREET_SCRIPTS = [
     ['Today’s {trait}? Been wearing it way before today.', 'Guess everyone just caught up.']),
   s('winter', 'winter',
     ['寒くなってきたな。', 'でも冬は重ね着が楽しいんだよ。フーディーの上にもう一枚、とかさ。', '{you} も、あったかくしてな。'],
-    ['Getting cold.', 'Winter’s the best for layering, though. One more layer over the hoodie, that kind of thing.', 'Stay warm, {you}.']),
+    ['Getting cold.', 'Winter’s the best for layering, though. One more layer over the hoodie, that kind of thing.', 'Stay warm.']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['よう、{you}。', '今日の俺のスニーカー、気づいた？ …まあ、いつものだけど。'], ['Yo, {you}.', 'Notice my sneakers today? …Okay, same as always.']),
-  s('again-any-3', 'greetAgain', ['お、{you} じゃん。', 'ちょうどいい曲が流れてたとこ。'], ['Oh hey, {you}.', 'Good song just came on.']),
-  s('friend-4', 'greetFriend', ['{you}、来たな。', '今日は俺のおすすめスポット、教えてやるよ。'], ['{you}, you made it.', 'Today I’m showing you one of my spots.']),
+  s('again-any-2', 'greetAgain', ['よう。', '今日の俺のスニーカー、気づいた？ …まあ、いつものだけど。'], ['Yo.', 'Notice my sneakers today? …Okay, same as always.']),
+  s('again-any-3', 'greetAgain', ['お、{you} じゃん。', 'ちょうどいい曲が流れてたとこ。'], ['Oh hey.', 'Good song just came on.']),
+  s('friend-4', 'greetFriend', ['{you}、来たな。', '今日は俺のおすすめスポット、教えてやるよ。'], ['Hey, you made it.', 'Today I’m showing you one of my spots.']),
   s('caps', 'topic',
     ['キャップってさ、つばの向きで性格が出るんだよね。', '前向きはまじめ、後ろ向きはゆるい、横は…自由。', '俺？ 今日は気分で決めた。'],
     ['Caps say a lot depending on which way the brim faces.', 'Forward is serious, backward is chill, sideways is… free.', 'Me? Went with my mood today.']),
@@ -154,11 +154,11 @@ export const STREET_SCRIPTS = [
     { zones: ['jungle'] }),
   s('friend-brand', 'friend',
     ['{you}、俺さ、いつか自分のブランドを作りたいんだ。', 'まだ誰にも言ってないんだけどね。', '最初の一足は、{you} にあげるよ。'],
-    ['{you}, someday I want to start my own brand.', 'Haven’t told anyone that yet.', 'The first pair goes to you.']),
+    ['Hey, someday I want to start my own brand.', 'Haven’t told anyone that yet.', 'The first pair goes to you.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['よう、{you}。今日も来てたんだ。'], ['Yo, {you}. You’re here again today.']),
-  s('again-more-2', 'greetAgain', ['お、{you}。ちょうど誰かと話したかったんだよね。'], ['Oh, {you}. I was just looking for someone to talk to.']),
+  s('again-more-1', 'greetAgain', ['よう。今日も来てたんだ。'], ['Yo. You’re here again today.']),
+  s('again-more-2', 'greetAgain', ['お、{you}。ちょうど誰かと話したかったんだよね。'], ['Oh, hey. I was just looking for someone to talk to.']),
   s('again-more-3', 'greetAgain', ['{you} じゃん。今日のパーク、いい感じだよ。'], ['Hey, it’s {you}. The park’s got a good vibe today.']),
-  s('again-more-4', 'greetAgain', ['よう。{you} も、ぶらぶらしてる感じ？'], ['Yo. Just cruising around too, {you}?']),
+  s('again-more-4', 'greetAgain', ['よう。{you} も、ぶらぶらしてる感じ？'], ['Yo. Just cruising around too?']),
 ]

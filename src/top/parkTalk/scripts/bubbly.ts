@@ -9,15 +9,15 @@ const s = scriptMaker('bubbly')
 export const BUBBLY_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよっ、{you}！', '今日は何して遊ぶ？'], ['Morning, {you}!', 'What are we doing today?'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['{you}！ ねえねえ、聞いて聞いて！'], ['{you}! Hey, hey, listen!'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['{you}！ 見て、空がオレンジ色だよっ！'], ['{you}! Look, the sky’s all orange!'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['わあ、{you}！', '夜のパークって、ワクワクするよね！'], ['Ooh, {you}!', 'The park at night is so exciting!'], { times: ['night'] }),
+  s('again-morning', 'greetAgain', ['おはよっ！', '今日は何して遊ぶ？'], ['Morning!', 'What are we doing today?'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['あっ、ねえねえ、聞いて聞いて！'], ['Hey! Hey, hey, listen!'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['あっ、見て、空がオレンジ色だよっ！'], ['Hey! Look, the sky’s all orange!'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['わあ！', '夜のパークって、ワクワクするよね！'], ['Ooh!', 'The park at night is so exciting!'], { times: ['night'] }),
   s('again-any', 'greetAgain', ['{you} だ！ また会えたね！'], ['It’s {you}! We meet again!']),
 
-  s('friend-1', 'greetFriend', ['{you}ーっ！ 会いたかったよ！'], ['{you}!! I missed you!']),
-  s('friend-2', 'greetFriend', ['{you}！ 今日もいっしょに遊ぼうよっ！'], ['{you}! Let’s hang out again today!']),
-  s('friend-3', 'greetFriend', ['あっ、{you}！ ちょうどいいところに！'], ['Oh, {you}! Perfect timing!']),
+  s('friend-1', 'greetFriend', ['{you}ーっ！ 会いたかったよ！'], ['Hey!! I missed you!']),
+  s('friend-2', 'greetFriend', ['あっ、今日もいっしょに遊ぼうよっ！'], ['Hey! Let’s hang out again today!']),
+  s('friend-3', 'greetFriend', ['あっ！ ちょうどいいところに！'], ['Oh, hey! Perfect timing!']),
 
   // ── どこでも話す話題 ─────────────────────
   s('map', 'topic',
@@ -38,7 +38,7 @@ export const BUBBLY_SCRIPTS = [
     { zones: ['plaza'] }),
   s('mountain-jelly', 'topic',
     ['ジェリーマウンテン、行った？ 足場がぷるぷる光るの！', '跳ぶたびに色がきれいで、たのしかった！', '{you} も、ぜったい行ってみて！'],
-    ['Have you been to Jerry Mountain? The blocks wobble and glow!', 'Every jump was so pretty!', 'You totally have to try it, {you}!'],
+    ['Have you been to Jerry Mountain? The blocks wobble and glow!', 'Every jump was so pretty!', 'You totally have to try it!'],
     { zones: ['mountain'] }),
   s('mountain-shooting', 'topic',
     ['射的、むずかしかった〜！', '的が動くから、あわてちゃって。', 'でも金色の的に当たったときは、思わずバンザイしちゃった！'],
@@ -46,7 +46,7 @@ export const BUBBLY_SCRIPTS = [
     { zones: ['mountain'] }),
   s('culture-photo', 'topic',
     ['フォトブースで写真撮ったの！', '来場者パスがもらえるんだよ！ あたし、宝物にするんだ！', '{you} も撮った？'],
-    ['I got my picture taken at the Photo Booth!', 'You get a Visit Pass! It’s my new treasure!', 'Did you get one too, {you}?'],
+    ['I got my picture taken at the Photo Booth!', 'You get a Visit Pass! It’s my new treasure!', 'Did you get one too?'],
     { zones: ['culture'] }),
   s('culture-runway', 'topic',
     ['ランウェイ、今日のテーマカラー見た？', 'ショーの色が毎日変わるんだよ！ 明日は何色かな？', 'あたし毎日予想してるんだけど、まだ一回も当たってないの！'],
@@ -91,29 +91,29 @@ export const BUBBLY_SCRIPTS = [
     ['Hey {you}. Truth is, I get a little lonely sometimes.', 'So when you come talk to me, it makes me super happy.', 'Let’s keep talking lots, okay?']),
   s('friend-diary', 'friend',
     ['{you} と噴水のまわりを歩いた日のこと、覚えてる？', 'あたし、あの日のこと、日記に書いたんだよ！', 'タイトルは「いちばん楽しかった日！」だよっ！'],
-    ['Remember the day we walked around the fountain, {you}?', 'I wrote about it in my diary!', 'The title was “The Best Day Ever!”']),
+    ['Remember the day we walked around the fountain?', 'I wrote about it in my diary!', 'The title was “The Best Day Ever!”']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
     ['今日の噴水の銅像、{star} なんだって！', '毎日主役が変わるの、ワクワクするよね！', '明日はだれかな？ もしかして {you} だったりして！'],
-    ['The fountain statue today is {star}!', 'A new star every day — isn’t that exciting?', 'Who’ll it be tomorrow? Maybe you, {you}!']),
+    ['The fountain statue today is {star}!', 'A new star every day — isn’t that exciting?', 'Who’ll it be tomorrow? Maybe you!']),
   s('trait', 'trait',
     ['今日はね、{trait} の日なんだって！', '広場の看板に書いてあったよ！', 'あたし、見つけるたびに数えてるの！ いま…えーと、たくさん！'],
     ['Today is {trait} day!', 'The board in the Plaza says so!', 'I’ve been counting every one I see! So far… um, a lot!']),
   s('star-self', 'starSelf',
     ['ねえねえ、聞いて！ 今日の噴水の銅像、あたしなの！', '朝見たとき、うれしくて飛びはねちゃった！', '{you} も見に行ってね！'],
-    ['Listen, listen! The fountain statue today is ME!', 'I jumped for joy when I saw it this morning!', 'Go take a look, {you}!']),
+    ['Listen, listen! The fountain statue today is ME!', 'I jumped for joy when I saw it this morning!', 'Go take a look!']),
   s('trait-self', 'traitSelf',
     ['見て見て！ あたしも今日の {trait} だよ！', 'おそろいの子を見つけると、うれしくなっちゃう！'],
     ['Look! I’m wearing today’s {trait} too!', 'Finding someone who matches makes me so happy!']),
   s('winter', 'winter',
     ['見て見て、イルミネーション！', 'ずっと見てられるね！', '{you}、あったかくしてね！ かぜひいたら遊べなくなっちゃう！'],
-    ['Look at all the holiday lights!', 'I could stare at them forever!', 'Stay warm, {you}! If you catch a cold we can’t play!']),
+    ['Look at all the holiday lights!', 'I could stare at them forever!', 'Stay warm! If you catch a cold we can’t play!']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['{you}！ 今日も会えた！ うれしい！'], ['{you}! I saw you again today! Yay!']),
-  s('again-any-3', 'greetAgain', ['あっ、{you}！ ねえねえ、さっきね…', '…あれ、なに言おうとしたか忘れちゃった！'], ['Oh, {you}! Hey, hey, just now…', '…Wait, I forgot what I was gonna say!']),
-  s('friend-4', 'greetFriend', ['{you}ー！ 待ってたよ！', '今日は何のお話しする？'], ['{you}! I was waiting!', 'What should we talk about today?']),
+  s('again-any-2', 'greetAgain', ['あっ、今日も会えた！ うれしい！'], ['Hey! I saw you again today! Yay!']),
+  s('again-any-3', 'greetAgain', ['あっ！ ねえねえ、さっきね…', '…あれ、なに言おうとしたか忘れちゃった！'], ['Oh, hey! Hey, hey, just now…', '…Wait, I forgot what I was gonna say!']),
+  s('friend-4', 'greetFriend', ['{you}ー！ 待ってたよ！', '今日は何のお話しする？'], ['Hey! I was waiting!', 'What should we talk about today?']),
   s('benches', 'topic',
     ['あたしね、パークの全部のベンチに座ってみたの！', '座り心地は、ぜんぶちがうんだよ！', '…たぶん！'],
     ['I’ve sat on every bench in the park!', 'They all feel different!', '…Probably!']),
@@ -153,11 +153,11 @@ export const BUBBLY_SCRIPTS = [
     { zones: ['jungle'] }),
   s('friend-treasure', 'friend',
     ['{you}、あたしの宝物、見せてあげる！', '…これ、{you} といっしょに歩いた日に拾った葉っぱなの！', 'えへへ、大事にしてるんだ！'],
-    ['{you}, wanna see my treasure?', '…It’s a leaf I picked up the day we went walking together!', 'Heehee, I keep it safe!']),
+    ['Hey, wanna see my treasure?', '…It’s a leaf I picked up the day we went walking together!', 'Heehee, I keep it safe!']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['{you}ー！ やっほー！'], ['{you}! Yoo-hoo!']),
-  s('again-more-2', 'greetAgain', ['あ、{you}！ ちょうど会いたいなって思ってたの！'], ['Oh, {you}! I was just hoping I’d see you!']),
-  s('again-more-3', 'greetAgain', ['{you}！ 今日はなにしてたの？'], ['{you}! What have you been up to today?']),
+  s('again-more-1', 'greetAgain', ['{you}ー！ やっほー！'], ['Hey! Yoo-hoo!']),
+  s('again-more-2', 'greetAgain', ['あ、{you}！ ちょうど会いたいなって思ってたの！'], ['Oh, hey! I was just hoping I’d see you!']),
+  s('again-more-3', 'greetAgain', ['あっ、今日はなにしてたの？'], ['Hey! What have you been up to today?']),
   s('again-more-4', 'greetAgain', ['わーい、{you} だ！'], ['Yay, it’s {you}!']),
 ]

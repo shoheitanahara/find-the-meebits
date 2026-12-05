@@ -9,15 +9,15 @@ const s = scriptMaker('sporty')
 export const SPORTY_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよう、{you}！', '朝のランニング、もう三周したぜ！'], ['Morning, {you}!', 'Already did three laps this morning!'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['よっ、{you}！ 調子はどうだ？'], ['Yo, {you}! How’s it going?'], { times: ['noon'] }),
+  s('again-morning', 'greetAgain', ['おはよう！', '朝のランニング、もう三周したぜ！'], ['Morning!', 'Already did three laps this morning!'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['よっ！ 調子はどうだ？'], ['Yo! How’s it going?'], { times: ['noon'] }),
   s('again-evening', 'greetAgain', ['{you}、おつかれ！', '夕方って、なんか燃えてくるよな！'], ['Hey {you}!', 'Something about evenings gets me fired up!'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}！', '夜でも、オレは元気だぜ！'], ['Evening, {you}!', 'Night or not, I’m wide awake!'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['お、{you}！ また会ったな！'], ['Oh, {you}! We meet again!']),
+  s('again-night', 'greetAgain', ['こんばんは！', '夜でも、オレは元気だぜ！'], ['Evening!', 'Night or not, I’m wide awake!'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['お、{you}！ また会ったな！'], ['Oh, hey! We meet again!']),
 
-  s('friend-1', 'greetFriend', ['{you}！ 来たか、相棒！'], ['{you}! There’s my partner!']),
-  s('friend-2', 'greetFriend', ['待ってたぜ、{you}！', '今日も一勝負いくか？'], ['Been waiting for you, {you}!', 'Up for a match today?']),
-  s('friend-3', 'greetFriend', ['{you} の顔を見たら、もう一周走りたくなってきた！'], ['Seeing you makes me wanna run another lap, {you}!']),
+  s('friend-1', 'greetFriend', ['あっ、来たか、相棒！'], ['Hey! There’s my partner!']),
+  s('friend-2', 'greetFriend', ['待ってたぜ！', '今日も一勝負いくか？'], ['Been waiting for you!', 'Up for a match today?']),
+  s('friend-3', 'greetFriend', ['{you} の顔を見たら、もう一周走りたくなってきた！'], ['Seeing you makes me wanna run another lap!']),
 
   // ── どこでも話す話題 ─────────────────────
   s('warmup', 'topic',
@@ -70,7 +70,7 @@ export const SPORTY_SCRIPTS = [
     { zones: ['astro'] }),
   s('music-hiphop', 'topic',
     ['ヒップホップクラブ、イスがないんだぜ！', 'ずっと踊りっぱなし！ いいトレーニングになるんだ！', '{you} も来いよ、いっしょに汗かこうぜ！'],
-    ['No chairs at the Hip Hop Club!', 'You just dance the whole time! Best workout ever!', 'Come with me, {you}! Let’s work up a sweat!'],
+    ['No chairs at the Hip Hop Club!', 'You just dance the whole time! Best workout ever!', 'Come with me! Let’s work up a sweat!'],
     { zones: ['musicArt'] }),
   s('music-jazz', 'topic',
     ['ジャズバーって、オレには静かすぎると思ってたんだ。', 'でもドラムのソロが始まったら、足が勝手にリズムを取ってた！', '意外とアリだったぜ！'],
@@ -91,7 +91,7 @@ export const SPORTY_SCRIPTS = [
     ['Hey {you}. I used to hate running, you know.', 'But this park looks different every time you move, right?', 'Next thing I knew, I was running every day. Thanks, park!']),
   s('friend-cheer', 'friend',
     ['{you} がいると、なんか記録がのびる気がするんだよな！', 'これからも応援たのむぜ、相棒！'],
-    ['Whenever you’re around, my times get better, {you}!', 'Keep cheering me on, partner!']),
+    ['Whenever you’re around, my times get better!', 'Keep cheering me on, partner!']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -111,9 +111,9 @@ export const SPORTY_SCRIPTS = [
     ['It’s freezing! Perfect running weather!', 'Running while you can see your breath makes you feel unstoppable!']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['よっ、{you}！ いい汗かいてるか？'], ['Yo, {you}! Working up a sweat?']),
-  s('again-any-3', 'greetAgain', ['{you}！ ちょうどストレッチ中だったんだ！', 'いっしょにやるか？'], ['{you}! I was just stretching!', 'Wanna join?']),
-  s('friend-4', 'greetFriend', ['{you}！ 今日も来たな！', 'オレたち、いいコンビだと思わないか？'], ['{you}! You came again!', 'Don’t you think we make a great team?']),
+  s('again-any-2', 'greetAgain', ['よっ！ いい汗かいてるか？'], ['Yo! Working up a sweat?']),
+  s('again-any-3', 'greetAgain', ['あっ、ちょうどストレッチ中だったんだ！', 'いっしょにやるか？'], ['Hey! I was just stretching!', 'Wanna join?']),
+  s('friend-4', 'greetFriend', ['あっ、今日も来たな！', 'オレたち、いいコンビだと思わないか？'], ['Hey! You came again!', 'Don’t you think we make a great team?']),
   s('bridges', 'topic',
     ['オレ、パークの全部の橋を走ってわたったことがあるんだ。', 'いちばん長い橋は…どれだったか忘れた！', 'でも、どれも気持ちよかったぜ！'],
     ['I’ve run across every bridge in this park.', 'Which one was longest? …Forgot!', 'They all felt awesome, though!']),
@@ -153,11 +153,11 @@ export const SPORTY_SCRIPTS = [
     { zones: ['jungle'] }),
   s('friend-dream', 'friend',
     ['{you}、オレの夢、聞いてくれるか？', 'いつか、パークじゅうの全部のアトラクションで一位になるんだ！', 'そのときは、いちばんに {you} に知らせるぜ！'],
-    ['{you}, wanna hear my dream?', 'Someday I’m gonna be number one at every attraction in the park!', 'You’ll be the first to know when I do!']),
+    ['Hey, wanna hear my dream?', 'Someday I’m gonna be number one at every attraction in the park!', 'You’ll be the first to know when I do!']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['{you}！ 今日も元気そうだな！'], ['{you}! Looking full of energy today!']),
-  s('again-more-2', 'greetAgain', ['よっ、{you}！ 一周してきたところだぜ！'], ['Yo, {you}! Just finished a lap!']),
-  s('again-more-3', 'greetAgain', ['{you}、いいところに来た！ ちょっと聞いてくれよ！'], ['{you}, perfect timing! Listen to this!']),
-  s('again-more-4', 'greetAgain', ['おーい、{you}！ こっちこっち！'], ['Hey, {you}! Over here!']),
+  s('again-more-1', 'greetAgain', ['あっ、今日も元気そうだな！'], ['Hey! Looking full of energy today!']),
+  s('again-more-2', 'greetAgain', ['よっ！ 一周してきたところだぜ！'], ['Yo! Just finished a lap!']),
+  s('again-more-3', 'greetAgain', ['{you}、いいところに来た！ ちょっと聞いてくれよ！'], ['Hey, perfect timing! Listen to this!']),
+  s('again-more-4', 'greetAgain', ['おーい！ こっちこっち！'], ['Hey there! Over here!']),
 ]

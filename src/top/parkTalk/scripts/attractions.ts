@@ -495,7 +495,7 @@ const SISTERLY: AttractionLines = {
   },
   mountain: {
     ja: ['Mt. Meeb、毎日ルートが変わるでしょ。', '昨日のくせで跳ぶと、だいたい落ちるのよ。', '{you} も、今日の道をよく見てからにしな。'],
-    en: ['Mt. Meeb changes its route every day, right?', 'Jump out of habit from yesterday and you’ll fall.', 'Look at today’s path first, {you}.'],
+    en: ['Mt. Meeb changes its route every day, right?', 'Jump out of habit from yesterday and you’ll fall.', 'Look at today’s path first.'],
   },
   neon: {
     ja: ['ジェリーマウンテン、一段ずつ登ればいいんだよ。', 'うち、急いで跳ぼうとする子を見ると、つい声かけちゃう。'],

@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { MathUtils, Vector3, type Group, type Object3D } from 'three'
 import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
-import { applyHandPropFit } from '../../avatar/vrmHandPropFit'
 import { usePopcornCarryStore } from './popcornCarryStore'
 
 /** 手持ちバケツ（左手）の構えと位置（プレイヤー root local。X は右手基準で書き、左手へ反転して使う） */
@@ -44,7 +43,13 @@ export function applyPopcornArmPose(vrm: VRM | null, weight: number) {
   }
 }
 
-/** バケツ（root の子）を左手の位置へ。向きは体に合わせて常に直立。vrm.update() のあとに呼ぶ */
+/**
+ * バケツ（root の子）を左手の位置へ。向きは体に合わせて常に直立。
+ *
+ * 体型フィット（vrmHandPropFit）は使わない。あれはメッシュの幅を「最初に測ったときの向き」の
+ * ワールド座標で測ってキャッシュするため、横を向いた瞬間に初回計算されると幅を取り違え、
+ * カップが前後左右にずれる（スマホで起きやすかった）。手の位置からの一定のずれだけで置く。
+ */
 export function placePopcornAtHand(vrm: VRM | null, root: Object3D | null, prop: Object3D) {
   const hand =
     vrm?.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftHand) ??
@@ -56,15 +61,12 @@ export function placePopcornAtHand(vrm: VRM | null, root: Object3D | null, prop:
   }
   hand.getWorldPosition(handWorld)
   root.worldToLocal(handWorld)
-  applyHandPropFit(vrm, root, {
-    handLocal: handWorld,
-    target: prop.position,
-    handOffsetX: POPCORN_HAND_PROP.handOffsetX,
-    handOffsetY: POPCORN_HAND_PROP.handOffsetY,
-    handOffsetZ: POPCORN_HAND_PROP.handOffsetZ,
-  })
-  // 体型フィットは右手用（+X が内側）。左手なので手からの X のずれを左右反転する
-  prop.position.x = handWorld.x - (prop.position.x - handWorld.x)
+  // X は右手基準（+ が体の内側）で書いてあるので、左手では符号を反転する
+  prop.position.set(
+    handWorld.x - POPCORN_HAND_PROP.handOffsetX,
+    handWorld.y + POPCORN_HAND_PROP.handOffsetY,
+    handWorld.z + POPCORN_HAND_PROP.handOffsetZ,
+  )
 }
 
 /**
@@ -99,6 +101,9 @@ export function usePopcornCarry() {
 
   return { propRef, holding, flavor, applyArm, follow }
 }
+
+/** パークの来場者がポップコーンを持つ割合（見た目と会話で共通） */
+export const PARK_NPC_POPCORN_RATE = 0.2
 
 /** NPC がポップコーンを持つか（番号ごとに固定。だいたい rate の割合） */
 export function npcHoldsPopcorn(meebitNumber: number, rate = 0.18, salt = 0): boolean {

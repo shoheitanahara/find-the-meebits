@@ -6,6 +6,7 @@ import type { ParkZoneId } from '../parkZones'
 import type { DailyNews } from './dailyNews'
 import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
+import { buildPopcornScripts, type PopcornTalkData } from './popcornTopics'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
 import { getAttractionsForZone } from '../topConfig'
@@ -18,7 +19,6 @@ export type ParkTalkContext = {
   zoneId: ParkZoneId
   timeOfDay: ParkTimeOfDay
   lang: 'ja' | 'en'
-  playerNumber: number
   featuredId: number
   /** 今日のトレイトの表示名（例 Hoodie） */
   traitName: string
@@ -29,6 +29,8 @@ export type ParkTalkContext = {
   dynamic?: DynamicTalkData
   /** 今日パークで起きていること（ランウェイの色・めずらしい来場者・OpenSea）と、今日の日付 */
   daily?: { news: DailyNews; now: Date }
+  /** ポップコーン（このエリアの味・プレイヤーと本人が持っているか） */
+  popcorn?: PopcornTalkData
 }
 
 /**
@@ -104,8 +106,11 @@ function remember(ctx: ParkTalkContext, id: string) {
 
 function fill(text: string, ctx: ParkTalkContext) {
   const p = personalityOf(ctx)
-  return text
-    .replaceAll('{you}', formatPlayerName(p, ctx.playerNumber, ctx.lang))
+  const you = formatPlayerName(p, ctx.lang)
+  // 番号で呼んでいたころの区切りの空白（「#1234 も」）は、日本語の二人称では詰める
+  const withYou =
+    ctx.lang === 'ja' ? text.replace(/ ?\{you\} ?/g, you) : text.replaceAll('{you}', you)
+  return withYou
     .replaceAll('{me}', `#${ctx.npc.meebitNumber}`)
     .replaceAll('{star}', `#${ctx.featuredId}`)
     .replaceAll('{trait}', ctx.traitName)
@@ -178,7 +183,23 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
     }
   }
 
-  const topic = pickScript(candidates, ctx, 29)
+  // ポップコーン（プレイヤーが持っていれば、その話になりやすい）
+  let popcornTopic: TalkScript | null = null
+  if (ctx.popcorn) {
+    const popcorn = buildPopcornScripts(personalityOf(ctx), ctx.popcorn, npc.meebitNumber, talkCount)
+    for (const { script, weight } of popcorn) candidates.push([script, weight])
+    // プレイヤーが持っているときは、2 回に 1 回はその話をする
+    const aboutYours = popcorn.filter((c) => c.aboutPlayer)
+    if (aboutYours.length > 0 && hash(npc.meebitNumber + 41, talkCount) % 2 === 0) {
+      popcornTopic = pickScript(
+        aboutYours.map((c) => [c.script, c.weight] as [TalkScript, number]),
+        ctx,
+        43,
+      )
+    }
+  }
+
+  const topic = popcornTopic ?? pickScript(candidates, ctx, 29)
 
   const prefix = `${npc.id}-${talkCount}`
   const lines: DialogueLine[] = []

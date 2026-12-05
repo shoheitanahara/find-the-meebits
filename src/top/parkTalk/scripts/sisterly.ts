@@ -9,15 +9,15 @@ const s = scriptMaker('sisterly')
 export const SISTERLY_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよ、{you}。', '朝ごはん、ちゃんと食べてきた？'], ['Morning, {you}.', 'Did you eat breakfast? A real one?'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['お、{you}。今日も元気そうで安心した。'], ['Oh, {you}. Good to see you looking well.'], { times: ['noon'] }),
+  s('again-morning', 'greetAgain', ['おはよ。', '朝ごはん、ちゃんと食べてきた？'], ['Morning.', 'Did you eat breakfast? A real one?'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['お、{you}。今日も元気そうで安心した。'], ['Oh, hey. Good to see you looking well.'], { times: ['noon'] }),
   s('again-evening', 'greetAgain', ['{you}、おつかれ。', '夕方は風が冷えるから、気をつけなよ。'], ['Hey {you}, long day?', 'The wind gets chilly in the evening. Be careful.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['{you}、まだ遊んでたの？', 'ま、夜のパークはきれいだから、気持ちは分かるけどね。'], ['{you}, still out?', 'Can’t blame you. The park’s beautiful at night.'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['あ、{you}。また会ったね。'], ['Oh, {you}. We meet again.']),
+  s('again-night', 'greetAgain', ['{you}、まだ遊んでたの？', 'ま、夜のパークはきれいだから、気持ちは分かるけどね。'], ['Hey, still out?', 'Can’t blame you. The park’s beautiful at night.'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['あ、{you}。また会ったね。'], ['Oh, hey. We meet again.']),
 
-  s('friend-1', 'greetFriend', ['{you}！ 顔を見ないと、なんか落ち着かないんだよね。'], ['{you}! It feels off when I don’t see you around.']),
-  s('friend-2', 'greetFriend', ['お、{you}。ちょうどよかった。', '話したいことがあったんだ。'], ['Oh, {you}. Good timing.', 'There’s something I wanted to tell you.']),
-  s('friend-3', 'greetFriend', ['{you}、来たね。', '今日もうちに付き合ってくれる？'], ['There you are, {you}.', 'Gonna keep me company today?']),
+  s('friend-1', 'greetFriend', ['あっ、顔を見ないと、なんか落ち着かないんだよね。'], ['Hey! It feels off when I don’t see you around.']),
+  s('friend-2', 'greetFriend', ['お、{you}。ちょうどよかった。', '話したいことがあったんだ。'], ['Oh, hey. Good timing.', 'There’s something I wanted to tell you.']),
+  s('friend-3', 'greetFriend', ['{you}、来たね。', '今日もうちに付き合ってくれる？'], ['There you are.', 'Gonna keep me company today?']),
 
   // ── どこでも話す話題 ─────────────────────
   s('lost', 'topic',
@@ -88,10 +88,10 @@ export const SISTERLY_SCRIPTS = [
   // ── なかよしの話 ─────────────────────────
   s('friend-alone', 'friend',
     ['{you}、うちね、ほんとは面倒見がいいわけじゃないんだ。', 'ひとりでいるのが、ちょっと苦手なだけ。', 'だから、こうして話しに来てくれるの、すごくうれしいんだよ。'],
-    ['{you}, truth is I’m not really a natural caretaker.', 'I just don’t like being alone much.', 'So it means a lot that you come talk to me.']),
+    ['Hey, truth is I’m not really a natural caretaker.', 'I just don’t like being alone much.', 'So it means a lot that you come talk to me.']),
   s('friend-proud', 'friend',
     ['{you} はさ、もっと自分を自慢していいと思うよ。', 'うちは、ちゃんと見てるからね。'],
-    ['You should be prouder of yourself, {you}.', 'I see you, you know.']),
+    ['You should be prouder of yourself.', 'I see you, you know.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -108,21 +108,21 @@ export const SISTERLY_SCRIPTS = [
     ['Oh, I’m wearing today’s {trait} too.', 'Three people in the same thing have already come to say hi.']),
   s('winter', 'winter',
     ['寒くなってきたね。', '{you}、ちゃんとあったかい格好してる？', 'かぜひいたら、うちが看病しに行くからね。…なんてね。'],
-    ['It’s getting cold.', '{you}, are you dressed warm enough?', 'If you catch a cold, I’m coming over to look after you. …Kidding. Mostly.']),
+    ['It’s getting cold.', 'Hey, are you dressed warm enough?', 'If you catch a cold, I’m coming over to look after you. …Kidding. Mostly.']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['あ、{you}。', 'ちゃんと休けいしながら遊んでる？'], ['Oh, {you}.', 'Taking breaks while you play, right?']),
-  s('again-any-3', 'greetAgain', ['{you}、こっちおいで。', 'ここのベンチ、座りやすいんだよ。'], ['{you}, come over here.', 'This bench is a comfy one.']),
-  s('friend-4', 'greetFriend', ['{you}！ 今日もいい顔してるね。', 'うちも元気もらったよ。'], ['{you}! You look good today.', 'That cheers me up too.']),
+  s('again-any-2', 'greetAgain', ['あ、{you}。', 'ちゃんと休けいしながら遊んでる？'], ['Oh, hey.', 'Taking breaks while you play, right?']),
+  s('again-any-3', 'greetAgain', ['{you}、こっちおいで。', 'ここのベンチ、座りやすいんだよ。'], ['Hey, come over here.', 'This bench is a comfy one.']),
+  s('friend-4', 'greetFriend', ['あっ、今日もいい顔してるね。', 'うちも元気もらったよ。'], ['Hey! You look good today.', 'That cheers me up too.']),
   s('gate-help', 'topic',
     ['前に、パークで泣いてる子を見つけたことがあってね。', '話を聞いたら、行きたいエリアへの門が分からなかったんだって。', 'いっしょに歩いて、門まで送ったよ。最後は笑ってた。'],
     ['I once found someone crying in the park.', 'Turned out they couldn’t find the gate to the area they wanted.', 'I walked them all the way there. They were smiling by the end.']),
   s('names', 'topic',
     ['うち、人の名前を覚えるのは得意なんだ。', '番号でもね。一回聞いたら忘れない。', '{you} のも、最初から覚えてたよ。'],
-    ['I’m good at remembering names.', 'Numbers too. Hear it once and it sticks.', 'I remembered yours from the start, {you}.']),
+    ['I’m good at remembering names.', 'Numbers too. Hear it once and it sticks.', 'I remembered yours from the start.']),
   s('rest', 'topic',
     ['がんばりすぎてる子って、見てたら分かるんだよね。', 'そういう子には、「ちょっと座りな」って言うの。', '{you} も、たまには座りなよ。'],
-    ['I can always tell when someone’s trying too hard.', 'I tell them, “Sit down for a bit.”', 'You too, {you}. Sit down once in a while.']),
+    ['I can always tell when someone’s trying too hard.', 'I tell them, “Sit down for a bit.”', 'You too. Sit down once in a while.']),
   s('plaza-street', 'topic',
     ['8th Street の路地、夜だからちょっと暗いでしょ。', 'うち、はじめての子にはいっしょについていくんだ。', 'いつもの顔ぶれに知らない人がまざってないか、ふたりで見ると楽しいんだよ。'],
     ['The 8th Street alley’s a bit dark, being night and all.', 'I go along with anyone trying it for the first time.', 'Checking for a stranger among the usual faces is more fun with two.'],
@@ -153,11 +153,11 @@ export const SISTERLY_SCRIPTS = [
     { zones: ['jungle'] }),
   s('friend-honest', 'friend',
     ['{you}、うちね、ちっちゃいころからお姉ちゃんぶるのがくせなんだ。', 'でも {you} の前だと、なんだか素直になれるの。', '…ありがとね。'],
-    ['{you}, I’ve been acting like everyone’s big sister since I was little.', 'But around you, I can just be myself.', '…Thanks.']),
+    ['Hey, I’ve been acting like everyone’s big sister since I was little.', 'But around you, I can just be myself.', '…Thanks.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['お、{you}。元気にしてた？'], ['Oh, {you}. Been doing okay?']),
-  s('again-more-2', 'greetAgain', ['{you}、来たね。今日も無理しないでね。'], ['There you are, {you}. Don’t push yourself today, okay?']),
-  s('again-more-3', 'greetAgain', ['あら、{you}。ちょうど休けいしてたとこ。'], ['Oh, {you}. I was just taking a break.']),
-  s('again-more-4', 'greetAgain', ['{you}。顔色いいね、安心した。'], ['{you}. You look well. That’s a relief.']),
+  s('again-more-1', 'greetAgain', ['お、{you}。元気にしてた？'], ['Oh, hey. Been doing okay?']),
+  s('again-more-2', 'greetAgain', ['{you}、来たね。今日も無理しないでね。'], ['There you are. Don’t push yourself today, okay?']),
+  s('again-more-3', 'greetAgain', ['あら。ちょうど休けいしてたとこ。'], ['Oh, hey. I was just taking a break.']),
+  s('again-more-4', 'greetAgain', ['顔色いいね、安心した。'], ['Hey. You look well. That’s a relief.']),
 ]

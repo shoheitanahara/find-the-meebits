@@ -75,7 +75,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   sporty: {
     look: [
       (v, c) => L([`おっ、その ${v}、かっこいいな！`, `オレも${c.ja}には、ちょっとこだわってるんだぜ！`], [`Whoa, that ${v} looks cool!`, `I’m kinda picky about my ${c.en} too!`]),
-      (v) => L([`{you}、今日の ${v}、気合い入ってるな！`, `見てるだけで、走りたくなってきた！`], [`{you}, that ${v} looks fired up today!`, `Just looking at it makes me want to run!`]),
+      (v) => L([`{you}、今日の ${v}、気合い入ってるな！`, `見てるだけで、走りたくなってきた！`], [`Hey, that ${v} looks fired up today!`, `Just looking at it makes me want to run!`]),
     ],
     gossip: [
       (v, n, p) => L([`さっき${p.ja}のあたりで ${n} に会ったぜ！`, `${v} がよく目立ってたから、すぐ分かった！`], [`Ran into ${n} near ${p.en} just now!`, `That ${v} stands out, so I spotted them right away!`]),
@@ -110,7 +110,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   photographer: {
     look: [
-      (v, c) => L([`{you}、その ${v}、いいね。`, `${c.ja}って、その人の雰囲気をいちばんよく表すんだよね。`], [`{you}, I like that ${v}.`, `Your ${c.en} says so much about your vibe.`]),
+      (v, c) => L([`{you}、その ${v}、いいね。`, `${c.ja}って、その人の雰囲気をいちばんよく表すんだよね。`], [`Hey, I like that ${v}.`, `Your ${c.en} says so much about your vibe.`]),
       (v) => L([`あ、動かないで…`, `その ${v}、いま一枚撮りたくなった。`], [`Oh, hold still…`, `That ${v} — I need a quick shot.`]),
     ],
     gossip: [
@@ -129,7 +129,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   stylish: {
     look: [
       (v, c) => L([`あら、その ${v}、すてきじゃない。`, `${c.ja}選び、センスあるわね。`], [`Oh, that ${v} is lovely.`, `You’ve got taste in ${c.en}.`]),
-      (v, c) => L([`今日の {you}、${v} がポイントね。`, `わたしなら、その${c.ja}に合わせて小物を足すかしら。`], [`{you}, the ${v} is the star of your look today.`, `I’d add an accessory to match that ${c.en}.`]),
+      (v, c) => L([`今日の {you}、${v} がポイントね。`, `わたしなら、その${c.ja}に合わせて小物を足すかしら。`], [`Hey, the ${v} is the star of your look today.`, `I’d add an accessory to match that ${c.en}.`]),
     ],
     gossip: [
       (v, n, p) => L([`さっき${p.ja}のあたりで ${n} を見かけたの。`, `${v} の合わせ方、なかなかだったわよ。`], [`I spotted ${n} near ${p.en} earlier.`, `The way they styled that ${v} — not bad at all.`]),
@@ -146,7 +146,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   bubbly: {
     look: [
-      (v, c) => L([`わあ、{you} の ${v}、かわいい！`, `あたしも${c.ja}、そういうのにしたいな！`], [`Ooh, {you}, your ${v} is so cute!`, `I want ${c.en} like that too!`]),
+      (v, c) => L([`わあ、{you} の ${v}、かわいい！`, `あたしも${c.ja}、そういうのにしたいな！`], [`Ooh, your ${v} is so cute!`, `I want ${c.en} like that too!`]),
       (v) => L([`ねえねえ、その ${v}、どこで見つけたの？`, `すっごく似合ってるよ！`], [`Hey hey, where’d you find that ${v}?`, `It looks amazing on you!`]),
     ],
     gossip: [
@@ -164,7 +164,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   sisterly: {
     look: [
-      (v) => L([`{you}、その ${v}、似合ってるじゃない。`, `自信持っていいよ。`], [`{you}, that ${v} looks good on you.`, `Be proud of it.`]),
+      (v) => L([`{you}、その ${v}、似合ってるじゃない。`, `自信持っていいよ。`], [`Hey, that ${v} looks good on you.`, `Be proud of it.`]),
       (v, c) => L([`今日の ${v}、いい感じだね。`, `${c.ja}がきまってると、歩き方まで変わるんだよ。`], [`That ${v} looks great today.`, `When your ${c.en} is on point, even your walk changes.`]),
     ],
     gossip: [
@@ -182,7 +182,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   explorer: {
     look: [
-      (v, c) => L([`{you}、その ${v}、似合ってるね。`, `${c.ja}って、遠くからでもその人だって分かる目印になるんだよね。`], [`{you}, that ${v} suits you.`, `A good ${c.en} helps friends spot you from far away.`]),
+      (v, c) => L([`{you}、その ${v}、似合ってるね。`, `${c.ja}って、遠くからでもその人だって分かる目印になるんだよね。`], [`Hey, that ${v} suits you.`, `A good ${c.en} helps friends spot you from far away.`]),
       (v) => L([`お、今日は ${v} なんだ。`, `それなら、遠くからでもきみだってすぐ分かるね。`], [`Oh, the ${v} today.`, `I’d spot you from far away with that.`]),
     ],
     gossip: [
@@ -200,7 +200,7 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   sage: {
     look: [
-      (v, c) => L([`{you}、その ${v}、すてきですね。`, `${c.ja}の組み合わせは、Meebits の個性そのものなんですよ。`], [`{you}, that ${v} is lovely.`, `Combinations like your ${c.en} are what make each Meebit unique.`]),
+      (v, c) => L([`{you}、その ${v}、すてきですね。`, `${c.ja}の組み合わせは、Meebits の個性そのものなんですよ。`], [`Hey, that ${v} is lovely.`, `Combinations like your ${c.en} are what make each Meebit unique.`]),
       (v) => L([`今日の ${v}、よくお似合いです。`, `同じ ${v} でも、合わせ方で印象が変わるのが面白いですね。`], [`The ${v} suits you very well today.`, `Fascinating how the same ${v} changes with what it’s paired with.`]),
     ],
     gossip: [
@@ -218,8 +218,8 @@ const TEMPLATES: Record<PersonalityId, { look: LookT[]; gossip: GossipT[]; star:
   },
   robot: {
     look: [
-      (v) => L([`ピピッ。{you} の ${v} を検知。`, `評価：とても、よく似合っています。`], [`BEEP. {you}’s ${v} detected.`, `Assessment: suits you very well.`]),
-      (v, c) => L([`{you} の${c.ja}を、記録しました。`, `${v}。…本機も、欲しいです。`], [`{you}’s ${c.en}: recorded.`, `${v}. …This unit wants one too.`]),
+      (v) => L([`ピピッ。{you} の ${v} を検知。`, `評価：とても、よく似合っています。`], [`BEEP. Your ${v} detected.`, `Assessment: suits you very well.`]),
+      (v, c) => L([`{you} の${c.ja}を、記録しました。`, `${v}。…本機も、欲しいです。`], [`Your ${c.en}: recorded.`, `${v}. …This unit wants one too.`]),
     ],
     gossip: [
       (v, n, p) => L([`${n} を、${p.ja}付近で検知しました。`, `特徴：${v}。以上、報告でした。`], [`${n} detected near ${p.en}.`, `Feature: ${v}. End of report.`]),

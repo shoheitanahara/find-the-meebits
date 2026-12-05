@@ -93,6 +93,7 @@ import {
 import { PopcornBucket } from '../world/popcorn/PopcornBucket'
 import {
   applyPopcornArmPose,
+  PARK_NPC_POPCORN_RATE,
   npcHoldsPopcorn,
   placePopcornAtHand,
   usePopcornCarry,
@@ -1836,7 +1837,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
     true,
   )
   /** 来場者の 2 割ほどがポップコーンを持っている（番号ごとに固定） */
-  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(spawn.meebitNumber, 0.2), [spawn.meebitNumber])
+  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(spawn.meebitNumber, PARK_NPC_POPCORN_RATE), [spawn.meebitNumber])
   const popcornRef = useRef<Group>(null)
   /** 持っているのはそのエリアのワゴンの味 */
   const popcornFlavor = getPopcornStand(useTopStore((state) => state.activeZoneId)).flavor

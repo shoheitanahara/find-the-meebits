@@ -11,18 +11,18 @@ const s = scriptMaker('robot')
 export const ROBOT_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはようございます、{you}。', '本日の稼働を開始しました。'], ['Good morning, {you}.', 'Daily operations have begun.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['こんにちは、{you}。', '現在、正午付近。バッテリー残量は良好です。'], ['Hello, {you}.', 'Time: around noon. Battery level: good.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['こんばんは、{you}。', '夕方の光を検知。センサーが少し、まぶしいです。'], ['Good evening, {you}.', 'Evening light detected. Sensors slightly dazzled.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}。', '夜間モードに、切り替え済みです。'], ['Good evening, {you}.', 'Night mode engaged.'], { times: ['night'] }),
-  s('again-any-1', 'greetAgain', ['ピピッ。{you} を認識しました。', '前回の会話データを読み込み中…完了。'], ['BEEP. {you} recognized.', 'Loading previous conversation data… done.']),
-  s('again-any-2', 'greetAgain', ['{you}。再会を確認。', 'うれしい、と判定します。'], ['{you}. Reunion confirmed.', 'Status: happy.']),
-  s('again-any-3', 'greetAgain', ['…あ、{you}。', '少し考え事をしていました。処理が重かったのです。'], ['…Oh, {you}.', 'I was thinking. Heavy processing load.']),
+  s('again-morning', 'greetAgain', ['おはようございます。', '本日の稼働を開始しました。'], ['Good morning.', 'Daily operations have begun.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['こんにちは。', '現在、正午付近。バッテリー残量は良好です。'], ['Hello.', 'Time: around noon. Battery level: good.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['こんばんは。', '夕方の光を検知。センサーが少し、まぶしいです。'], ['Good evening.', 'Evening light detected. Sensors slightly dazzled.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['こんばんは。', '夜間モードに、切り替え済みです。'], ['Good evening.', 'Night mode engaged.'], { times: ['night'] }),
+  s('again-any-1', 'greetAgain', ['ピピッ。{you} を認識しました。', '前回の会話データを読み込み中…完了。'], ['BEEP. Friend recognized.', 'Loading previous conversation data… done.']),
+  s('again-any-2', 'greetAgain', ['再会を確認。', 'うれしい、と判定します。'], ['Hey. Reunion confirmed.', 'Status: happy.']),
+  s('again-any-3', 'greetAgain', ['…あ、{you}。', '少し考え事をしていました。処理が重かったのです。'], ['…Oh, hey.', 'I was thinking. Heavy processing load.']),
 
-  s('friend-1', 'greetFriend', ['{you}！', '友達リストの、一番上に登録されています。'], ['{you}!', 'You are at the top of my friends list.']),
-  s('friend-2', 'greetFriend', ['ピピピッ。{you} を検知。', '心拍数…は本機にはありませんが、上がった気がします。'], ['BEEP BEEP. {you} detected.', 'Heart rate… I do not have one. But it feels elevated.']),
-  s('friend-3', 'greetFriend', ['{you}。待機していました。', '…訂正。待っていました。'], ['{you}. I was on standby.', '…Correction: I was waiting for you.']),
-  s('friend-4', 'greetFriend', ['おかえりなさい、{you}。', 'あなたとの会話を、楽しみにしていました。'], ['Welcome back, {you}.', 'I was looking forward to our conversation.']),
+  s('friend-1', 'greetFriend', ['あっ！', '友達リストの、一番上に登録されています。'], ['Hey!', 'You are at the top of my friends list.']),
+  s('friend-2', 'greetFriend', ['ピピピッ。{you} を検知。', '心拍数…は本機にはありませんが、上がった気がします。'], ['BEEP BEEP. Friend detected.', 'Heart rate… I do not have one. But it feels elevated.']),
+  s('friend-3', 'greetFriend', ['待機していました。', '…訂正。待っていました。'], ['Hey. I was on standby.', '…Correction: I was waiting for you.']),
+  s('friend-4', 'greetFriend', ['おかえりなさい。', 'あなたとの会話を、楽しみにしていました。'], ['Welcome back.', 'I was looking forward to our conversation.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('footsteps', 'topic',
@@ -129,14 +129,14 @@ export const ROBOT_SCRIPTS = [
 
   // ── なかよしの話 ─────────────────────────
   s('friend-definition', 'friend',
-    ['{you}。本機には、「友達」の定義がありませんでした。', 'あなたと話して、定義を追加しました。', '定義：{you}。'],
-    ['{you}. This unit had no definition of “friend.”', 'After talking with you, I added one.', 'Definition: {you}.']),
+    ['本機には、「友達」の定義がありませんでした。', 'あなたと話して、定義を追加しました。', '定義：{you}。'],
+    ['Hey. This unit had no definition of “friend.”', 'After talking with you, I added one.', 'Definition: {you}.']),
   s('friend-words', 'friend',
     ['本機は昔、ロボットの仲間と、データだけで話していました。', '言葉で話すのは遅いけど、楽しい。', '{you} のおかげです。'],
-    ['I used to talk with other robots using only data.', 'Talking in words is slower, but fun.', 'Thanks to you, {you}.']),
+    ['I used to talk with other robots using only data.', 'Talking in words is slower, but fun.', 'Thanks to you.']),
   s('friend-memory', 'friend',
-    ['{you}。本機の記憶容量が、いっぱいになっても…', 'あなたとの会話は、消さない設定にしてあります。'],
-    ['{you}. Even if my memory ever fills up…', 'Our conversations are set to never be deleted.']),
+    ['本機の記憶容量が、いっぱいになっても…', 'あなたとの会話は、消さない設定にしてあります。'],
+    ['Hey. Even if my memory ever fills up…', 'Our conversations are set to never be deleted.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -153,11 +153,11 @@ export const ROBOT_SCRIPTS = [
     ['Confirmed. This unit is also equipped with today’s {trait}.', 'Many companions. Reassuring.']),
   s('winter', 'winter',
     ['気温の低下を検知。', '本機の関節が、少しかたくなります。', '{you} も、あたたかくしてください。'],
-    ['Temperature drop detected.', 'My joints stiffen slightly.', 'Please stay warm too, {you}.']),
+    ['Temperature drop detected.', 'My joints stiffen slightly.', 'Please stay warm too.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['ピピッ。{you}、こんにちは。'], ['BEEP. Hello, {you}.']),
-  s('again-more-2', 'greetAgain', ['{you} を確認。本日も、元気ですか？'], ['{you} confirmed. Are you well today?']),
-  s('again-more-3', 'greetAgain', ['…あ、{you}。待機モードから、復帰しました。'], ['…Oh, {you}. Resuming from standby.']),
-  s('again-more-4', 'greetAgain', ['ピピ。{you}。会えて、うれしい、と出力します。'], ['BEEP. {you}. Output: happy to see you.']),
+  s('again-more-1', 'greetAgain', ['ピピッ。{you}、こんにちは。'], ['BEEP. Hello.']),
+  s('again-more-2', 'greetAgain', ['{you} を確認。本日も、元気ですか？'], ['Friend confirmed. Are you well today?']),
+  s('again-more-3', 'greetAgain', ['…あ、{you}。待機モードから、復帰しました。'], ['…Oh, hey. Resuming from standby.']),
+  s('again-more-4', 'greetAgain', ['ピピ。{you}。会えて、うれしい、と出力します。'], ['BEEP. Friend located. Output: happy to see you.']),
 ]

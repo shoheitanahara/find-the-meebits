@@ -9,15 +9,15 @@ const s = scriptMaker('cool')
 export const COOL_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['…おはよう、{you}。', '朝は人が少なくて、悪くない。'], ['…Morning, {you}.', 'Fewer people around. I like it.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['{you}か。…元気そうだな。'], ['{you}. …You look well.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['…やあ、{you}。', '夕方は、影が長くていい。'], ['…Hey, {you}.', 'Long shadows this time of day. Nice.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['夜のパークは、ちょうどいい暗さだ。', '…{you}も、そう思うだろ。'], ['The park’s just dark enough at night.', '…You think so too, right, {you}?'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['また会ったな、{you}。'], ['We meet again, {you}.']),
+  s('again-morning', 'greetAgain', ['…おはよう。', '朝は人が少なくて、悪くない。'], ['…Morning.', 'Fewer people around. I like it.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['{you}か。…元気そうだな。'], ['Hey. …You look well.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['…やあ。', '夕方は、影が長くていい。'], ['…Hey there.', 'Long shadows this time of day. Nice.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['夜のパークは、ちょうどいい暗さだ。', '…{you}も、そう思うだろ。'], ['The park’s just dark enough at night.', '…You think so too, right?'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['また会ったな。'], ['We meet again.']),
 
-  s('friend-1', 'greetFriend', ['{you}か。…正直、来ると思ってた。'], ['{you}. …Honestly, I figured you’d show up.']),
-  s('friend-2', 'greetFriend', ['…やあ、{you}。', '君と話すのは、悪くない。'], ['…Hey, {you}.', 'Talking with you isn’t bad.']),
-  s('friend-3', 'greetFriend', ['{you}。ちょうど誰かと話したい気分だった。', '…君ならいい。'], ['{you}. I was just in the mood to talk to someone.', '…You’ll do.']),
+  s('friend-1', 'greetFriend', ['{you}か。…正直、来ると思ってた。'], ['Hey. …Honestly, I figured you’d show up.']),
+  s('friend-2', 'greetFriend', ['…やあ。', '君と話すのは、悪くない。'], ['…Hey there.', 'Talking with you isn’t bad.']),
+  s('friend-3', 'greetFriend', ['ちょうど誰かと話したい気分だった。', '…君ならいい。'], ['Hey. I was just in the mood to talk to someone.', '…You’ll do.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('crowds', 'topic',
@@ -70,7 +70,7 @@ export const COOL_SCRIPTS = [
     { zones: ['astro'] }),
   s('music-jazz', 'topic',
     ['ジャズバーの、ステージ横の席。', 'あそこで聴くと、音が直接ひびく。', '…{you}も行くなら、静かにな。'],
-    ['The seats right by the stage at the Jazz Bar.', 'The sound hits you directly from there.', '…If you go, {you}, keep it down.'],
+    ['The seats right by the stage at the Jazz Bar.', 'The sound hits you directly from there.', '…If you go, keep it down.'],
     { zones: ['musicArt'] }),
   s('music-learnart', 'topic',
     ['Learn Art の映像、全部は分からなかった。', 'でも、分からないものを見る時間は、きらいじゃない。'],
@@ -87,8 +87,8 @@ export const COOL_SCRIPTS = [
 
   // ── なかよしの話 ─────────────────────────
   s('friend-walk', 'friend',
-    ['{you}。…前に、ひとりで歩くのが好きだと言ったな。', '最近は、君と話すために歩いてる気がする。', '……今のは、忘れてくれ。'],
-    ['{you}. …I told you I like walking alone, right?', 'Lately I think I’m walking around hoping to run into you.', '……Forget I said that.']),
+    ['…前に、ひとりで歩くのが好きだと言ったな。', '最近は、君と話すために歩いてる気がする。', '……今のは、忘れてくれ。'],
+    ['Hey. …I told you I like walking alone, right?', 'Lately I think I’m walking around hoping to run into you.', '……Forget I said that.']),
   s('friend-first-day', 'friend',
     ['僕がパークに来た最初の日、噴水の前で立ちつくしてたんだ。', 'どこへ行けばいいか分からなくて。', '…今は、行きたい場所が多すぎて困ってる。'],
     ['My first day here, I just stood frozen by the fountain.', 'Had no idea where to go.', '…Now there are too many places I want to be.']),
@@ -111,9 +111,9 @@ export const COOL_SCRIPTS = [
     ['Cold out.', 'But the air’s clear in winter. The lights look their best.', '……Stay warm, okay?']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['…{you}か。', 'ちょうど、静かな場所を見つけたところだ。'], ['…{you}.', 'I just found a quiet spot.']),
-  s('again-any-3', 'greetAgain', ['やあ、{you}。', '…べつに、待ってたわけじゃない。'], ['Hey, {you}.', '…Not that I was waiting.']),
-  s('friend-4', 'greetFriend', ['{you}。', '君の足音は、もう聞き分けられる。'], ['{you}.', 'I can pick out your footsteps now.']),
+  s('again-any-2', 'greetAgain', ['…{you}か。', 'ちょうど、静かな場所を見つけたところだ。'], ['…Hey.', 'I just found a quiet spot.']),
+  s('again-any-3', 'greetAgain', ['やあ。', '…べつに、待ってたわけじゃない。'], ['Hey there.', '…Not that I was waiting.']),
+  s('friend-4', 'greetFriend', ['やあ。', '君の足音は、もう聞き分けられる。'], ['Hey.', 'I can pick out your footsteps now.']),
   s('fountain', 'topic',
     ['噴水の音、時間によって高さが変わる気がする。', '…気のせいかもしれない。でも、僕にはそう聞こえる。'],
     ['The fountain sounds different depending on the time of day.', '…Maybe it’s just me. But that’s how I hear it.']),
@@ -152,12 +152,12 @@ export const COOL_SCRIPTS = [
     ['The cows keep staring at me.', 'No idea what they’re thinking.', '…They probably think the same about me.'],
     { zones: ['jungle'] }),
   s('friend-look-for', 'friend',
-    ['{you}。君に会う前、僕はパークに来ても誰とも話さなかった。', '今は、来るたびに君を探してる。', '……べつに、深い意味はない。'],
-    ['{you}. Before I met you, I came to the park and talked to no one.', 'Now I look for you every time I come.', '……It doesn’t mean anything.']),
+    ['君に会う前、僕はパークに来ても誰とも話さなかった。', '今は、来るたびに君を探してる。', '……べつに、深い意味はない。'],
+    ['Hey. Before I met you, I came to the park and talked to no one.', 'Now I look for you every time I come.', '……It doesn’t mean anything.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['…{you}。いたのか。'], ['…{you}. Didn’t see you there.']),
-  s('again-more-2', 'greetAgain', ['{you}か。…今日は静かでいいな。'], ['{you}. …It’s nice and quiet today.']),
-  s('again-more-3', 'greetAgain', ['…ああ、{you}。ちょうど一息ついてた。'], ['…Ah, {you}. I was just taking a breather.']),
-  s('again-more-4', 'greetAgain', ['{you}。…今日も来たんだな。'], ['{you}. …Here again, huh.']),
+  s('again-more-1', 'greetAgain', ['…{you}。いたのか。'], ['…Hey. Didn’t see you there.']),
+  s('again-more-2', 'greetAgain', ['{you}か。…今日は静かでいいな。'], ['Hey. …It’s nice and quiet today.']),
+  s('again-more-3', 'greetAgain', ['…ああ。ちょうど一息ついてた。'], ['…Ah. I was just taking a breather.']),
+  s('again-more-4', 'greetAgain', ['…今日も来たんだな。'], ['Hey. …Here again, huh.']),
 ]

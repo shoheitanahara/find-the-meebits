@@ -10,18 +10,18 @@ const s = scriptMaker('explorer')
 export const EXPLORER_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよう、{you}。', '朝いちばんに歩くと、まだ誰も歩いてない道があるんだ。'], ['Morning, {you}.', 'Get out early enough and some paths are still untouched.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['やあ、{you}。', '今日はもう三つのエリアを回ってきたよ。'], ['Hey, {you}.', 'Already been through three areas today.'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['{you}、いい時間に会ったね。', '夕方は、どのエリアも影がきれいなんだ。'], ['{you}, good timing.', 'Every area has beautiful shadows in the evening.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}。', '夜の空気って、昼より音がよく聞こえる気がするね。'], ['Evening, {you}.', 'Sounds seem to carry further at night, don’t they?'], { times: ['night'] }),
-  s('again-any-1', 'greetAgain', ['また会ったね、{you}。', 'なんだか、よく会うね。'], ['We meet again, {you}.', 'We keep running into each other, huh.']),
-  s('again-any-2', 'greetAgain', ['お、{you}。', 'ちょうど休けいしようと思ってたところ。'], ['Oh, {you}.', 'I was just about to take a break.']),
-  s('again-any-3', 'greetAgain', ['やあ、{you}。', 'わたしは西から来たところ。まだ潮のにおいがするでしょ。'], ['Hey, {you}.', 'Just came in from the west. Can you still smell the sea on me?']),
+  s('again-morning', 'greetAgain', ['おはよう。', '朝いちばんに歩くと、まだ誰も歩いてない道があるんだ。'], ['Morning.', 'Get out early enough and some paths are still untouched.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['やあ。', '今日はもう三つのエリアを回ってきたよ。'], ['Hey there.', 'Already been through three areas today.'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['{you}、いい時間に会ったね。', '夕方は、どのエリアも影がきれいなんだ。'], ['Hey, good timing.', 'Every area has beautiful shadows in the evening.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['こんばんは。', '夜の空気って、昼より音がよく聞こえる気がするね。'], ['Evening.', 'Sounds seem to carry further at night, don’t they?'], { times: ['night'] }),
+  s('again-any-1', 'greetAgain', ['また会ったね。', 'なんだか、よく会うね。'], ['We meet again.', 'We keep running into each other, huh.']),
+  s('again-any-2', 'greetAgain', ['お、{you}。', 'ちょうど休けいしようと思ってたところ。'], ['Oh, hey.', 'I was just about to take a break.']),
+  s('again-any-3', 'greetAgain', ['やあ。', 'わたしは西から来たところ。まだ潮のにおいがするでしょ。'], ['Hey there.', 'Just came in from the west. Can you still smell the sea on me?']),
 
-  s('friend-1', 'greetFriend', ['{you}！ 会えてうれしいよ。', '今日の発見、聞いてくれる？'], ['{you}! Great to see you.', 'Want to hear what I found today?']),
-  s('friend-2', 'greetFriend', ['お、{you}。', 'きみの顔を見ると、なんだか元気が出るよ。'], ['Oh, {you}.', 'Seeing your face always cheers me up.']),
-  s('friend-3', 'greetFriend', ['{you}。', 'きみに会えた場所、ぜんぶ覚えてるんだよ。'], ['{you}.', 'I remember every spot where I’ve run into you.']),
-  s('friend-4', 'greetFriend', ['やあ、相棒の {you}。', '…なんて、ちょっと言ってみたかった。'], ['Hey there, partner {you}.', '…I just wanted to try saying that.']),
+  s('friend-1', 'greetFriend', ['あっ、会えてうれしいよ。', '今日の発見、聞いてくれる？'], ['Hey! Great to see you.', 'Want to hear what I found today?']),
+  s('friend-2', 'greetFriend', ['お、{you}。', 'きみの顔を見ると、なんだか元気が出るよ。'], ['Oh, hey.', 'Seeing your face always cheers me up.']),
+  s('friend-3', 'greetFriend', ['やあ。', 'きみに会えた場所、ぜんぶ覚えてるんだよ。'], ['Hey.', 'I remember every spot where I’ve run into you.']),
+  s('friend-4', 'greetFriend', ['やあ、相棒の {you}。', '…なんて、ちょっと言ってみたかった。'], ['Hey there, partner.', '…I just wanted to try saying that.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('map', 'topic',
@@ -129,13 +129,13 @@ export const EXPLORER_SCRIPTS = [
   // ── なかよしの話 ─────────────────────────
   s('friend-lost', 'friend',
     ['{you}、わたしね、ほんとは方向音痴だったんだ。', '迷ってばかりだったから、とにかく毎日歩くことにしたの。', 'いまじゃ、パークでいちばん道にくわしいかもね。'],
-    ['{you}, I used to have a terrible sense of direction.', 'I got lost so often that I decided to just walk every day.', 'Now I might know these paths better than anyone.']),
+    ['Hey, I used to have a terrible sense of direction.', 'I got lost so often that I decided to just walk every day.', 'Now I might know these paths better than anyone.']),
   s('friend-marks', 'friend',
     ['きれいな場所だけじゃなくて、きみと話した場所も、ちゃんと覚えてるんだ。', '{you} に会えた場所は、ぜんぶお気に入りの場所だよ。'],
-    ['I don’t just remember the pretty spots — I remember where we’ve talked, too.', 'Every place I’ve met you, {you}, is a favorite of mine.']),
+    ['I don’t just remember the pretty spots — I remember where we’ve talked, too.', 'Every place I’ve met you is a favorite of mine.']),
   s('friend-promise', 'friend',
     ['いつか、まだ誰も知らないエリアができたら…', '{you}、いっしょに最初に歩いてくれる？', '約束だよ。'],
-    ['If a new area ever opens that no one’s seen yet…', 'Will you be the one to walk it with me first, {you}?', 'It’s a promise.']),
+    ['If a new area ever opens that no one’s seen yet…', 'Will you be the one to walk it with me first?', 'It’s a promise.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -152,11 +152,11 @@ export const EXPLORER_SCRIPTS = [
     ['I’m wearing today’s {trait} too.', 'Meeting someone who matches feels like finding a friend.']),
   s('winter', 'winter',
     ['冬のパークは、空気がきりっとしてて歩きやすいんだ。', '遠くの灯りまでよく見えるから、道に迷いにくいしね。', '{you} も、あったかくして歩こう。'],
-    ['The park in winter has crisp air. Great for walking.', 'You can see lights far off, so it’s harder to get lost.', 'Bundle up and let’s keep walking, {you}.']),
+    ['The park in winter has crisp air. Great for walking.', 'You can see lights far off, so it’s harder to get lost.', 'Bundle up and let’s keep walking.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['やあ、{you}。今日はなにしてたの？'], ['Hey, {you}. What have you been up to today?']),
-  s('again-more-2', 'greetAgain', ['{you}！ ちょうど一周してきたところ。'], ['{you}! I just finished a full loop.']),
-  s('again-more-3', 'greetAgain', ['お、{you}。こんなところで会うなんて、いい日だね。'], ['Oh, {you}. Running into you here — good day.']),
-  s('again-more-4', 'greetAgain', ['{you}！ ちょうど話し相手がほしかったんだ。'], ['{you}! I was just hoping for someone to talk to.']),
+  s('again-more-1', 'greetAgain', ['やあ。今日はなにしてたの？'], ['Hey there. What have you been up to today?']),
+  s('again-more-2', 'greetAgain', ['あっ、ちょうど一周してきたところ。'], ['Hey! I just finished a full loop.']),
+  s('again-more-3', 'greetAgain', ['お、{you}。こんなところで会うなんて、いい日だね。'], ['Oh, hey. Running into you here — good day.']),
+  s('again-more-4', 'greetAgain', ['あっ、ちょうど話し相手がほしかったんだ。'], ['Hey! I was just hoping for someone to talk to.']),
 ]

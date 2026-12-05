@@ -9,15 +9,15 @@ const s = scriptMaker('stylish')
 export const STYLISH_SCRIPTS = [
   // ── あいさつ ─────────────────────────────
 
-  s('again-morning', 'greetAgain', ['おはよう、{you}。', '朝の光って、服の色がいちばんきれいに見えるのよね。'], ['Morning, {you}.', 'Morning light makes every color look its best.'], { times: ['morning'] }),
-  s('again-noon', 'greetAgain', ['{you}、こんにちは。', '今日もいい感じじゃない？'], ['Hi, {you}.', 'Looking good today, aren’t we?'], { times: ['noon'] }),
-  s('again-evening', 'greetAgain', ['あら、{you}。', '夕方の光って、なんでも絵になるわね。'], ['Oh, {you}.', 'Evening light makes everything look like a photo.'], { times: ['evening'] }),
-  s('again-night', 'greetAgain', ['こんばんは、{you}。', '夜は、金色の灯りに映える服がいいのよね。'], ['Evening, {you}.', 'At night you want something that pops under the gold lights.'], { times: ['night'] }),
-  s('again-any', 'greetAgain', ['あら、{you}。また会えたわね。'], ['Oh, {you}. Nice to see you again.']),
+  s('again-morning', 'greetAgain', ['おはよう。', '朝の光って、服の色がいちばんきれいに見えるのよね。'], ['Morning.', 'Morning light makes every color look its best.'], { times: ['morning'] }),
+  s('again-noon', 'greetAgain', ['{you}、こんにちは。', '今日もいい感じじゃない？'], ['Hi there.', 'Looking good today, aren’t we?'], { times: ['noon'] }),
+  s('again-evening', 'greetAgain', ['あら。', '夕方の光って、なんでも絵になるわね。'], ['Oh, hey.', 'Evening light makes everything look like a photo.'], { times: ['evening'] }),
+  s('again-night', 'greetAgain', ['こんばんは。', '夜は、金色の灯りに映える服がいいのよね。'], ['Evening.', 'At night you want something that pops under the gold lights.'], { times: ['night'] }),
+  s('again-any', 'greetAgain', ['あら。また会えたわね。'], ['Oh, hey. Nice to see you again.']),
 
-  s('friend-1', 'greetFriend', ['{you}！ ちょうどあなたのことを考えてたの。'], ['{you}! I was just thinking about you.']),
-  s('friend-2', 'greetFriend', ['{you}、今日の服もいいじゃない。', '…わたしが言うんだから、まちがいないわ。'], ['{you}, love the look today.', '…And you know I don’t say that lightly.']),
-  s('friend-3', 'greetFriend', ['あ、{you}。あなたに話したいことがあったのよ。'], ['Oh, {you}. I’ve been saving something to tell you.']),
+  s('friend-1', 'greetFriend', ['あっ、ちょうどあなたのことを考えてたの。'], ['Hey! I was just thinking about you.']),
+  s('friend-2', 'greetFriend', ['{you}、今日の服もいいじゃない。', '…わたしが言うんだから、まちがいないわ。'], ['Hey, love the look today.', '…And you know I don’t say that lightly.']),
+  s('friend-3', 'greetFriend', ['あ、{you}。あなたに話したいことがあったのよ。'], ['Oh, hey. I’ve been saving something to tell you.']),
 
   // ── どこでも話す話題 ─────────────────────
   s('combo', 'topic',
@@ -46,7 +46,7 @@ export const STYLISH_SCRIPTS = [
     { zones: ['mountain'] }),
   s('culture-locker', 'topic',
     ['ルックロッカー、行った？ わたしのお気に入りなの。', '帽子や髪を取り替えて、いまの自分と並べて見くらべられるのよ。', '{you} なら…帽子を変えたら、もっと化けると思うわ。'],
-    ['Have you been to Look Locker? It’s my favorite.', 'You swap hats and hair and compare it side by side with your current look.', 'You, {you}? A new hat would do wonders.'],
+    ['Have you been to Look Locker? It’s my favorite.', 'You swap hats and hair and compare it side by side with your current look.', 'You? A new hat would do wonders.'],
     { zones: ['culture'] }),
   s('culture-runway', 'topic',
     ['ランウェイのショーは、毎日テーマカラーが変わるの。', '今日の色に合わせて服を考えるのが、わたしの朝の楽しみ。', '客席から見るモデルの歩き方、ほんとうに勉強になるのよ。'],
@@ -70,7 +70,7 @@ export const STYLISH_SCRIPTS = [
     { zones: ['astro'] }),
   s('music-learnart', 'topic',
     ['Learn Art の映像、すてきだったわ。', '現代アートって、服の考え方にも通じるのよね。', '{you} も観たら、感想を聞かせて。'],
-    ['The films at Learn Art were lovely.', 'Contemporary art and fashion have a lot in common.', 'Tell me what you think once you’ve seen one, {you}.'],
+    ['The films at Learn Art were lovely.', 'Contemporary art and fashion have a lot in common.', 'Tell me what you think once you’ve seen one.'],
     { zones: ['musicArt'] }),
   s('music-hiphop', 'topic',
     ['ヒップホップクラブの子たち、着こなしがかっこいいの。', '大きめのシャツに、キャップを合わせて…', 'わたしも、まねしてみようかしら。'],
@@ -88,10 +88,10 @@ export const STYLISH_SCRIPTS = [
   // ── なかよしの話 ─────────────────────────
   s('friend-secret', 'friend',
     ['{you}、内緒の話をしてもいい？', 'わたしね、はじめてパークに来たとき、自分の服に自信がなかったの。', 'でも、いろんな子を見てるうちに、正解なんてないって分かったのよ。'],
-    ['{you}, can I tell you a secret?', 'When I first came here, I wasn’t confident about my look at all.', 'But after seeing so many different people, I realized there’s no wrong answer.']),
+    ['Hey, can I tell you a secret?', 'When I first came here, I wasn’t confident about my look at all.', 'But after seeing so many different people, I realized there’s no wrong answer.']),
   s('friend-inspire', 'friend',
     ['あなたと話すと、新しい組み合わせを思いつくの。', '{you} って、わたしにとってのインスピレーションなのかも。'],
-    ['Every time we talk, I come up with a new combo.', 'Maybe you’re my muse, {you}.']),
+    ['Every time we talk, I come up with a new combo.', 'Maybe you’re my muse.']),
 
   // ── 今日の主役・トレイト ─────────────────
   s('star', 'star',
@@ -111,9 +111,9 @@ export const STYLISH_SCRIPTS = [
     ['Winter means layering season.', 'One scarf and you’re instantly seasonal.', 'And it looks great under the holiday lights.']),
 
   // ── 追加分（2026-11）────────────────────
-  s('again-any-2', 'greetAgain', ['{you}、今日の組み合わせ、昨日よりいいわね。'], ['{you}, today’s combo is better than yesterday’s.']),
-  s('again-any-3', 'greetAgain', ['あら、{you}。', 'ちょうど、あなたの服を遠くから見てたのよ。'], ['Oh, {you}.', 'I was just admiring your outfit from over there.']),
-  s('friend-4', 'greetFriend', ['{you}！ 今日はあなたに似合いそうな色を見つけたの。'], ['{you}! I found a color today that would look amazing on you.']),
+  s('again-any-2', 'greetAgain', ['{you}、今日の組み合わせ、昨日よりいいわね。'], ['Hey, today’s combo is better than yesterday’s.']),
+  s('again-any-3', 'greetAgain', ['あら。', 'ちょうど、あなたの服を遠くから見てたのよ。'], ['Oh, hey.', 'I was just admiring your outfit from over there.']),
+  s('friend-4', 'greetFriend', ['あっ、今日はあなたに似合いそうな色を見つけたの。'], ['Hey! I found a color today that would look amazing on you.']),
   s('point', 'topic',
     ['わたし、毎日ひとつだけ「今日のポイント」を決めてるの。', '今日は…靴ひもの色よ。', '誰も気づかないけど、それでいいの。'],
     ['Every day I pick one “point” for my outfit.', 'Today it’s… my shoelace color.', 'Nobody notices, and that’s fine.']),
@@ -133,7 +133,7 @@ export const STYLISH_SCRIPTS = [
     { zones: ['mountain'] }),
   s('culture-photo', 'topic',
     ['フォトブース、照明がとってもいいの。', '来場者パスの写真、わたし史上いちばんの一枚かも。', '{you} も、とびきりの服で撮ってきて。'],
-    ['The lighting at the Photo Booth is excellent.', 'My Visit Pass photo might be the best one ever taken of me.', 'Go get yours, {you}. Wear something special.'],
+    ['The lighting at the Photo Booth is excellent.', 'My Visit Pass photo might be the best one ever taken of me.', 'Go get yours. Wear something special.'],
     { zones: ['culture'] }),
   s('sea-fishing', 'topic',
     ['釣りをする子って、帽子の選び方が上手なのよね。', '日差しよけと、おしゃれの両方を考えてるの。', 'わたしは…釣りより帽子を見てたわ。'],
@@ -153,11 +153,11 @@ export const STYLISH_SCRIPTS = [
     { zones: ['jungle'] }),
   s('friend-shop', 'friend',
     ['{you}、わたしね、いつか自分のお店を開きたいの。', 'パークの子たちに、ぴったりの一着を見つけてあげるお店。', '最初のお客さんは、もちろんあなたよ。'],
-    ['{you}, someday I want to open my own shop.', 'A place where I find the perfect outfit for everyone in the park.', 'And of course, you’ll be my first customer.']),
+    ['Hey, someday I want to open my own shop.', 'A place where I find the perfect outfit for everyone in the park.', 'And of course, you’ll be my first customer.']),
 
   // ── 再会のあいさつ（追加）──────────────
-  s('again-more-1', 'greetAgain', ['あら、{you}。今日も来てくれたのね。'], ['Oh, {you}. You came again today.']),
-  s('again-more-2', 'greetAgain', ['{you}、ごきげんよう。…なんて、ちょっと言ってみたかったの。'], ['Good day, {you}. …I just wanted to say that once.']),
-  s('again-more-3', 'greetAgain', ['{you}、ちょうどいいところに来たわ。'], ['{you}, you came at just the right time.']),
-  s('again-more-4', 'greetAgain', ['あら、{you}。今日のパーク、にぎやかね。'], ['Oh, {you}. The park is lively today.']),
+  s('again-more-1', 'greetAgain', ['あら。今日も来てくれたのね。'], ['Oh, hey. You came again today.']),
+  s('again-more-2', 'greetAgain', ['{you}、ごきげんよう。…なんて、ちょっと言ってみたかったの。'], ['Good day. …I just wanted to say that once.']),
+  s('again-more-3', 'greetAgain', ['{you}、ちょうどいいところに来たわ。'], ['Hey, you came at just the right time.']),
+  s('again-more-4', 'greetAgain', ['あら。今日のパーク、にぎやかね。'], ['Oh, hey. The park is lively today.']),
 ]

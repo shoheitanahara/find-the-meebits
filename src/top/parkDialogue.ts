@@ -15,6 +15,9 @@ import { useNpcStore } from '../stores/npcStore'
 import { useTopStore } from './topStore'
 import type { ParkNpcRecord } from './parkNpcRegistry'
 import type { ParkZoneId } from './parkZones'
+import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
+import { PARK_NPC_POPCORN_RATE, npcHoldsPopcorn } from '../world/popcorn/usePopcornCarry'
+import { getPopcornStand } from './popcorn'
 
 function seededIndex(seed: number, talkCount: number, length: number) {
   if (length <= 0) return 0
@@ -86,11 +89,15 @@ export function selectParkDialogueLines(
     zoneId,
     timeOfDay: top.timeOfDay,
     lang: getLocale() === 'ja' ? 'ja' : 'en',
-    playerNumber: top.meebitNumber,
     featuredId,
     traitName: formatTraitDisplayName(themeTrait.traitType, themeTrait.traitValue),
     winter: isParkChristmasSeason(),
     daily: { news: getDailyNews(), now: new Date() },
+    popcorn: {
+      zoneFlavor: getPopcornStand(zoneId).flavor,
+      playerFlavor: usePopcornCarryStore.getState().flavor,
+      npcHolding: npcHoldsPopcorn(npc.meebitNumber, PARK_NPC_POPCORN_RATE),
+    },
     dynamic: {
       selfTraits: traits,
       playerTraits: getCachedMeebitTraits(top.meebitNumber),
