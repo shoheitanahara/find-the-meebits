@@ -1,63 +1,64 @@
+import { BoxGeometry, MeshStandardMaterial } from 'three'
+import { VRM_FEET_Y_OFFSET, VRM_WORLD_SCALE } from '../game/gameConfig'
+
 type MeebitSilhouetteProps = {
+  /** VRM primitive と同じ scale を渡す（既定は VRM_WORLD_SCALE） */
   scale?: number
   tone?: 'default' | 'club'
 }
 
-const SILHOUETTE_COLORS = {
-  default: '#050505',
-  club: '#52525b',
+/**
+ * Meebit VRM の実測寸法（VRM モデル単位・正面 +Z・足裏 y=0）。
+ * 12 体の VRM を骨ごとの頂点 bbox で測った代表値。腕は気をつけ（真下）姿勢。
+ * [cx, cy, cz, w, h, d]
+ */
+const SILHOUETTE_BOXES: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
+  // 頭（Meebit らしい大きな箱頭）y 1.15–1.70
+  [0, 1.425, -0.0125, 0.55, 0.55, 0.425],
+  // 胴（spine + chest + shoulder）y 0.675–1.15
+  [0, 0.9125, -0.0125, 0.35, 0.475, 0.175],
+  // 腰 y 0.55–0.725
+  [0, 0.6375, -0.0125, 0.38, 0.175, 0.175],
+  // 脚 y 0.10–0.60
+  [-0.1325, 0.35, 0, 0.115, 0.5, 0.15],
+  [0.1325, 0.35, 0, 0.115, 0.5, 0.15],
+  // 足 y 0–0.10。かかと（z -0.075）と左右幅は脚＝ズボンの裾に揃え、つま先だけ正面へ出す
+  [-0.1325, 0.05, 0.0625, 0.115, 0.1, 0.275],
+  [0.1325, 0.05, 0.0625, 0.115, 0.1, 0.275],
+  // 腕（肩 y 1.175 から真下に約 0.6）
+  [-0.2, 0.875, -0.025, 0.1, 0.6, 0.1],
+  [0.2, 0.875, -0.025, 0.1, 0.6, 0.1],
+]
+
+// 観客など大量に並ぶので geometry / material は全インスタンスで共有
+const SHARED_GEOMETRIES = SILHOUETTE_BOXES.map(([, , , w, h, d]) => new BoxGeometry(w, h, d))
+
+const SHARED_MATERIALS = {
+  default: new MeshStandardMaterial({ color: '#050505', roughness: 0.72 }),
+  club: new MeshStandardMaterial({
+    color: '#52525b',
+    roughness: 0.72,
+    emissive: '#3f3f46',
+    emissiveIntensity: 0.25,
+  }),
 } as const
 
-function SilhouetteMaterial({ tone }: { tone: 'default' | 'club' }) {
-  const isClub = tone === 'club'
+export function MeebitSilhouette({ scale = VRM_WORLD_SCALE, tone = 'default' }: MeebitSilhouetteProps) {
+  const material = SHARED_MATERIALS[tone]
+  // VRM ロード時と同じく足元を VRM_FEET_Y_OFFSET（VRM_WORLD_SCALE 基準）だけ浮かせる
+  const feetY = (VRM_FEET_Y_OFFSET / VRM_WORLD_SCALE) * scale
 
   return (
-    <meshStandardMaterial
-      color={SILHOUETTE_COLORS[tone]}
-      roughness={0.72}
-      emissive={isClub ? '#3f3f46' : '#000000'}
-      emissiveIntensity={isClub ? 0.25 : 0}
-    />
-  )
-}
-
-export function MeebitSilhouette({ scale = 0.52, tone = 'default' }: MeebitSilhouetteProps) {
-  const mat = <SilhouetteMaterial tone={tone} />
-
-  return (
-    <group rotation={[0, Math.PI, 0]} scale={scale}>
-      <mesh receiveShadow position={[0, 0.28, -0.04]}>
-        <boxGeometry args={[0.78, 0.56, 0.5]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[-0.24, 0.95, 0]}>
-        <boxGeometry args={[0.28, 1.2, 0.34]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[0.24, 0.95, 0]}>
-        <boxGeometry args={[0.28, 1.2, 0.34]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[0, 1.75, 0]}>
-        <boxGeometry args={[0.9, 1.25, 0.48]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[-0.58, 1.72, 0]}>
-        <boxGeometry args={[0.28, 1.12, 0.28]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[0.58, 1.72, 0]}>
-        <boxGeometry args={[0.28, 1.12, 0.28]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[0, 2.55, 0]}>
-        <boxGeometry args={[1.08, 0.82, 0.72]} />
-        {mat}
-      </mesh>
-      <mesh receiveShadow position={[0, 3.02, -0.03]}>
-        <boxGeometry args={[1.2, 0.34, 0.78]} />
-        {mat}
-      </mesh>
+    <group position={[0, feetY, 0]} scale={scale} dispose={null}>
+      {SILHOUETTE_BOXES.map(([x, y, z], index) => (
+        <mesh
+          key={index}
+          receiveShadow
+          position={[x, y, z]}
+          geometry={SHARED_GEOMETRIES[index]}
+          material={material}
+        />
+      ))}
     </group>
   )
 }

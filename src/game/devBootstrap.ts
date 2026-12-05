@@ -263,3 +263,24 @@ function parseDevUnlockOverride(value: string | null): DevUnlockOverride | null 
 
   return { hasConqueredMuseum, hasConqueredClub }
 }
+
+let cachedForceSilhouette: boolean | undefined
+
+/**
+ * DEV 専用: `?silhouette=1` で VRM を描画せず MeebitSilhouette を出し続ける（シルエット確認用）。
+ * 最初に読んだ値をキャッシュするので、SPA 内で棟を移動しても維持される。
+ * VRM 自体は裏で読み込むので、ローディング完了判定はそのまま進む。
+ */
+export function isDevForceSilhouette(): boolean {
+  if (cachedForceSilhouette !== undefined) {
+    return cachedForceSilhouette
+  }
+
+  if (!import.meta.env.DEV || typeof window === 'undefined') {
+    cachedForceSilhouette = false
+    return false
+  }
+
+  cachedForceSilhouette = new URLSearchParams(window.location.search).get('silhouette') === '1'
+  return cachedForceSilhouette
+}

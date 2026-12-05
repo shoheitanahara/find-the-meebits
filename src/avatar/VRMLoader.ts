@@ -73,7 +73,12 @@ function alignVrmFeetFlush(scene: Object3D) {
  */
 export function alignVrmFigureFeet(vrm: VRM) {
   vrm.update(0)
-  vrm.scene.updateWorldMatrix(true, true)
+  // 親（台座 group・placement）の matrixWorld を先に確定させる
+  vrm.scene.updateWorldMatrix(true, false)
+  // updateWorldMatrix は SkinnedMesh.updateMatrixWorld を通らず bindMatrixInverse が古いまま残る。
+  // そのまま computeBoundingBox するとワールド変換が二重に掛かり足元がズレるので、
+  // 子孫は必ず updateMatrixWorld で更新する
+  vrm.scene.updateMatrixWorld(true)
 
   _posedBounds.makeEmpty()
   vrm.scene.traverse((obj) => {

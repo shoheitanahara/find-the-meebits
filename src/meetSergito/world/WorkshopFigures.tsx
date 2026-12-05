@@ -48,7 +48,8 @@ function WorkshopFigure({
       return
     }
     const vrm = vrmRef.current
-    if (!vrm || status !== 'ready' || !vrmScene) return
+    // vrmScene は DEV ?silhouette=1 で null になるので、判定は vrm 本体で行う
+    if (!vrm || status !== 'ready') return
 
     // Photo Booth・OpenSea Market の彫刻と同じ完全な直立（気をつけ）
     applyVRMAttentionPose(vrm)

@@ -141,7 +141,7 @@ function CaptureScene({
 
   return (
     <group position={[0, MODEL_Y_OFFSET, 0]}>
-      {vrmScene ? <primitive object={vrmScene} scale={MODEL_SCALE} /> : <MeebitSilhouette scale={0.57} />}
+      {vrmScene ? <primitive object={vrmScene} scale={MODEL_SCALE} /> : <MeebitSilhouette scale={MODEL_SCALE} />}
     </group>
   )
 }

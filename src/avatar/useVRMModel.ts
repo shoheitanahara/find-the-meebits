@@ -6,6 +6,7 @@ import { acquireVrmInstance, releaseVrmInstance } from './vrmInstancePool'
 import { getMeebitVrmUrl, loadVRM } from './VRMLoader'
 import { enqueueVrmLoad } from './vrmLoadQueue'
 import type { LoadingStatus } from '../types/game'
+import { isDevForceSilhouette } from '../game/devBootstrap'
 
 export function useVRMModel(
   meebitId: number,
@@ -100,5 +101,6 @@ export function useVRMModel(
     vrmRef.current?.update(delta)
   }
 
-  return { vrmRef, vrmScene, status, update }
+  // DEV `?silhouette=1`: 読み込みは続けつつ描画だけシルエットに差し替える
+  return { vrmRef, vrmScene: isDevForceSilhouette() ? null : vrmScene, status, update }
 }
