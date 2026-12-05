@@ -116,9 +116,12 @@ export function applyFilter(nodes: ChannelNodes, value: number, ctx: AudioContex
 /** 等パワーのクロスフェーダーカーブ。x: 0 (A) .. 1 (B) */
 export function crossfaderGain(deck: DeckId, x: number) {
   const t = deck === 'A' ? x : 1 - x
-  // 中央付近はほぼ 1 のまま残し、端で一気に落とす（DJ ミキサーらしいカーブ）
+  // 自分の側〜中央は全開（中央で A・B とも 100%）。反対側の半分で落とす。
+  // 端の近くでは小さく保ち、中央に近づくにつれて大きくなる S 字（sin²）なので、
+  // 相手側に寄っているうちは音が控えめに入ってくる
   if (t <= 0.5) return 1
-  return Math.cos(((t - 0.5) / 0.5) * (Math.PI / 2))
+  const u = (1 - Math.min(1, t)) / 0.5 // 0 = 反対側の端, 1 = 中央
+  return Math.sin(u * (Math.PI / 2)) ** 2
 }
 
 /** RMS（0..1 目安）を返す */

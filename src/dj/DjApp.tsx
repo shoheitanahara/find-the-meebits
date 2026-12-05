@@ -50,33 +50,65 @@ function useKeyboardShortcuts() {
       else return
       e.preventDefault()
     }
-    // Shift を単独で押して離したら、全部まとめて一時停止 / 再開。
-    // Shift+クリック（範囲選択）や Shift+キーのときは反応しない
+    // Shift を単独で素早く押して離したら、全部まとめて一時停止 / 再開。
+    // Shift+クリック（範囲選択）・Shift+キー・Shift+スクロール、長押しのときは反応しない
     let shiftTap = false
+    let shiftDownAt = 0
     const onShiftDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') {
-        if (!e.repeat) shiftTap = !(e.metaKey || e.ctrlKey || e.altKey) && !isTypingTarget(e.target)
+        if (e.repeat) return
+        shiftTap = !(e.metaKey || e.ctrlKey || e.altKey) && !isTypingTarget(e.target)
+        shiftDownAt = performance.now()
       } else shiftTap = false
     }
     const onShiftUp = (e: KeyboardEvent) => {
       if (e.key !== 'Shift' || !shiftTap) return
       shiftTap = false
+      if (performance.now() - shiftDownAt > 400) return
       if (togglePauseAll() === 'paused') stopAllSfx()
     }
     const cancelTap = () => {
       shiftTap = false
     }
+    // 入力欄以外を触ったら、入力欄のフォーカスを外す。
+    // つまみ・ディスク・スクロールではフォーカスが残り、Shift（日本語入力の切り替え）などで
+    // Chrome が入力欄（プレイリスト）まで画面をスクロールしてしまうため
+    const blurEditable = (e: PointerEvent) => {
+      const active = document.activeElement as HTMLElement | null
+      if (!isTypingTarget(active) || !active) return
+      if (e.target instanceof Node && active.contains(e.target)) return
+      if (isTypingTarget(e.target)) return
+      active.blur()
+    }
+    const blurOffscreenEditable = () => {
+      const active = document.activeElement as HTMLElement | null
+      if (!isTypingTarget(active) || !active) return
+      const r = active.getBoundingClientRect()
+      if (r.bottom < 0 || r.top > window.innerHeight) active.blur()
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keydown', onShiftDown)
     window.addEventListener('keyup', onShiftUp)
     window.addEventListener('pointerdown', cancelTap)
+    window.addEventListener('pointerdown', blurEditable, true)
     window.addEventListener('blur', cancelTap)
+    // Shift+ホイールの横スクロールなど。スクロールしたら Shift はその操作用
+    window.addEventListener('wheel', cancelTap, { passive: true })
+    window.addEventListener('scroll', cancelTap, { capture: true, passive: true })
+    // 入力欄が画面の外へスクロールされたらフォーカスを外す（次のキー入力で引き戻されないように）
+    window.addEventListener('scroll', blurOffscreenEditable, { capture: true, passive: true })
+    window.addEventListener('touchmove', cancelTap, { passive: true })
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keydown', onShiftDown)
       window.removeEventListener('keyup', onShiftUp)
       window.removeEventListener('pointerdown', cancelTap)
+      window.removeEventListener('pointerdown', blurEditable, true)
       window.removeEventListener('blur', cancelTap)
+      window.removeEventListener('wheel', cancelTap)
+      window.removeEventListener('scroll', cancelTap, { capture: true })
+      window.removeEventListener('scroll', blurOffscreenEditable, { capture: true })
+      window.removeEventListener('touchmove', cancelTap)
     }
   }, [])
 }

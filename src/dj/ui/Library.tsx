@@ -47,6 +47,8 @@ function YoutubeForm() {
       onSubmit={(e) => {
         e.preventDefault()
         if (!value.trim() || loading) return
+        // 追加したら URL 欄からフォーカスを外す（残っていると、Shift などのキーで Chrome がこの欄まで画面をスクロールする）
+        ;(document.activeElement as HTMLElement | null)?.blur()
         void addYoutube(value).then(() => {
           if (useDjStore.getState().youtubeImport.status !== 'error') setValue('')
         })

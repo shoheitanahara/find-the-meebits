@@ -134,7 +134,14 @@ function DeckQueue({ deck, onExternalDrop }: { deck: DeckId; onExternalDrop?: ()
   useEffect(() => {
     if (!currentKey) return
     const row = listRef.current?.querySelector<HTMLElement>(`[data-key="${currentKey}"]`)
-    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const list = listRef.current
+    if (!row || !list) return
+    // scrollIntoView はページ全体までスクロールしてしまうので、NEXT の枠の中だけを動かす
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+    const bottom = top + row.offsetHeight
+    if (top < list.scrollTop) list.scrollTo({ top, behavior: 'smooth' })
+    else if (bottom > list.scrollTop + list.clientHeight)
+      list.scrollTo({ top: bottom - list.clientHeight, behavior: 'smooth' })
   }, [currentKey])
 
   return (
