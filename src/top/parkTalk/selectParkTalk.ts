@@ -115,9 +115,11 @@ function fill(text: string, ctx: ParkTalkContext) {
   const star = describeMeebit(ctx.dynamic?.featuredTraits, ctx.lang, 3, {
     jaNoun: p === 'sage' ? '方' : '子',
   })
-  if (ctx.lang === 'ja') return withYou.replace(/\{star\} ?/g, star)
-  return text.includes('{star}') ? capitalizeSentences(withYou.replaceAll('{star}', star)) : withYou
-    .replaceAll('{trait}', ctx.traitName)
+  const filled = (
+    ctx.lang === 'ja' ? withYou.replace(/\{star\} ?/g, star) : withYou.replaceAll('{star}', star)
+  ).replaceAll('{trait}', ctx.traitName)
+  // 英語は主役の紹介（the one with …）が文頭に来ることがあるので、文頭を大文字に
+  return ctx.lang === 'en' && text.includes('{star}') ? capitalizeSentences(filled) : filled
 }
 
 function toLines(script: TalkScript, ctx: ParkTalkContext, prefix: string): DialogueLine[] {
