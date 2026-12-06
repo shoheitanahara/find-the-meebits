@@ -5,8 +5,11 @@
 
 export const ABOUT_MEEBITS_URL = 'https://larvalabs.com/meebits'
 
-/** Culture 入口寄り・右側（中央導線を塞がない） */
-export const ABOUT_MEEBITS_BOARD_POSITION: [number, number, number] = [7.4, 0, 9.4]
+/**
+ * Culture 中央通路の真ん中（入口から歩くと正面に見える）。
+ * 右手前はポップコーンワゴンの場所なので置かない。
+ */
+export const ABOUT_MEEBITS_BOARD_POSITION: [number, number, number] = [0, 0, 7.6]
 
 export const ABOUT_MEEBITS_INTERACT_DISTANCE = 3.2
 

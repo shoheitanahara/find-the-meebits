@@ -4,6 +4,7 @@ import { Text } from '../world/WorldText'
 import { PopcornBucket, PopcornKernels, domeSpots } from '../world/popcorn/PopcornBucket'
 import { getPopcornFlavor, type PopcornFlavorId } from '../world/popcorn/popcornFlavors'
 import { getPopcornStand } from './popcorn'
+import { PopcornTrashCan } from './PopcornTrashCan'
 import type { ParkZoneId } from './parkZones'
 
 /**
@@ -273,49 +274,6 @@ function PopcornCartModel({ flavor }: { flavor: PopcornFlavorId }) {
   )
 }
 
-/** 真鍮の縁と丸い蓋のゴミ箱（正面に投入口） */
-function TrashCanModel() {
-  const bodyH = 0.78
-  return (
-    <group>
-      <mesh position={[0, bodyH / 2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.3, 0.27, bodyH, 16]} />
-        <meshStandardMaterial color="#2c3a34" roughness={0.6} metalness={0.2} flatShading />
-      </mesh>
-      {[0.06, bodyH - 0.04].map((y) => (
-        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[y < 0.4 ? 0.275 : 0.302, 0.018, 6, 24]} />
-          <meshStandardMaterial color={BRASS} metalness={0.55} roughness={0.38} />
-        </mesh>
-      ))}
-      {/* 蓋 */}
-      <mesh position={[0, bodyH, 0]} scale={[1, 0.55, 1]} castShadow>
-        <sphereGeometry args={[0.31, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#2c3a34" roughness={0.55} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, bodyH + 0.19, 0]}>
-        <sphereGeometry args={[0.045, 12, 8]} />
-        <meshStandardMaterial color={BRASS} metalness={0.6} roughness={0.35} />
-      </mesh>
-      {/* 投入口（手前） */}
-      <mesh position={[0, bodyH + 0.07, 0.24]} rotation={[-0.55, 0, 0]}>
-        <boxGeometry args={[0.26, 0.1, 0.02]} />
-        <meshStandardMaterial color="#0e1210" roughness={0.9} />
-      </mesh>
-      <Text
-        position={[0, bodyH * 0.55, 0.3]}
-        fontSize={0.07}
-        color={BRASS}
-        anchorX="center"
-        anchorY="middle"
-        letterSpacing={0.06}
-      >
-        THANK YOU
-      </Text>
-    </group>
-  )
-}
-
 /** エリアのワゴン＋ゴミ箱 */
 export function PopcornStand({ zoneId }: { zoneId: ParkZoneId }) {
   const { cart, trash, flavor } = getPopcornStand(zoneId)
@@ -325,7 +283,7 @@ export function PopcornStand({ zoneId }: { zoneId: ParkZoneId }) {
         <PopcornCartModel flavor={flavor} />
       </group>
       <group position={trash}>
-        <TrashCanModel />
+        <PopcornTrashCan zoneId={zoneId} />
       </group>
     </>
   )
