@@ -209,11 +209,11 @@ export function buildPopcornScripts(
   data: PopcornTalkData,
   seed: number,
   talkCount: number,
-): Array<{ script: TalkScript; weight: number; aboutPlayer: boolean }> {
+): Array<{ script: TalkScript; weight: number }> {
   const t = TEMPLATES[p]
   const here = phrase(data.zoneFlavor)
-  const out: Array<{ script: TalkScript; weight: number; aboutPlayer: boolean }> = []
-  const make = (id: string, lines: Lines, weight: number, aboutPlayer = false) =>
+  const out: Array<{ script: TalkScript; weight: number }> = []
+  const make = (id: string, lines: Lines, weight: number) =>
     out.push({
       script: {
         id: `${p}-popcorn-${id}`,
@@ -224,24 +224,22 @@ export function buildPopcornScripts(
         en: lines.en.map((line) => line.charAt(0).toUpperCase() + line.slice(1)),
       },
       weight,
-      aboutPlayer,
     })
 
-  // プレイヤーが持っているときの話（会話の組み立て側で 2 回に 1 回は優先する）
+  // プレイヤーが持っているときの話。ほかの話題と同じ候補に混ぜる（持っていると 1 割ほど）
   if (data.playerFlavor) {
     const held = phrase(data.playerFlavor)
-    t.you.forEach((tpl, i) => make(`you-${i}-${data.playerFlavor}`, tpl(held, here), 2, true))
+    t.you.forEach((tpl, i) => make(`you-${i}-${data.playerFlavor}`, tpl(held, here), 2))
     if (data.playerFlavor !== data.zoneFlavor) {
-      t.youAway.forEach((tpl, i) => make(`away-${i}-${data.playerFlavor}`, tpl(held, here), 3, true))
+      t.youAway.forEach((tpl, i) => make(`away-${i}-${data.playerFlavor}`, tpl(held, here), 2))
     }
   }
   if (data.npcHolding) {
-    t.self.forEach((tpl, i) => make(`self-${i}`, tpl(here, here), 3))
+    t.self.forEach((tpl, i) => make(`self-${i}`, tpl(here, here), 2))
   }
-  // ふだんの話題（たまに）。味を挙げる話は、会話の回数でエリアの味を入れかえない
-  t.general.forEach((tpl, i) => {
-    const other = POPCORN_FLAVOR_IDS[hash(seed + i, talkCount) % POPCORN_FLAVOR_IDS.length]
-    make(`general-${i}`, tpl(phrase(other), here), 1)
-  })
+  // ふだんの話題（たまに）。2 本のうち、会話の回数で 1 本だけ候補に入れる
+  const gi = hash(seed, talkCount) % t.general.length
+  const other = POPCORN_FLAVOR_IDS[hash(seed + 7, talkCount) % POPCORN_FLAVOR_IDS.length]
+  make(`general-${gi}`, t.general[gi](phrase(other), here), 1)
   return out
 }

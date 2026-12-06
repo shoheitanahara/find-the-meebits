@@ -7,6 +7,7 @@ import type { DailyNews } from './dailyNews'
 import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
 import { buildPopcornScripts, type PopcornTalkData } from './popcornTopics'
+import { capitalizeSentences, describeMeebit } from './describeMeebit'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
 import { getAttractionsForZone } from '../topConfig'
@@ -110,9 +111,12 @@ function fill(text: string, ctx: ParkTalkContext) {
   // 番号で呼んでいたころの区切りの空白（「#1234 も」）は、日本語の二人称では詰める
   const withYou =
     ctx.lang === 'ja' ? text.replace(/ ?\{you\} ?/g, you) : text.replaceAll('{you}', you)
-  return withYou
-    .replaceAll('{me}', `#${ctx.npc.meebitNumber}`)
-    .replaceAll('{star}', `#${ctx.featuredId}`)
+  // 今日の主役も番号ではなく、見た目の特徴 3 つで紹介する
+  const star = describeMeebit(ctx.dynamic?.featuredTraits, ctx.lang, 3, {
+    jaNoun: p === 'sage' ? '方' : '子',
+  })
+  if (ctx.lang === 'ja') return withYou.replace(/\{star\} ?/g, star)
+  return text.includes('{star}') ? capitalizeSentences(withYou.replaceAll('{star}', star)) : withYou
     .replaceAll('{trait}', ctx.traitName)
 }
 
@@ -183,23 +187,14 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
     }
   }
 
-  // ポップコーン（プレイヤーが持っていれば、その話になりやすい）
-  let popcornTopic: TalkScript | null = null
+  // ポップコーン（ほかの話題と同じ候補に混ぜる。重みは popcornTopics.ts）
   if (ctx.popcorn) {
-    const popcorn = buildPopcornScripts(personalityOf(ctx), ctx.popcorn, npc.meebitNumber, talkCount)
-    for (const { script, weight } of popcorn) candidates.push([script, weight])
-    // プレイヤーが持っているときは、2 回に 1 回はその話をする
-    const aboutYours = popcorn.filter((c) => c.aboutPlayer)
-    if (aboutYours.length > 0 && hash(npc.meebitNumber + 41, talkCount) % 2 === 0) {
-      popcornTopic = pickScript(
-        aboutYours.map((c) => [c.script, c.weight] as [TalkScript, number]),
-        ctx,
-        43,
-      )
+    for (const { script, weight } of buildPopcornScripts(personalityOf(ctx), ctx.popcorn, npc.meebitNumber, talkCount)) {
+      candidates.push([script, weight])
     }
   }
 
-  const topic = popcornTopic ?? pickScript(candidates, ctx, 29)
+  const topic = pickScript(candidates, ctx, 29)
 
   const prefix = `${npc.id}-${talkCount}`
   const lines: DialogueLine[] = []

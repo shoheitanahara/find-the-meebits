@@ -9,8 +9,10 @@
  * 文中の差し込み:
  *   {you}   話しかけているプレイヤー（性格ごとの二人称：キミ／あなた／相棒 など。EN は you）
  *           番号では呼ばない。呼びかけだけの {you} は書かず、文の中で相手を指すときだけ使う
- *   {me}    話している来場者（例 #5821）
- *   {star}  今日の主役（例 #8077）
+ *   {star}  今日の主役。番号ではなく見た目の特徴 3 つで紹介する
+ *           （例 Black Simple Hair に Gold Necklace、Black Athletic Shorts の子 / the one with …）
+ * Meebit どうしも番号では呼び合わない。ほかの来場者は describeMeebit.ts で特徴を挙げて紹介する
+ * （OpenSea の彫刻の説明は別。番号のまま）
  *   {trait} 今日のトレイト（例 Hoodie）
  */
 import type { ParkTimeOfDay } from '../parkTimeOfDay'

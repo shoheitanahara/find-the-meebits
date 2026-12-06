@@ -7,6 +7,8 @@ import type { DailyNews } from './dailyNews'
 import type { Phrase } from './dynamicTopics'
 import type { PersonalityId, TalkScript } from './types'
 import { ZONE_NAMES } from './zonePlaces'
+import { getCachedMeebitTraits } from '../../data/meebitTraits'
+import { capitalizeSentences, describeFeatures, meebitFeatures } from './describeMeebit'
 
 type Lines = { ja: string[]; en: string[] }
 const L = (ja: string[], en: string[]): Lines => ({ ja, en })
@@ -53,7 +55,8 @@ function seasonOf(now: Date): Phrase {
 type DailyTemplates = {
   holiday: (g: Phrase, n: Phrase) => Lines
   runway: (c: Phrase) => Lines
-  sighting: (type: string, num: string, zone: Phrase) => Lines
+  /** who = 見た目の紹介（種類つき。JA「Red Hoodie に Cargo Pants の Skeleton」/ EN「a Skeleton with …」） */
+  sighting: (type: string, who: Phrase, zone: Phrase) => Lines
   market: (pieces: number, sold: number) => Lines
   weekday: (day: Phrase, weekend: boolean) => Lines
   season: (s: Phrase) => Lines
@@ -63,7 +66,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   street: {
     holiday: (g, n) => L([`${g.ja}。`, `${n.ja}って、なんかパークの空気が変わるよな。`], [`${g.en}.`, `${n.en} always changes the vibe of the park.`]),
     runway: (c) => L([`今日のランウェイ、テーマカラーは${c.ja}なんだって。`, `${c.ja}の服、俺も持ってたかな…。`], [`Today’s Runway theme color is ${c.en}.`, `Do I even own anything ${c.en}…?`]),
-    sighting: (t, n, z) => L([`今日、${z.ja}に ${t} の ${n} が来てるらしいよ。`, `めったに見ないから、会えたらラッキーだな。`], [`Heard ${n}, a ${t}, is in ${z.en} today.`, `You don’t see that often. Lucky if you catch them.`]),
+    sighting: (t, n, z) => L([`今日、${z.ja}に ${n.ja}が来てるらしいよ。`, `めったに見ないから、会えたらラッキーだな。`], [`Heard ${n.en} is in ${z.en} today.`, `You don’t see that often. Lucky if you catch them.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、ここ48時間で ${s} 体も売れたらしいよ。`, `コレクター心がうずくわ。`], [`The OpenSea Market sold ${s} pieces in the last 48 hours.`, `The collector in me is restless.`])
       : L([`OpenSea マーケット、今 ${p} 体も並んでるらしいよ。`, `全部見て回るの、けっこう時間かかるぜ。`], [`There are ${p} pieces at the OpenSea Market right now.`, `Seeing them all takes a while.`]),
@@ -75,7 +78,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   sporty: {
     holiday: (g, n) => L([`${g.ja}！`, `${n.ja}だからって、オレは今日も走るぜ！`], [`${g.en}!`, `${n.en} or not, I’m still running today!`]),
     runway: (c) => L([`今日のランウェイ、${c.ja}の日らしいぜ！`, `${c.ja}を着たモデルが、ずらっと歩くんだ！`], [`Today’s Runway is ${c.en} day!`, `A whole line of models in ${c.en}!`]),
-    sighting: (t, n, z) => L([`聞いたか？ ${z.ja}に ${t} の ${n} が来てるってよ！`, `会いに行こうぜ！`], [`Did you hear? ${n}, a ${t}, is in ${z.en}!`, `Let’s go say hi!`]),
+    sighting: (t, n, z) => L([`聞いたか？ ${z.ja}に ${n.ja}が来てるってよ！`, `会いに行こうぜ！`], [`Did you hear? ${n.en} is in ${z.en}!`, `Let’s go say hi!`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体売れたってよ！`, `人気者ぞろいだな！`], [`The OpenSea Market sold ${s} pieces in 48 hours!`, `Popular bunch!`])
       : L([`OpenSea マーケット、今 ${p} 体並んでるんだって！`, `全部見て回ったら、いい運動になるぜ！`], [`${p} pieces on display at the OpenSea Market!`, `Walking past them all is a solid workout!`]),
@@ -87,7 +90,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   cool: {
     holiday: (g, n) => L([`…${g.ja}。`, `${n.ja}か。…悪くない日だ。`], [`…${g.en}.`, `${n.en}. …Not a bad day.`]),
     runway: (c) => L([`今日のランウェイは${c.ja}。`, `…客席の後ろから、ゆっくり観るつもりだ。`], [`Today’s Runway color: ${c.en}.`, `…I’ll watch from the back row.`]),
-    sighting: (t, n, z) => L([`${z.ja}に、${t} の ${n} がいるらしい。`, `…めずらしいな。`], [`${n}, a ${t}, is apparently in ${z.en}.`, `…That’s rare.`]),
+    sighting: (t, n, z) => L([`${z.ja}に、${n.ja}がいるらしい。`, `…めずらしいな。`], [`${n.en} is apparently in ${z.en}.`, `…That’s rare.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット。48時間で ${s} 体、売れたそうだ。`, `…誰かのところへ行ったんだな。`], [`The OpenSea Market. ${s} sold in 48 hours.`, `…Off to someone new.`])
       : L([`OpenSea マーケットに、${p} 体並んでいる。`, `…静かに見て回るには、ちょうどいい。`], [`${p} pieces at the OpenSea Market.`, `…Good for a quiet walk-through.`]),
@@ -99,7 +102,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   photographer: {
     holiday: (g, n) => L([`${g.ja}！`, `${n.ja}の日のパーク、なんだかいつもより明るく見えるね。`], [`${g.en}!`, `The park looks a little brighter on ${n.en}.`]),
     runway: (c) => L([`今日のランウェイ、${c.ja}なんだ。`, `${c.ja}の日は、客席の空気までちょっと変わるんだよ。`], [`Today’s Runway is ${c.en}.`, `On ${c.en} days, even the audience feels different.`]),
-    sighting: (t, n, z) => L([`今日、${z.ja}に ${t} の ${n} が来てるんだって。`, `会えたらいいなあ。`], [`${n}, a ${t}, is in ${z.en} today.`, `I hope I get to meet them.`]),
+    sighting: (t, n, z) => L([`今日、${z.ja}に ${n.ja}が来てるんだって。`, `会えたらいいなあ。`], [`${n.en} is in ${z.en} today.`, `I hope I get to meet them.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体売れたんだって。`, `売れる前に、もう一度ゆっくり見ておけばよかった。`], [`The OpenSea Market sold ${s} pieces in 48 hours.`, `I wish I’d taken one more slow look first.`])
       : L([`OpenSea マーケットに、今 ${p} 体並んでるんだ。`, `照明がきれいだから、見て回るだけで楽しいよ。`], [`${p} pieces on display at the OpenSea Market.`, `The lighting makes it fun just to walk through.`]),
@@ -111,7 +114,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   stylish: {
     holiday: (g, n) => L([`${g.ja}。`, `${n.ja}だもの、いつもより少しおめかししてきたの。`], [`${g.en}.`, `It’s ${n.en}, so I dressed up a little.`]),
     runway: (c) => L([`今日のランウェイのテーマカラー、${c.ja}よ。`, `${c.ja}をどう着こなすか、お手並み拝見ね。`], [`Today’s Runway theme color is ${c.en}.`, `Let’s see how they style the ${c.en}.`]),
-    sighting: (t, n, z) => L([`${z.ja}に、${t} の ${n} が来てるらしいわよ。`, `どんな着こなしなのか、気になるわね。`], [`${n}, a ${t}, is in ${z.en} today.`, `I’m curious about their look.`]),
+    sighting: (t, n, z) => L([`${z.ja}に、${n.ja}が来てるらしいわよ。`, `どんな着こなしなのか、気になるわね。`], [`${n.en} is in ${z.en} today.`, `I’m curious about their look.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体売れたんですって。`, `選ばれる子には、やっぱり理由があるのよ。`], [`The OpenSea Market sold ${s} pieces in 48 hours.`, `The chosen ones always have a reason.`])
       : L([`OpenSea マーケット、今 ${p} 体も並んでるの。`, `着こなしのお手本が、ずらっとよ。`], [`${p} pieces at the OpenSea Market right now.`, `A whole lookbook on pedestals.`]),
@@ -123,7 +126,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   bubbly: {
     holiday: (g, n) => L([`${g.ja}！`, `${n.ja}だよ！ なんだかずっとワクワクしてるの！`], [`${g.en}!`, `It’s ${n.en}! I’ve been excited all day!`]),
     runway: (c) => L([`ねえねえ、今日のランウェイ、${c.ja}だって！`, `${c.ja}のモデルがいっぱい歩くんだよ！ 見に行こうよ！`], [`Hey hey, today’s Runway is ${c.en}!`, `Lots of models in ${c.en}! Let’s go watch!`]),
-    sighting: (t, n, z) => L([`ねえねえ！ ${z.ja}に ${t} の ${n} がいるんだって！`, `あたし、あとで会いに行くんだ！`], [`Hey hey! ${n}, a ${t}, is in ${z.en}!`, `I’m going to go say hi later!`]),
+    sighting: (t, n, z) => L([`ねえねえ！ ${z.ja}に ${n.ja}がいるんだって！`, `あたし、あとで会いに行くんだ！`], [`Hey hey! ${n.en} is in ${z.en}!`, `I’m going to go say hi later!`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体も売れたんだって！`, `新しいおうちが決まった子がいっぱいだね！`], [`The OpenSea Market sold ${s} pieces in 48 hours!`, `So many found new homes!`])
       : L([`OpenSea マーケットに ${p} 体も並んでるんだよ！`, `全部に「かわいいね」って言いに行かなきゃ！`], [`There are ${p} pieces at the OpenSea Market!`, `I have to tell every one how cute it is!`]),
@@ -135,7 +138,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   sisterly: {
     holiday: (g, n) => L([`${g.ja}。`, `${n.ja}くらい、ゆっくり楽しみな。`], [`${g.en}.`, `It’s ${n.en} — take it easy and enjoy it.`]),
     runway: (c) => L([`今日のランウェイは${c.ja}の日だってさ。`, `客席、空いてるうちに座っておきな。`], [`Today’s Runway is ${c.en} day.`, `Grab a seat while there’s room.`]),
-    sighting: (t, n, z) => L([`今日は${z.ja}に ${t} の ${n} が来てるみたいだよ。`, `会ったら、やさしくしてあげてね。`], [`${n}, a ${t}, is in ${z.en} today.`, `Be nice to them if you meet.`]),
+    sighting: (t, n, z) => L([`今日は${z.ja}に ${n.ja}が来てるみたいだよ。`, `会ったら、やさしくしてあげてね。`], [`${n.en} is in ${z.en} today.`, `Be nice to them if you meet.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体売れたんだって。`, `売れた子も、しばらくは飾ってあるから見ておいで。`], [`The OpenSea Market sold ${s} pieces in 48 hours.`, `Sold ones stay on display a while — go have a look.`])
       : L([`OpenSea マーケットに、${p} 体並んでるよ。`, `疲れたときに、ゆっくり見て回るといいよ。`], [`There are ${p} pieces at the OpenSea Market.`, `Nice to stroll through when you’re tired.`]),
@@ -147,7 +150,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   explorer: {
     holiday: (g, n) => L([`${g.ja}。`, `${n.ja}の日は、いつもとちがう道を歩きたくなるんだ。`], [`${g.en}.`, `On ${n.en}, I always want to take a different path.`]),
     runway: (c) => L([`今日のランウェイ、${c.ja}だったよ。`, `通りがかりに見てきたんだ。カルチャーエリアにあるよ。`], [`Today’s Runway is ${c.en}.`, `Saw it on my way through — it’s in the Culture District.`]),
-    sighting: (t, n, z) => L([`${z.ja}で、${t} の ${n} を見かけたよ。`, `今日しか会えないかもしれないから、行ってみたら？`], [`I spotted ${n}, a ${t}, in ${z.en}.`, `Might be your only chance — go see!`]),
+    sighting: (t, n, z) => L([`${z.ja}で、${n.ja}を見かけたよ。`, `今日しか会えないかもしれないから、行ってみたら？`], [`I spotted ${n.en} in ${z.en}.`, `Might be your only chance — go see!`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット、48時間で ${s} 体売れたんだって。`, `どこか新しい場所へ旅立っていったんだね。`], [`The OpenSea Market sold ${s} pieces in 48 hours.`, `Off on journeys somewhere new.`])
       : L([`OpenSea マーケットに、${p} 体並んでるよ。`, `一体ずつ見てると、時間を忘れちゃうよ。`], [`${p} pieces at the OpenSea Market.`, `Looking at them one by one, I lose track of time.`]),
@@ -159,7 +162,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   sage: {
     holiday: (g, n) => L([`${g.ja}。`, `${n.ja}は、パークにとっても特別な日ですね。`], [`${g.en}.`, `${capital(n.en)} is a special day for the park too.`]),
     runway: (c) => L([`本日のランウェイのテーマカラーは、${c.ja}だそうです。`, `その色を身につけたモデルたちが歩くんですよ。`], [`Today’s Runway theme color is ${c.en}.`, `Models wearing that color walk the show.`]),
-    sighting: (t, n, z) => L([`本日は、${z.ja}に ${t} の ${n} さんがいらしているそうです。`, `${t} の Meebits は、めずらしいんですよ。`], [`${n}, a ${t}, is visiting ${z.en} today.`, `${t} Meebits are quite rare.`]),
+    sighting: (t, n, z) => L([`本日は、${z.ja}に ${n.ja}がいらしているそうです。`, `${t} の Meebits は、めずらしいんですよ。`], [`${n.en} is visiting ${z.en} today.`, `${t} Meebits are quite rare.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケットでは、この48時間で ${s} 体が売れたそうです。`, `売れた作品も、しばらくは展示されていますよ。`], [`${s} pieces sold at the OpenSea Market in the last 48 hours.`, `Sold pieces remain on display for a while.`])
       : L([`OpenSea マーケットには、いま ${p} 体の作品が並んでいます。`, `一体ずつ、ゆっくりご覧になってください。`], [`There are ${p} pieces at the OpenSea Market now.`, `Do take your time with each one.`]),
@@ -171,7 +174,7 @@ const T: Record<PersonalityId, DailyTemplates> = {
   robot: {
     holiday: (g, n) => L([`${g.ja}…と、出力します。`, `本日は、${n.ja}。カレンダーデータ、確認済み。`], [`${g.en}… Output complete.`, `Today: ${n.en}. Calendar data confirmed.`]),
     runway: (c) => L([`本日のランウェイ：テーマカラー ${c.ja}。`, `本機のボディにも、${c.ja}を塗装するか、検討中。`], [`Today’s Runway: theme color ${c.en}.`, `Considering painting this unit ${c.en}.`]),
-    sighting: (t, n, z) => L([`情報：${z.ja}に、${t} の ${n} を確認。`, `会いに行くことを、推奨します。`], [`Info: ${n}, type ${t}, confirmed in ${z.en}.`, `Recommend paying a visit.`]),
+    sighting: (t, n, z) => L([`情報：${z.ja}に、${n.ja}を確認。`, `会いに行くことを、推奨します。`], [`Info: ${n.en} confirmed in ${z.en}.`, `Recommend paying a visit.`]),
     market: (p, s) => s > 0
       ? L([`OpenSea マーケット：48時間の売却数、${s}。`, `ロボットの作品が含まれているかは、不明です。`], [`OpenSea Market: ${s} sold in 48 hours.`, `Whether any robot pieces were among them: unknown.`])
       : L([`OpenSea マーケット：現在の展示数、${p}。`, `全て見るには、約${Math.max(1, Math.round(p / 6))}分と推定します。`], [`OpenSea Market: ${p} pieces on display.`, `Estimated viewing time: about ${Math.max(1, Math.round(p / 6))} minutes.`]),
@@ -216,7 +219,15 @@ export function buildDailyScripts(
   }
   if (news.sightings.length > 0) {
     const sight = news.sightings[hash(seed, talkCount) % news.sightings.length]
-    make(`sighting-${sight.meebitNumber}`, t.sighting(sight.type, `#${sight.meebitNumber}`, ZONE_NAMES[sight.zoneId]), 2)
+    // 番号ではなく見た目で（種類＋特徴 2 つ）。トレイト未読み込みなら種類だけ
+    const traits = getCachedMeebitTraits(sight.meebitNumber)
+    const features = meebitFeatures(traits).slice(0, 2)
+    const who = {
+      ja: describeFeatures(features, sight.type, 'ja'),
+      en: describeFeatures(features, sight.type, 'en', { enArticle: 'a' }),
+    }
+    const lines = t.sighting(sight.type, who, ZONE_NAMES[sight.zoneId])
+    make(`sighting-${sight.meebitNumber}`, { ja: lines.ja, en: lines.en.map(capitalizeSentences) }, 2)
   }
   if (news.market) {
     make(`market-${news.market.sold}`, t.market(news.market.pieces, news.market.sold), 1)
