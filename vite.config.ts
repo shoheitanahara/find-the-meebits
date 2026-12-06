@@ -153,8 +153,32 @@ function openseaListingsDevApi(): Plugin {
   }
 }
 
+/**
+ * ライブラリは別ファイルに分ける。アプリを更新してもライブラリ部分はブラウザのキャッシュが使える。
+ * アトラクションごとの分割は App.tsx の遅延読み込み（lazy）で行う。
+ */
+function vendorChunk(id: string): string | undefined {
+  if (!id.includes('node_modules')) return undefined
+  if (/node_modules\/(three|@pixiv)\//.test(id)) return 'vendor-three'
+  if (/node_modules\/(@react-three|three-stdlib|troika-|@monogrid|camera-controls|maath|meshline|stats-gl|suspend-react|its-fine|zustand)/.test(id)) {
+    return 'vendor-r3f'
+  }
+  if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'vendor-react'
+  return undefined
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), spaPathFallback(), openseaListingsDevApi()],
+  build: {
+    // three.js 本体（vendor-three ≈ 930kB）はこれ以上分けられないライブラリなので、警告の基準をそれに合わせる。
+    // アプリ側のファイルはアトラクションごとに分かれていて、どれも 500kB 未満。
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: vendorChunk,
+      },
+    },
+  },
   server: {
     proxy: {
       '/vrm': {

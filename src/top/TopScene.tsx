@@ -346,6 +346,7 @@ export function TopScene({
           includeCreator={activeZoneId === 'plaza'}
         />
       ) : null}
+      <ParkObjectPins />
       <TopPlayer />
       <TopPlayerController onEnter={onEnter} />
       {zone.hasNpcCrowd ? <ParkNpcProximitySystem /> : null}
@@ -2006,16 +2007,46 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   )
 }
 
-function ParkInteractionPin() {
+/** ゴミ箱の上（約 1.4m の箱の少し上） */
+const TRASH_PIN_Y = 1.95
+/** About Meebits 看板の上（看板の上端 約 2.4m の少し上） */
+const ABOUT_BOARD_PIN_Y = 2.85
+
+/** NPC 以外で E で使えるもの（ゴミ箱・About Meebits 看板）に近づいたら、その上にマーカー */
+function ParkObjectPins() {
+  const zoneId = useTopStore((state) => state.activeZoneId)
+  const nearTrash = useTopStore((state) => state.nearestPopcornSpot === 'trash')
+  const nearAboutBoard = useTopStore((state) => state.nearestAboutBoard)
+  const isDialogueOpen = useDialogueStore((state) => state.isOpen)
+  if (isDialogueOpen) return null
+  const { trash } = getPopcornStand(zoneId)
+  return (
+    <>
+      {nearTrash ? (
+        <group position={trash}>
+          <ParkInteractionPin y={TRASH_PIN_Y} />
+        </group>
+      ) : null}
+      {nearAboutBoard ? (
+        <group position={ABOUT_MEEBITS_BOARD_POSITION}>
+          <ParkInteractionPin y={ABOUT_BOARD_PIN_Y} />
+        </group>
+      ) : null}
+    </>
+  )
+}
+
+/** 話しかけられる・使えるものの上に出す赤いマーカー（y = 置く高さ） */
+function ParkInteractionPin({ y = 2.35 }: { y?: number }) {
   const pinRef = useRef<Group>(null)
 
   useFrame((state) => {
     if (!pinRef.current) return
-    pinRef.current.position.y = 2.35 + Math.sin(state.clock.elapsedTime * 4) * 0.025
+    pinRef.current.position.y = y + Math.sin(state.clock.elapsedTime * 4) * 0.025
   })
 
   return (
-    <group ref={pinRef} position={[0, 2.35, 0]}>
+    <group ref={pinRef} position={[0, y, 0]}>
       <mesh>
         <sphereGeometry args={[0.16, 16, 16]} />
         <meshStandardMaterial
