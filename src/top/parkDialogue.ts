@@ -9,6 +9,7 @@ import { getCachedMeebitTraits } from '../data/meebitTraits'
 import { isSilentMeebit } from './parkTalk/personality'
 import { selectParkTalk } from './parkTalk/selectParkTalk'
 import { getDailyNews } from './parkTalk/dailyNews'
+import { getCreatorParkThoughts } from './parkTalk/creatorThoughts'
 import { describePlace } from './parkTalk/zonePlaces'
 import { getRegisteredParkNpcs } from './parkNpcRegistry'
 import { useNpcStore } from '../stores/npcStore'
@@ -25,14 +26,33 @@ function seededIndex(seed: number, talkCount: number, length: number) {
   return mixed % length
 }
 
+function greatestCommonDivisor(a: number, b: number): number {
+  return b === 0 ? a : greatestCommonDivisor(b, a % b)
+}
+
+/**
+ * 話すたびに順番に回す（一周するまで同じセリフを出さない）。
+ * 進む幅は候補の数と割り切れない数にして、並び順だけ散らす。
+ */
+function rotatingIndex(seed: number, talkCount: number, length: number) {
+  if (length <= 0) return 0
+  let step = 7
+  while (greatestCommonDivisor(step, length) !== 1) step += 1
+  return (seed + talkCount * step) % length
+}
+
 function selectCreatorParkLines(talkCount: number): DialogueLine[] {
   const locale = getLocale()
-  const pool = locale === 'ja' ? getMuseumCreatorDialogueJa() : getCreatorDialogueLinesEn()
+  // 元の 11 本（ミュージアムと共通）＋パークだけの想いの追加分
+  const pool = [
+    ...(locale === 'ja' ? getMuseumCreatorDialogueJa() : getCreatorDialogueLinesEn()),
+    ...getCreatorParkThoughts(locale),
+  ]
   const greet =
     locale === 'ja'
       ? 'やあ。ぼくは Shawn T. Art。このパークの作成者だよ。'
       : 'Hey — I’m Shawn T. Art, the creator of this Park.'
-  const body = pool[seededIndex(CREATOR_SEED, talkCount, pool.length)] ?? pool[0]
+  const body = pool[rotatingIndex(CREATOR_SEED, talkCount, pool.length)] ?? pool[0]
 
   return [
     { id: `creator-greet-${talkCount}`, text: greet, category: 'greeting' },
