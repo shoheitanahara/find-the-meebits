@@ -1,4 +1,4 @@
-import type { MeebitTraitMap } from '../../data/meebitTraits'
+import { getCachedMeebitTraitsDataset, type MeebitTraitMap } from '../../data/meebitTraits'
 import { getLocale } from '../../i18n/locale'
 import type { DialogueLine } from '../../npc/npcTypes'
 import type { ParkTimeOfDay } from '../../top/parkTimeOfDay'
@@ -10,7 +10,6 @@ import {
   SERGITO_GREETINGS,
   SERGITO_SPECIAL_DIALOGUES,
   SERGITO_TRAIT_SPECIFIC,
-  TRAIT_KEY_TO_CATEGORY,
   type LocalizedText,
   type SergitoDialogueCategory,
 } from './sergitoDialogueData'
@@ -20,6 +19,15 @@ import {
   SERGITO_NEW_GUEST,
   SERGITO_WORKSHOP_STORIES,
 } from './sergitoTalkExtras'
+import {
+  getBalanceLines,
+  getColorLines,
+  getCommonLines,
+  getRareLines,
+  SERGITO_CRAFT_LINES,
+  SERGITO_TRAIT_SPECIFIC_EXTRA,
+  type LookLabel,
+} from './sergitoLookLines'
 
 export type SergitoDialogueContext = {
   meebitId: number
@@ -29,19 +37,41 @@ export type SergitoDialogueContext = {
   /** 前回いっしょに来た Meebit */
   lastGuest?: number | null
   timeOfDay?: ParkTimeOfDay
+  /** 最近話したセリフ（続けて同じセリフを出さない） */
+  recentLines?: string[]
 }
 
-/** 本題（観察・組み合わせ・締め）は最大2行。前にあいさつが付く */
+/** 特別な会話・データなしの会話で使う行数 */
 const SERGITO_LINES_PER_TALK = 2
+/** 見た目の話は最大3行（観察＋もう一言＋ときどき締め） */
+const SERGITO_MAX_LOOK_LINES = 3
+/** これより少ない trait は「めずらしい」、多いものは「よく見る」 */
+const RARE_TRAIT_SHARE = 0.02
+const COMMON_TRAIT_SHARE = 0.08
 /** 常連あつかいになる回数 */
 const SERGITO_REGULAR_TALKS = 4
 
 type TraitFeature = {
   id: string
+  /** trait の種類（Hat・Shirt など）と値 */
+  traitKey: string
+  value: string
+  /** 色の trait（あれば） */
+  color: string | null
   category: SergitoDialogueCategory
   ja: string
   en: string
   impact: number
+}
+
+/** 上半身・下半身（上下のバランスの話で使う） */
+const TOP_FEATURE_IDS = new Set(['type', 'hat', 'hair', 'glasses', 'overshirt', 'shirt'])
+const BOTTOM_FEATURE_IDS = new Set(['pants', 'shoes'])
+
+/** セリフ選びに使うもの（会話の回数と、最近話したセリフ） */
+type PickContext = {
+  talkCount: number
+  recent: Set<string>
 }
 
 type TalkBeat = {
@@ -68,6 +98,26 @@ const COLOR_JA: Record<string, string> = {
   Teal: 'ティール',
   White: '白',
   Yellow: 'イエロー',
+  Dark: 'ダーク',
+  'Dark Gray': 'ダークグレー',
+  'Dark Red': 'ダークレッド',
+  Charcoal: 'チャコール',
+  Denim: 'デニム',
+  Magenta: 'マゼンタ',
+  Blond: 'ブロンド',
+  Blonde: 'ブロンド',
+  Auburn: 'オーバーン',
+  Bleached: 'ブリーチ',
+  'Dyed Red': '染めた赤',
+  'Purple Dye': 'パープル染め',
+  'Blue Camo': 'ブルーカモ',
+  'Green Plaid': 'グリーンチェック',
+  'Red Plaid': 'レッドチェック',
+  'Leopard Print': 'ヒョウ柄',
+  Argyle: 'アーガイル',
+  Rainbow: 'レインボー',
+  Luxe: 'リュクス',
+  Posh: 'ポッシュ',
 }
 
 function pickLocalized(text: LocalizedText) {
@@ -80,10 +130,11 @@ function pickFromPool(pool: LocalizedText[], seed: number, talkCount: number) {
 
 function resolveTraitSpecificPool(traitKey: string, value: string): LocalizedText[] | null {
   const byValue = SERGITO_TRAIT_SPECIFIC[traitKey]
-  if (!byValue) return null
+  const extra = SERGITO_TRAIT_SPECIFIC_EXTRA[traitKey]?.[value] ?? []
+  if (!byValue) return extra.length ? extra : null
 
-  const exact = byValue[value]
-  if (exact?.length) return exact
+  const exact = [...(byValue[value] ?? []), ...extra]
+  if (exact.length) return exact
 
   let bestKey = ''
   for (const key of Object.keys(byValue)) {
@@ -95,31 +146,60 @@ function resolveTraitSpecificPool(traitKey: string, value: string): LocalizedTex
   return bestKey ? byValue[bestKey] : null
 }
 
-/** そのMeebitが持っている trait の固有セリフを全部集め、会話ごとに別の行を出す */
-function pickTraitSpecificFromMeebit(
-  traits: MeebitTraitMap,
-  meebitId: number,
-  talkCount: number,
-): TalkBeat | null {
-  const hits: TalkBeat[] = []
-  for (const traitKey of Object.keys(SERGITO_TRAIT_SPECIFIC)) {
-    if (!shouldMentionTraitKey(traits, traitKey)) continue
-    const value = getTrait(traits, traitKey)
-    if (!value) continue
-    const pool = resolveTraitSpecificPool(traitKey, value)
-    if (!pool?.length) continue
-    const category = TRAIT_KEY_TO_CATEGORY[traitKey] ?? 'overall'
-    for (const text of pool) {
-      hits.push({ text, category })
-    }
-  }
-  if (!hits.length) return null
-  return hits[seededIndex(meebitId + 17, talkCount, hits.length)]
+function greatestCommonDivisor(a: number, b: number): number {
+  return b === 0 ? a : greatestCommonDivisor(b, a % b)
 }
 
+/**
+ * 会話の回数ごとに候補を順番に回す。
+ * 進む幅は候補の数と割り切れない数にする（割り切れると、毎回同じ候補が出てしまう）。
+ */
 function seededIndex(seed: number, talkCount: number, length: number) {
   if (length <= 0) return 0
-  return Math.abs((seed * 17 + talkCount * 31 + 7) % length)
+  let step = 31
+  while (greatestCommonDivisor(step, length) !== 1) step += 1
+  return Math.abs((seed * 17 + talkCount * step + 7) % length)
+}
+
+/**
+ * 候補から 1 つ選ぶ。最近話したセリフはとばす。
+ * 全部が最近話したものなら null（呼び出し側で別の候補にする）。
+ */
+function pickFresh(pool: LocalizedText[], seed: number, ctx: PickContext): LocalizedText | null {
+  if (!pool.length) return null
+  const start = seededIndex(seed, ctx.talkCount, pool.length)
+  for (let offset = 0; offset < pool.length; offset += 1) {
+    const candidate = pool[(start + offset) % pool.length]
+    if (!ctx.recent.has(pickLocalized(candidate))) return candidate
+  }
+  return null
+}
+
+/** 最近話したものしかなくても、必ず 1 つ返す */
+function pickAlways(pool: LocalizedText[], seed: number, ctx: PickContext): LocalizedText {
+  return pickFresh(pool, seed, ctx) ?? pool[seededIndex(seed, ctx.talkCount, pool.length)]
+}
+
+/** 20,000 体の中で、その trait を持っている割合（データ未読込なら null） */
+const traitShareCache = new Map<string, number>()
+let traitShareCounted = false
+
+function getTraitShare(traitKey: string, value: string): number | null {
+  if (!traitShareCounted) {
+    const dataset = getCachedMeebitTraitsDataset()
+    if (!dataset) return null
+    const counts = new Map<string, number>()
+    const entries = Object.values(dataset.byId)
+    for (const traits of entries) {
+      for (const [key, traitValue] of Object.entries(traits)) {
+        const id = `${key}\u0000${traitValue}`
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
+    }
+    for (const [id, count] of counts) traitShareCache.set(id, count / entries.length)
+    traitShareCounted = true
+  }
+  return traitShareCache.get(`${traitKey}\u0000${value}`) ?? null
 }
 
 function toLine(id: string, text: string, category: SergitoDialogueCategory): DialogueLine {
@@ -162,12 +242,14 @@ function featureNoun(id: string, value: string): { ja: string; en: string } | nu
 
 function makeStyledFeature({
   id,
+  traitKey,
   value,
   color,
   category,
   impact,
 }: {
   id: string
+  traitKey: string
   value: string | null
   color?: string | null
   category: SergitoDialogueCategory
@@ -179,6 +261,9 @@ function makeStyledFeature({
   const labeledEn = noun ? `${value} ${noun.en}` : value
   return {
     id,
+    traitKey,
+    value,
+    color: color ?? null,
     category,
     ja: color ? `${colorJa(color)}の${labeledJa}` : labeledJa,
     en: color ? `${color} ${labeledEn}` : labeledEn,
@@ -198,6 +283,9 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     // Type名はカタカナ化せず、Trait表記どおり Pig / Robot 等を使う。
     features.push({
       id: 'type',
+      traitKey: 'Type',
+      value: type,
+      color: null,
       category: 'body',
       ja: `「${type}」`,
       en: `${type} body`,
@@ -208,6 +296,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
   features.push(
     makeStyledFeature({
       id: 'overshirt',
+      traitKey: 'Overshirt',
       value: getTrait(traits, 'Overshirt'),
       color: getTrait(traits, 'Overshirt Color'),
       category: 'clothing',
@@ -215,6 +304,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     }),
     makeStyledFeature({
       id: 'hat',
+      traitKey: 'Hat',
       value: getTrait(traits, 'Hat'),
       color: getTrait(traits, 'Hat Color'),
       category: 'head',
@@ -222,12 +312,14 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     }),
     makeStyledFeature({
       id: 'glasses',
+      traitKey: 'Glasses',
       value: getTrait(traits, 'Glasses'),
       category: 'face',
       impact: 88,
     }),
     makeStyledFeature({
       id: 'shirt',
+      traitKey: 'Shirt',
       value: getTrait(traits, 'Shirt'),
       color: getTrait(traits, 'Shirt Color'),
       category: 'clothing',
@@ -235,6 +327,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     }),
     makeStyledFeature({
       id: 'pants',
+      traitKey: 'Pants',
       value: getTrait(traits, 'Pants'),
       color: getTrait(traits, 'Pants Color'),
       category: 'clothing',
@@ -242,6 +335,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     }),
     makeStyledFeature({
       id: 'shoes',
+      traitKey: 'Shoes',
       value: getTrait(traits, 'Shoes'),
       color: getTrait(traits, 'Shoes Color'),
       category: 'overall',
@@ -249,6 +343,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     }),
     makeStyledFeature({
       id: 'earring',
+      traitKey: 'Earring',
       value: getTrait(traits, 'Earring'),
       category: 'face',
       impact: 66,
@@ -260,6 +355,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
     features.push(
       makeStyledFeature({
         id: 'hair',
+        traitKey: 'Hair Style',
         value: getTrait(traits, 'Hair Style'),
         color: getTrait(traits, 'Hair Color'),
         category: 'head',
@@ -267,6 +363,7 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
       }),
       makeStyledFeature({
         id: 'beard',
+        traitKey: 'Beard',
         value: getTrait(traits, 'Beard'),
         color: getTrait(traits, 'Beard Color'),
         category: 'face',
@@ -278,6 +375,9 @@ function buildFeatures(traits: MeebitTraitMap): TraitFeature[] {
   if (getTrait(traits, 'Tattoo')) {
     features.push({
       id: 'tattoo',
+      traitKey: 'Tattoo',
+      value: 'Yes',
+      color: null,
       category: 'overall',
       ja: 'タトゥー',
       en: 'tattoo',
@@ -461,7 +561,8 @@ function getCategoryOpenings(feature: TraitFeature): LocalizedText[] {
   return [...(byCategory[feature.category] ?? []), ...(categoryComments ?? [])]
 }
 
-function buildOpening(feature: TraitFeature, seed: number, talkCount: number): LocalizedText {
+/** 主役の特徴を褒める汎用のセリフ（部位ごと＋共通） */
+function getOpeningPool(feature: TraitFeature): LocalizedText[] {
   const genericOpenings: LocalizedText[] = [
     {
       ja: `待って、${feature.ja}が最高だ。そこを主役にしたの、大正解。`,
@@ -524,8 +625,7 @@ function buildOpening(feature: TraitFeature, seed: number, talkCount: number): L
       en: `The workshop feels finished now that that ${feature.en} walked in.`,
     },
   ]
-  const openings = [...getCategoryOpenings(feature), ...genericOpenings]
-  return openings[seededIndex(seed + feature.id.length, talkCount, openings.length)]
+  return [...getCategoryOpenings(feature), ...genericOpenings]
 }
 
 function getSynergyTemplates(
@@ -635,12 +735,13 @@ function getSynergyTemplates(
   return templates
 }
 
-function buildCombination(
+/** 組み合わせの話の候補 */
+function getCombinationPool(
   focus: TraitFeature,
   supporting: TraitFeature[],
   seed: number,
   talkCount: number,
-): LocalizedText {
+): LocalizedText[] {
   // 列挙は少なめ。1つだけの回を多めにして、同じリズムにしない。
   const pickedCount = supporting.length >= 2 && (seed + talkCount) % 5 === 0 ? 2 : 1
   const picked = supporting.slice(0, pickedCount)
@@ -752,15 +853,11 @@ function buildCombination(
       en: `The kind where ${enTraits} linger when you turn away.`,
     },
   ]
-  const templates = [
-    ...getSynergyTemplates(focus, picked, jaTraits, enTraits),
-    ...generalTemplates,
-  ]
-  return templates[seededIndex(seed + picked.length * 13, talkCount, templates.length)]
+  return [...getSynergyTemplates(focus, picked, jaTraits, enTraits), ...generalTemplates]
 }
 
 function assembleTalk(beats: TalkBeat[]): DialogueLine[] {
-  return beats.slice(0, SERGITO_LINES_PER_TALK).map((beat, index) =>
+  return beats.slice(0, SERGITO_MAX_LOOK_LINES).map((beat, index) =>
     toLine(`sergito-${index}`, pickLocalized(beat.text), beat.category),
   )
 }
@@ -812,7 +909,42 @@ export function createSergitoDialogue(context: SergitoDialogueContext): Dialogue
   return [...opening, ...createLookTalk(context)]
 }
 
-/** 見た目へのコメント（観察＋組み合わせ／締め） */
+/** 見た目の話の 2 行目の形 */
+type SecondBeatShape = 'combination' | 'closing' | 'craft' | 'color' | 'rarity' | 'balance'
+
+function labelOf(feature: TraitFeature): LookLabel {
+  return { ja: feature.ja, en: feature.en }
+}
+
+/** その特徴が、めずらしい／よく見るなら、その話の候補 */
+function getRarityPool(focus: TraitFeature): LocalizedText[] {
+  const share = getTraitShare(focus.traitKey, focus.value)
+  if (share == null) return []
+  if (share < RARE_TRAIT_SHARE) return getRareLines(labelOf(focus))
+  if (share > COMMON_TRAIT_SHARE) return getCommonLines(labelOf(focus))
+  return []
+}
+
+/** 上半身と下半身の特徴が両方あれば、上下のバランスの話の候補 */
+function getBalancePool(focus: TraitFeature, supporting: TraitFeature[]): LocalizedText[] {
+  // 坊主頭（Bald）は「上は〜の髪」と言うと不自然なので使わない
+  const isTop = (feature: TraitFeature) =>
+    TOP_FEATURE_IDS.has(feature.id) && !(feature.id === 'hair' && feature.value === 'Bald')
+  const all = [focus, ...supporting]
+  const top = isTop(focus) ? focus : all.find(isTop)
+  const bottom = BOTTOM_FEATURE_IDS.has(focus.id)
+    ? focus
+    : all.find((feature) => BOTTOM_FEATURE_IDS.has(feature.id))
+  if (!top || !bottom) return []
+  return getBalanceLines(labelOf(top), labelOf(bottom))
+}
+
+/**
+ * 見た目へのコメント。
+ * 1 行目: 主役の特徴の観察（専用セリフ と 汎用の褒め を半々）
+ * 2 行目: 組み合わせ／作るなら／色／めずらしさ／上下のバランス／締め のどれか
+ * ときどき 3 行目に締めの一言
+ */
 function createLookTalk(context: SergitoDialogueContext): DialogueLine[] {
   if (!context.traits) {
     return buildFallbackDialogue(context.talkCount)
@@ -824,26 +956,50 @@ function createLookTalk(context: SergitoDialogueContext): DialogueLine[] {
     return buildFallbackDialogue(context.talkCount)
   }
 
-  const closing: TalkBeat = {
-    text: pickFromPool(SERGITO_CLOSINGS, context.meebitId + 11, context.talkCount),
-    category: 'closing',
-  }
-  const observation: TalkBeat =
-    pickTraitSpecificFromMeebit(context.traits, context.meebitId, context.talkCount) ?? {
-      text: buildOpening(focus, context.meebitId, context.talkCount),
-      category: focus.category,
-    }
+  const { meebitId, talkCount } = context
+  const ctx: PickContext = { talkCount, recent: new Set(context.recentLines ?? []) }
   const supporting = features.slice(1)
-  const combination: TalkBeat | null = supporting.length
-    ? {
-        text: buildCombination(focus, supporting, context.meebitId, context.talkCount),
-        category: 'overall',
-      }
-    : null
 
-  // 観察のあとに、組み合わせのコメント（あれば半分くらい）か締めの一言を続ける
-  if (combination && seededIndex(context.meebitId + 23, context.talkCount, 2) === 0) {
-    return assembleTalk([observation, combination])
+  // 1 行目: 主役の特徴の観察
+  const specificPool = shouldMentionTraitKey(context.traits, focus.traitKey)
+    ? (resolveTraitSpecificPool(focus.traitKey, focus.value) ?? [])
+    : []
+  const preferSpecific = specificPool.length > 0 && seededIndex(meebitId + 17, talkCount, 2) === 0
+  const specificText = preferSpecific ? pickFresh(specificPool, meebitId + 19, ctx) : null
+  const observationText =
+    specificText ??
+    pickFresh(getOpeningPool(focus), meebitId + focus.id.length, ctx) ??
+    pickAlways([...specificPool, ...getOpeningPool(focus)], meebitId + 3, ctx)
+  const observation: TalkBeat = { text: observationText, category: focus.category }
+  ctx.recent.add(pickLocalized(observationText))
+
+  // 2 行目: 話の形を選ぶ（組み合わせは 2 倍出やすく）
+  const pools: Record<SecondBeatShape, LocalizedText[]> = {
+    combination: supporting.length ? getCombinationPool(focus, supporting, meebitId, talkCount) : [],
+    closing: SERGITO_CLOSINGS,
+    craft: SERGITO_CRAFT_LINES[focus.id] ?? [],
+    color: focus.color ? getColorLines(focus.color, { ja: colorJa(focus.color), en: focus.color }) : [],
+    // 専用セリフで「めずらしい」と言っていることがあるので、そのときは重ねない
+    rarity: specificText ? [] : getRarityPool(focus),
+    balance: getBalancePool(focus, supporting),
   }
-  return assembleTalk([observation, closing])
+  const shapeOrder: SecondBeatShape[] = ['combination', 'combination', 'craft', 'color', 'rarity', 'balance', 'closing']
+  const shapes = shapeOrder.filter((shape) => pools[shape].length > 0)
+  const firstShape = shapes[seededIndex(meebitId + 23, talkCount, shapes.length)]
+
+  let second: TalkBeat | null = null
+  for (let offset = 0; offset < shapes.length && !second; offset += 1) {
+    const shape = shapes[(shapes.indexOf(firstShape) + offset) % shapes.length]
+    const text = pickFresh(pools[shape], meebitId + 29 + offset, ctx)
+    if (text) second = { text, category: shape === 'closing' ? 'closing' : 'overall' }
+  }
+  second ??= { text: pickAlways(SERGITO_CLOSINGS, meebitId + 11, ctx), category: 'closing' }
+  ctx.recent.add(pickLocalized(second.text))
+
+  // 4 回に 1 回くらい、締めの一言を足して 3 行にする
+  if (second.category !== 'closing' && seededIndex(meebitId + 37, talkCount, 4) === 0) {
+    const closing = pickFresh(SERGITO_CLOSINGS, meebitId + 11, ctx)
+    if (closing) return assembleTalk([observation, second, { text: closing, category: 'closing' }])
+  }
+  return assembleTalk([observation, second])
 }

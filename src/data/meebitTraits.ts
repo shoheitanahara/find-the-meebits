@@ -62,6 +62,11 @@ export async function getMeebitTraits(meebitId: number): Promise<MeebitTraitMap 
   return getMeebitTraitsFromDataset(dataset, meebitId)
 }
 
+/** 読み込み済みのデータ全体（まだなら null） */
+export function getCachedMeebitTraitsDataset(): MeebitTraitsDataset | null {
+  return cachedDataset
+}
+
 /** Sync lookup after dataset has been loaded (or null if not ready). */
 export function getCachedMeebitTraits(meebitId: number): MeebitTraitMap | null {
   return getMeebitTraitsFromDataset(cachedDataset, meebitId)

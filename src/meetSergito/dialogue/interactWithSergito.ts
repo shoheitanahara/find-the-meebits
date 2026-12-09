@@ -26,8 +26,12 @@ export async function openSergitoDialogue() {
     talkCount: memory.talks,
     lastGuest: memory.lastGuest,
     timeOfDay: getParkTimeOfDayFromDate(),
+    recentLines: memory.recentLines,
   })
-  rememberSergitoTalk(meebitId)
+  rememberSergitoTalk(
+    meebitId,
+    lines.map((line) => line.text),
+  )
 
   void unlockAudioIfNeeded().then(() => playSfx('uiConfirm'))
   usePlayerStore.getState().setMovementLocked(true)
