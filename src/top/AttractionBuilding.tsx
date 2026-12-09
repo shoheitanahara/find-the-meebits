@@ -1,7 +1,7 @@
 import { useTexture } from '@react-three/drei'
 import { Text } from '../world/WorldText'
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, type ReactNode } from 'react'
+import { Suspense, useMemo, useRef, type ReactNode } from 'react'
 import type { Mesh } from 'three'
 import type { Attraction } from './topConfig'
 import { VisitPassPromoBoard } from './VisitPassPromoBoard'
@@ -149,7 +149,10 @@ export function AttractionBuilding({
         />
       ) : attraction.id === 'opensea' ? (
         <VoxelLandmark build={buildOpenSeaMarketModel} footprint={attraction.footprint}>
-          <OpenSeaLogoSign />
+          {/* 画像の読み込み待ちをここで受け止める（シーン全体・ページ全体を止めない） */}
+          <Suspense fallback={null}>
+            <OpenSeaLogoSign />
+          </Suspense>
         </VoxelLandmark>
       ) : attraction.id === 'shooting' ? (
         <VoxelLandmark build={buildShootingGalleryModel} footprint={attraction.footprint} />
@@ -545,6 +548,9 @@ function MuseumLandmark({
     </group>
   )
 }
+
+// Sea エリアに入る前に読み込んでおく
+useTexture.preload('/brand-opensea-floor.png')
 
 /** OpenSea Market 屋根上のロゴ看板（透過 PNG を紺の看板板に貼る） */
 function OpenSeaLogoSign() {

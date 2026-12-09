@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Stars, Environment } from '@react-three/drei'
 import { Text } from '../world/WorldText'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Group, MathUtils, type Material, type Mesh, Plane, Vector2, Vector3 } from 'three'
 import { MeebitSilhouette } from '../avatar/MeebitSilhouette'
 import {
@@ -132,12 +132,23 @@ const mobileDialogueCameraHeight = new Vector3(0, 2.1, 0)
 const mobileDialogueLookAtHeight = new Vector3(0, 1.15, 0)
 const lookAtOffset = new Vector3(0, 1.4, 0)
 
+/** Suspense の中に置き、中身の読み込みが終わって表示されたら 1 回だけ知らせる */
+export function SceneReadyMarker({ onReady }: { onReady?: () => void }) {
+  useEffect(() => {
+    onReady?.()
+  }, [onReady])
+  return null
+}
+
 export function TopScene({
   onEnter,
   lineup,
+  onEnvironmentReady,
 }: {
   onEnter: (id: AttractionId) => void
   lineup: DailyParkLineup
+  /** 環境光（HDR）の読み込みが終わったとき */
+  onEnvironmentReady?: () => void
 }) {
   const locale = getLocale()
   const activeZoneId = useTopStore((state) => state.activeZoneId)
@@ -205,10 +216,18 @@ export function TopScene({
         distance={38}
         color={look.accentPointColor}
       />
-      <Environment
-        preset={look.environmentPreset}
-        environmentIntensity={look.environmentIntensity}
-      />
+      {/*
+        環境光の HDR は時間帯ごとに別ファイルで、切り替え時に読み込み待ちになる。
+        ここで受け止めないと待ちが Canvas の外（ページ全体）まで伝わり、
+        画面がちらついたり、パークの初期位置設定がやり直されたりする。
+      */}
+      <Suspense fallback={null}>
+        <Environment
+          preset={look.environmentPreset}
+          environmentIntensity={look.environmentIntensity}
+        />
+        <SceneReadyMarker onReady={onEnvironmentReady} />
+      </Suspense>
 
       <HubGround
         featuredId={lineup.featuredId}

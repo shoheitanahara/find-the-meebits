@@ -11,6 +11,7 @@ import {
 import { getCachedAppEdition, type AppEdition } from './game/appEdition'
 import { applyPageMetadata } from './game/pageMetadata'
 import { getLocale } from './i18n/locale'
+import { PageLoading } from './ui/PageLoading'
 
 /**
  * アトラクション（パーク・美術館・ランウェイ…）は URL ごとに 1 つだけ表示する。
@@ -110,9 +111,9 @@ class AppLoadBoundary extends Component<{ children: ReactNode }, { failed: boole
   }
 }
 
-/** 読み込み中は暗い画面だけ（各アプリが自前のローディングを出すまでのつなぎ） */
+/** アプリのファイルを読み込んでいるあいだ（各アプリが自前のローディングを出すまでのつなぎ） */
 function AppLoading() {
-  return <div className="h-dvh w-dvw bg-[#080912]" />
+  return <PageLoading />
 }
 
 export default function App() {

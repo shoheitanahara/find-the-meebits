@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getEnableAntialias, getMaxCanvasDpr } from '../game/perfConfig'
 import { getLocale } from '../i18n/locale'
 import { usePlayerStore } from '../stores/playerStore'
@@ -12,7 +12,8 @@ import { getDailyParkLineup, type DailyParkLineup } from './dailyFeatured'
 import { TopMobileControls } from './TopControls'
 import { getAttractionById } from './topConfig'
 import { takeParkLocaleResume } from './parkSession'
-import { TopScene } from './TopScene'
+import { SceneReadyMarker, TopScene } from './TopScene'
+import { PageLoading } from '../ui/PageLoading'
 import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
 import { ParkDialogueBox } from './ParkDialogueBox'
 import { ParkDialogueSystem } from './ParkDialogueSystem'
@@ -166,7 +167,22 @@ export function TopApp() {
   const [lineupError, setLineupError] = useState(false)
   const [showParkTips, setShowParkTips] = useState(false)
   const [clockText, setClockText] = useState(() => formatParkClock())
+  /** 3D シーン（フォントなど）と環境光の読み込みが終わったか */
+  const [sceneLoaded, setSceneLoaded] = useState(false)
+  const [environmentLoaded, setEnvironmentLoaded] = useState(false)
+  const [loadTimedOut, setLoadTimedOut] = useState(false)
+  /** 帰還・言語切替からの位置復元は 1 回だけ（再実行されると前の建物の前に戻されてしまう） */
+  const restoredRef = useRef(false)
   const isDev = import.meta.env.DEV
+  const handleSceneReady = useCallback(() => setSceneLoaded(true), [])
+  const handleEnvironmentReady = useCallback(() => setEnvironmentLoaded(true), [])
+
+  // 環境光の読み込みが遅い・失敗したときでも、ずっとローディングのままにしない
+  useEffect(() => {
+    if (!lineup || (sceneLoaded && environmentLoaded)) return
+    const id = window.setTimeout(() => setLoadTimedOut(true), 15_000)
+    return () => window.clearTimeout(id)
+  }, [lineup, sceneLoaded, environmentLoaded])
 
   // パーク内: 実時刻表示＋時間帯の自動同期（DEV の手動切替は上書きしない）
   useEffect(() => {
@@ -200,7 +216,8 @@ export function TopApp() {
   }, [])
 
   useLayoutEffect(() => {
-    if (!lineup) return
+    if (!lineup || restoredRef.current) return
+    restoredRef.current = true
 
     if (returningAttractionId) {
       const attraction = getAttractionById(returningAttractionId)
@@ -273,21 +290,35 @@ export function TopApp() {
   }
 
   const showSelectionCard = !started && !isReturningFromGame && !showParkTips
-  const parkReady = lineup !== null
+  /** 来場者データが揃い、3D シーンも表示できる状態になったか */
+  const parkReady = lineup !== null && sceneLoaded && (environmentLoaded || loadTimedOut)
   const christmasSeason = isParkChristmasSeason()
   const christmasCopy = christmasSeason ? getParkChristmasCopy(locale) : null
 
   return (
     <main className="relative h-dvh w-dvw overflow-hidden bg-[#070914] text-[#f4ead2]">
       <ParkBgmSystem />
-      {parkReady ? (
+      {lineup ? (
         <Canvas
           dpr={[1, Math.min(getMaxCanvasDpr(), 1.5)]}
           shadows
           gl={{ antialias: getEnableAntialias(), powerPreference: 'high-performance' }}
           className="absolute inset-0"
         >
-          <TopScene onEnter={enterAttraction} lineup={lineup} />
+          {/*
+            シーン内の読み込み待ち（フォント・画像など）をここで受け止める。
+            受け止めないと待ちがページ全体の Suspense まで伝わり、画面がいったん消えて
+            ちらつく。さらに上の位置復元（useLayoutEffect）がやり直されて、
+            前に入った建物の前へ戻されてしまう。
+          */}
+          <Suspense fallback={null}>
+            <TopScene
+              onEnter={enterAttraction}
+              lineup={lineup}
+              onEnvironmentReady={handleEnvironmentReady}
+            />
+            <SceneReadyMarker onReady={handleSceneReady} />
+          </Suspense>
         </Canvas>
       ) : null}
       <TargetPreviewCapture />
@@ -307,11 +338,11 @@ export function TopApp() {
       ) : null}
 
       {!parkReady ? (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#070914]/92 px-4">
-          <p className="text-sm tracking-[0.18em] text-[#d8c9aa]">
-            {lineupError ? (locale === 'ja' ? '読み込みに失敗しました' : 'Failed to load') : t.preparing}
-          </p>
-        </div>
+        <PageLoading
+          className="absolute inset-0 z-[70]"
+          error={lineupError}
+          message={lineupError ? (locale === 'ja' ? '読み込みに失敗しました' : 'Failed to load') : t.preparing}
+        />
       ) : null}
 
       {showSelectionCard && parkReady ? (
