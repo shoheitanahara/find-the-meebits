@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Text } from '../../world/WorldText'
 import { CanvasTexture, SRGBColorSpace, TextureLoader, Vector2, type Texture } from 'three'
 import { SHOOTING_GALLERY } from '../config'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { POPCORN_FLAVOR_IDS } from '../../world/popcorn/popcornFlavors'
 import {
   createSeededRng,
   getUtcDateKey,
@@ -228,6 +230,7 @@ export function ShootingGalleryRoom() {
           </mesh>
         </group>
       ))}
+      <CounterPopcorn />
       {SHOOTING_GALLERY.barObstacleSegments.map(({ x, z, width }, index) => (
         <BackBarCounter key={`${x}-${z}`} position={[x, 0, z]} width={width} bottleOffset={index} />
       ))}
@@ -827,5 +830,46 @@ function DecorativeBottle({
         <meshBasicMaterial color="#d9f4de" transparent opacity={0.36} />
       </mesh>
     </group>
+  )
+}
+
+/**
+ * カウンターの上に置きっぱなしのポップコーン（来るたびにランダムで 2 個）。
+ * 置き場所は、カメラから的への視線がカウンターを横切る範囲（x ≈ -0.3〜2.4）を外した両端だけ。
+ * 的の当たり判定は的だけを見るので、ここに何を置いても射撃には影響しない。
+ */
+const COUNTER_POPCORN_SLOTS = [-3.4, -2.6, -1.7, 3.0, 3.7] as const
+const COUNTER_POPCORN_COUNT = 2
+/** カウンター天板（真鍮の縁）の上面と、手前寄りの奥行き位置 */
+const COUNTER_TOP_Y = 1.418
+const COUNTER_POPCORN_Z_OFFSET = 0.2
+
+function CounterPopcorn() {
+  const buckets = useMemo(() => {
+    const slots = [...COUNTER_POPCORN_SLOTS]
+    for (let i = slots.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[slots[i], slots[j]] = [slots[j], slots[i]]
+    }
+    return slots.slice(0, COUNTER_POPCORN_COUNT).map((x) => ({
+      x: x + (Math.random() - 0.5) * 0.3,
+      z: SHOOTING_GALLERY.counterZ + COUNTER_POPCORN_Z_OFFSET + (Math.random() - 0.5) * 0.12,
+      rotationY: Math.random() * Math.PI * 2,
+      flavor: POPCORN_FLAVOR_IDS[Math.floor(Math.random() * POPCORN_FLAVOR_IDS.length)],
+    }))
+  }, [])
+
+  return (
+    <>
+      {buckets.map((bucket) => (
+        <group
+          key={bucket.x}
+          position={[bucket.x, COUNTER_TOP_Y, bucket.z]}
+          rotation={[0, bucket.rotationY, 0]}
+        >
+          <PopcornBucket flavor={bucket.flavor} />
+        </group>
+      ))}
+    </>
   )
 }

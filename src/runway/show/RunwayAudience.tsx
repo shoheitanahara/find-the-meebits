@@ -5,6 +5,13 @@ import { applyVRMSitPose, getAudienceBreathParams } from '../../avatar/VRMLocomo
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { pickPopcornFlavor } from '../../world/popcorn/popcornFlavors'
+import {
+  applyPopcornArmPose,
+  npcHoldsPopcorn,
+  placePopcornAtHand,
+} from '../../world/popcorn/usePopcornCarry'
 import { getOccupiedSeatIndices, getRunwaySeatSlot, RUNWAY_SEAT_Y } from '../runwaySeats'
 import { useRunwayStore } from '../store'
 
@@ -64,6 +71,9 @@ function SeatedAudience({
   const elapsedRef = useRef(0)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 200, true, true)
   const breathParams = useMemo(() => getAudienceBreathParams(meebitNumber), [meebitNumber])
+  /** 観客の 4 人に 1 人くらいがポップコーンを持っている（番号ごとに固定。Cinema などと同じ） */
+  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(meebitNumber, 0.25, 1), [meebitNumber])
+  const popcornRef = useRef<Group>(null)
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -72,7 +82,11 @@ function SeatedAudience({
       elapsedTime: elapsedRef.current,
       ...breathParams,
     })
+    if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
     update(dt)
+    if (holdsPopcorn && popcornRef.current) {
+      placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)
+    }
   })
 
   return (
@@ -84,6 +98,11 @@ function SeatedAudience({
           <MeebitSilhouette />
         </group>
       )}
+      {vrmScene && holdsPopcorn ? (
+        <group ref={popcornRef}>
+          <PopcornBucket flavor={pickPopcornFlavor(meebitNumber)} />
+        </group>
+      ) : null}
     </group>
   )
 }
