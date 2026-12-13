@@ -1,4 +1,4 @@
-import { MARKET_OBSTACLES, OPEN_SEA_MARKET } from './config'
+import { findMarketGalleryGateZ, MARKET_OBSTACLES, OPEN_SEA_MARKET } from './config'
 import { MARKET_PEDESTAL_PLACEMENTS } from './marketLandmarks'
 
 type ObstacleBox = {
@@ -33,26 +33,22 @@ function buildSideWallBoxes(
   const wallT = 0.35
   const inset = WALL_COLLISION_INSET
   const wallX = side === 'west' ? -(roomHalfX - inset + wallT) : roomHalfX - inset + wallT
-  const gateMin = galleryGate.z - galleryGate.halfWidth
-  const gateMax = galleryGate.z + galleryGate.halfWidth
 
   if (!open) {
     const roomDepth = roomMaxZ - roomMinZ
     return [boxFromCenter(wallX, (roomMinZ + roomMaxZ) / 2, wallT, roomDepth / 2 + wallT)]
   }
 
+  // 開口（奥→手前の順）のあいだを壁で埋める
   const boxes: ObstacleBox[] = []
-  // 奥側セグメント
-  if (gateMin > roomMinZ + 0.2) {
-    const segCenter = (roomMinZ + gateMin) / 2
-    const segHalf = (gateMin - roomMinZ) / 2
-    boxes.push(boxFromCenter(wallX, segCenter, wallT, segHalf))
-  }
-  // 手前側セグメント
-  if (gateMax < roomMaxZ - 0.2) {
-    const segCenter = (gateMax + roomMaxZ) / 2
-    const segHalf = (roomMaxZ - gateMax) / 2
-    boxes.push(boxFromCenter(wallX, segCenter, wallT, segHalf))
+  let segStart = roomMinZ
+  const gateZs = [...galleryGate.zs].sort((a, b) => a - b)
+  for (const segEnd of [...gateZs.map((z) => z - galleryGate.halfWidth), roomMaxZ]) {
+    if (segEnd > segStart + 0.2) {
+      boxes.push(boxFromCenter(wallX, (segStart + segEnd) / 2, wallT, (segEnd - segStart) / 2))
+    }
+    const gateZ = gateZs.find((z) => z - galleryGate.halfWidth === segEnd)
+    if (gateZ !== undefined) segStart = gateZ + galleryGate.halfWidth
   }
   return boxes
 }
@@ -134,7 +130,7 @@ function circleHitsBox(x: number, z: number, radius: number, box: ObstacleBox) {
 
 function isInOpenSideGate(x: number, z: number, radius: number) {
   const { roomHalfX, galleryGate } = OPEN_SEA_MARKET
-  if (Math.abs(z - galleryGate.z) > galleryGate.halfWidth + radius) return false
+  if (findMarketGalleryGateZ(z, radius) === null) return false
   if (openWestGate && x < -roomHalfX + galleryGate.triggerDepth + radius * 2) return true
   if (openEastGate && x > roomHalfX - galleryGate.triggerDepth - radius * 2) return true
   return false

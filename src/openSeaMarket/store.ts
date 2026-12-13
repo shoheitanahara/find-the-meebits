@@ -8,8 +8,11 @@ export type MarketBootPhase = 'loading' | 'ready'
 
 export type MarketRoomIndex = 0 | 1 | 2
 
-/** どちらのゲートから入室したか（到着スポーン用） */
-export type MarketGateEntry = 'fromWest' | 'fromEast'
+/**
+ * どちらのゲートから入室したか（到着スポーン用）。
+ * side = 入ってきた壁、gateZ = くぐった開口の Z（手前か奥か。同じ高さに出る）
+ */
+export type MarketGateEntry = { side: 'fromWest' | 'fromEast'; gateZ: number }
 
 export type MarketSpawnPose = {
   x: number
@@ -19,19 +22,19 @@ export type MarketSpawnPose = {
 
 function spawnPoseForEntry(entry: MarketGateEntry | null): MarketSpawnPose {
   const { playerStart, roomHalfX, galleryGate } = OPEN_SEA_MARKET
-  if (entry === 'fromEast') {
-    // 東ゲートから入室 → 部屋の右下手前（+X / +Z）、中央（-X）へ向く
+  if (entry?.side === 'fromEast') {
+    // 東ゲートから入室 → 東の壁の開口のすぐ内側、中央（-X）へ向く
     return {
       x: roomHalfX - galleryGate.spawnInsetX,
-      z: galleryGate.spawnZ,
+      z: entry.gateZ,
       rotationY: -Math.PI / 2,
     }
   }
-  if (entry === 'fromWest') {
-    // 西ゲートから入室 → 部屋の左下手前（-X / +Z）、中央（+X）へ向く
+  if (entry?.side === 'fromWest') {
+    // 西ゲートから入室 → 西の壁の開口のすぐ内側、中央（+X）へ向く
     return {
       x: -roomHalfX + galleryGate.spawnInsetX,
-      z: galleryGate.spawnZ,
+      z: entry.gateZ,
       rotationY: Math.PI / 2,
     }
   }

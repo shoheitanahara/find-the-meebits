@@ -162,7 +162,7 @@ function EntranceWall() {
   )
 }
 
-/** 左右壁 — 隣ギャラリーがあるとき入口付近に空洞ゲート */
+/** 左右壁 — 隣ギャラリーがあるとき、手前と奥に空洞ゲート */
 function SideWallWithGate({ side }: { side: 'west' | 'east' }) {
   const { roomHalfX, roomMinZ, roomMaxZ, wallHeight, colors, galleryGate } = OPEN_SEA_MARKET
   const activeRoomIndex = useOpenSeaMarketStore((s) => s.activeRoomIndex)
@@ -176,8 +176,6 @@ function SideWallWithGate({ side }: { side: 'west' | 'east' }) {
 
   const depth = roomMaxZ - roomMinZ
   const centerZ = (roomMinZ + roomMaxZ) / 2
-  const gateMin = galleryGate.z - galleryGate.halfWidth
-  const gateMax = galleryGate.z + galleryGate.halfWidth
 
   if (!open) {
     return (
@@ -188,30 +186,46 @@ function SideWallWithGate({ side }: { side: 'west' | 'east' }) {
     )
   }
 
-  const backLen = Math.max(0.2, gateMin - roomMinZ)
-  const frontLen = Math.max(0.2, roomMaxZ - gateMax)
-  const backCenter = roomMinZ + backLen / 2
-  const frontCenter = roomMaxZ - frontLen / 2
+  // 開口（奥→手前）のあいだを壁で埋める
+  const gateZs = [...galleryGate.zs].sort((a, b) => a - b)
+  const segments: { start: number; end: number }[] = []
+  let segStart = roomMinZ
+  for (const gateZ of gateZs) {
+    segments.push({ start: segStart, end: gateZ - galleryGate.halfWidth })
+    segStart = gateZ + galleryGate.halfWidth
+  }
+  segments.push({ start: segStart, end: roomMaxZ })
 
   return (
     <group>
-      <mesh userData={OCCLUDER_USER_DATA} position={[wallX, wallHeight / 2, backCenter]} castShadow receiveShadow>
-        <boxGeometry args={[0.35, wallHeight, backLen]} />
-        <meshStandardMaterial color={colors.wall} roughness={0.78} />
-      </mesh>
-      <mesh userData={OCCLUDER_USER_DATA} position={[wallX, wallHeight / 2, frontCenter]} castShadow receiveShadow>
-        <boxGeometry args={[0.35, wallHeight, frontLen]} />
-        <meshStandardMaterial color={colors.wall} roughness={0.78} />
-      </mesh>
+      {segments.map(({ start, end }) => {
+        const len = Math.max(0.2, end - start)
+        return (
+          <mesh
+            key={start}
+            userData={OCCLUDER_USER_DATA}
+            position={[wallX, wallHeight / 2, start + len / 2]}
+            castShadow
+            receiveShadow
+          >
+            <boxGeometry args={[0.35, wallHeight, len]} />
+            <meshStandardMaterial color={colors.wall} roughness={0.78} />
+          </mesh>
+        )
+      })}
       {/* 開口上のまぐさ */}
-      <mesh userData={OCCLUDER_USER_DATA}
-        position={[wallX, wallHeight - 0.4, galleryGate.z]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry args={[0.4, 0.8, galleryGate.halfWidth * 2]} />
-        <meshStandardMaterial color={colors.wall} roughness={0.78} />
-      </mesh>
+      {gateZs.map((gateZ) => (
+        <mesh
+          key={gateZ}
+          userData={OCCLUDER_USER_DATA}
+          position={[wallX, wallHeight - 0.4, gateZ]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry args={[0.4, 0.8, galleryGate.halfWidth * 2]} />
+          <meshStandardMaterial color={colors.wall} roughness={0.78} />
+        </mesh>
+      ))}
     </group>
   )
 }

@@ -47,9 +47,8 @@ export function MarketMinimap() {
   } = OPEN_SEA_MARKET
   const exitNx = (playerExit.x + roomHalfX) / (roomHalfX * 2)
   const exitNz = (playerExit.z - roomMinZ) / (roomMaxZ - roomMinZ)
-  const gateNz = Math.min(
-    0.9,
-    Math.max(0.12, (galleryGate.z - roomMinZ) / (roomMaxZ - roomMinZ)),
+  const gateNzs = galleryGate.zs.map((gateZ) =>
+    Math.min(0.9, Math.max(0.12, (gateZ - roomMinZ) / (roomMaxZ - roomMinZ))),
   )
 
   if (bootPhase !== 'ready') return null
@@ -98,20 +97,26 @@ export function MarketMinimap() {
                   {galleryLabel(room, locale)}
                 </p>
                 {/* 左右ギャラリー接続ゲート（控えめな開口印） */}
-                {hasWestGate ? (
-                  <span
-                    aria-hidden
-                    className="absolute left-0 h-2.5 w-[3px] -translate-y-1/2 rounded-r-[1px] bg-sky-200/70"
-                    style={{ top: `${gateNz * 100}%` }}
-                  />
-                ) : null}
-                {hasEastGate ? (
-                  <span
-                    aria-hidden
-                    className="absolute right-0 h-2.5 w-[3px] -translate-y-1/2 rounded-l-[1px] bg-sky-200/70"
-                    style={{ top: `${gateNz * 100}%` }}
-                  />
-                ) : null}
+                {hasWestGate
+                  ? gateNzs.map((gateNz) => (
+                      <span
+                        key={`w-${gateNz}`}
+                        aria-hidden
+                        className="absolute left-0 h-2.5 w-[3px] -translate-y-1/2 rounded-r-[1px] bg-sky-200/70"
+                        style={{ top: `${gateNz * 100}%` }}
+                      />
+                    ))
+                  : null}
+                {hasEastGate
+                  ? gateNzs.map((gateNz) => (
+                      <span
+                        key={`e-${gateNz}`}
+                        aria-hidden
+                        className="absolute right-0 h-2.5 w-[3px] -translate-y-1/2 rounded-l-[1px] bg-sky-200/70"
+                        style={{ top: `${gateNz * 100}%` }}
+                      />
+                    ))
+                  : null}
                 {/* MAIN のみ EXIT 位置 */}
                 {isMain && !empty ? (
                   <span

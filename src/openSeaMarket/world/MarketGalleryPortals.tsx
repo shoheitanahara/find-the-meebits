@@ -5,7 +5,7 @@ import { getLocale } from '../../i18n/locale'
 import { playSfx } from '../../ui/sfx'
 import { closeMarketDialogue } from '../dialogue/interactWithListing'
 import { galleryLabel } from '../galleryLabels'
-import { OPEN_SEA_MARKET } from '../config'
+import { findMarketGalleryGateZ, OPEN_SEA_MARKET } from '../config'
 import { openSeaMarketPlayerWorld } from '../playerWorld'
 import {
   useOpenSeaMarketStore,
@@ -14,7 +14,7 @@ import {
 } from '../store'
 
 /**
- * 左右壁の空洞ゲート。建物入口と同じく、開口の奥まで踏み込んだらギャラリー切替。
+ * 左右壁の空洞ゲート（手前と奥の2か所ずつ）。建物入口と同じく、開口の奥まで踏み込んだらギャラリー切替。
  * 看板は行き先（WEST / MAIN / EAST）。
  */
 export function MarketGalleryPortals() {
@@ -44,26 +44,26 @@ export function MarketGalleryPortals() {
 
     const { x, z } = openSeaMarketPlayerWorld
     const { roomHalfX, galleryGate } = OPEN_SEA_MARKET
-    const inZ = Math.abs(z - galleryGate.z) <= galleryGate.halfWidth
+    const gateZ = findMarketGalleryGateZ(z)
 
     const inWest =
-      showWest && inZ && x <= -roomHalfX + galleryGate.triggerDepth
+      showWest && gateZ !== null && x <= -roomHalfX + galleryGate.triggerDepth
     const inEast =
-      showEast && inZ && x >= roomHalfX - galleryGate.triggerDepth
+      showEast && gateZ !== null && x >= roomHalfX - galleryGate.triggerDepth
 
-    if (inWest) {
+    if (inWest && gateZ !== null) {
       if (!insideWestRef.current) {
         insideWestRef.current = true
-        enterRoom(leftTarget, 'fromEast')
+        enterRoom(leftTarget, { side: 'fromEast', gateZ })
       }
     } else {
       insideWestRef.current = false
     }
 
-    if (inEast) {
+    if (inEast && gateZ !== null) {
       if (!insideEastRef.current) {
         insideEastRef.current = true
-        enterRoom(rightTarget, 'fromWest')
+        enterRoom(rightTarget, { side: 'fromWest', gateZ })
       }
     } else {
       insideEastRef.current = false
@@ -72,12 +72,16 @@ export function MarketGalleryPortals() {
 
   return (
     <group>
-      {showWest ? (
-        <GateFrame side="west" label={galleryLabel(leftTarget, locale)} />
-      ) : null}
-      {showEast ? (
-        <GateFrame side="east" label={galleryLabel(rightTarget, locale)} />
-      ) : null}
+      {OPEN_SEA_MARKET.galleryGate.zs.map((gateZ) => (
+        <group key={gateZ}>
+          {showWest ? (
+            <GateFrame side="west" gateZ={gateZ} label={galleryLabel(leftTarget, locale)} />
+          ) : null}
+          {showEast ? (
+            <GateFrame side="east" gateZ={gateZ} label={galleryLabel(rightTarget, locale)} />
+          ) : null}
+        </group>
+      ))}
     </group>
   )
 }
@@ -88,7 +92,15 @@ function enterRoom(roomIndex: MarketRoomIndex, entry: MarketGateEntry) {
   useOpenSeaMarketStore.getState().setActiveRoom(roomIndex, entry)
 }
 
-function GateFrame({ side, label }: { side: 'west' | 'east'; label: string }) {
+function GateFrame({
+  side,
+  gateZ,
+  label,
+}: {
+  side: 'west' | 'east'
+  gateZ: number
+  label: string
+}) {
   const { roomHalfX, galleryGate, wallHeight, colors } = OPEN_SEA_MARKET
   const x = side === 'west' ? -roomHalfX : roomHalfX
   const opening = galleryGate.halfWidth * 2
@@ -97,7 +109,7 @@ function GateFrame({ side, label }: { side: 'west' | 'east'; label: string }) {
   const faceYaw = side === 'west' ? Math.PI / 2 : -Math.PI / 2
 
   return (
-    <group position={[x, 0, galleryGate.z]}>
+    <group position={[x, 0, gateZ]}>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[side === 'west' ? 0.35 : -0.35, 0.03, 0]}

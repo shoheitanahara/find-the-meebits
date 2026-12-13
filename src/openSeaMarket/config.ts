@@ -29,6 +29,13 @@ const PLAYER_EXIT = {
 
 /** 左右ギャラリー接続ゲートの入室判定の深さ（壁から） */
 const GALLERY_GATE_TRIGGER_DEPTH = 1.15
+/** 手前（入口寄り）の接続ゲートの Z */
+const GALLERY_GATE_FRONT_Z = 6.2 * ROOM_SCALE
+/**
+ * 奥の接続ゲートの Z。奥から1列目と2列目の台座のあいだ（通路の真ん中）に開ける。
+ * 台座の列は marketLandmarks の並び（奥の列 z ≈ -19.9 / 2列目 z ≈ -11.2）。
+ */
+const GALLERY_GATE_BACK_Z = -5.75 * ROOM_SCALE
 
 export const OPEN_SEA_MARKET = {
   roomHalfX: 9.5 * ROOM_SCALE,
@@ -71,16 +78,16 @@ export const OPEN_SEA_MARKET = {
   defaultRoomIndex: 1,
 
   /**
-   * 左右ギャラリー接続ゲート（入口付近で Y 字に分岐）。
-   * halfWidth = 開口の Z 半幅、triggerDepth = 壁際の入室判定深さ。
+   * 左右ギャラリー接続ゲート。左右の壁それぞれ、手前と奥の2か所に開ける。
+   * zs = 開口の中心 Z（手前・奥）、halfWidth = 開口の Z 半幅、triggerDepth = 壁際の入室判定深さ。
+   * となりの部屋には、くぐったのと同じ側（手前なら手前、奥なら奥）のゲートから出る。
    */
   galleryGate: {
-    z: 6.2 * ROOM_SCALE,
+    zs: [GALLERY_GATE_FRONT_Z, GALLERY_GATE_BACK_Z],
     halfWidth: 2.35,
     triggerDepth: GALLERY_GATE_TRIGGER_DEPTH,
     /** 到着スポーン: 入室判定の端から ARRIVAL_CLEARANCE 内側（移動口のすぐ内側） */
     spawnInsetX: GALLERY_GATE_TRIGGER_DEPTH + ARRIVAL_CLEARANCE,
-    spawnZ: 6.2 * ROOM_SCALE,
   },
 
   /** Digital Sculpture 本体スケール（通常アバターの約2倍） */
@@ -157,6 +164,15 @@ export type MarketObstacle = {
   z: number
   halfX: number
   halfZ: number
+}
+
+/** (z) がどれかの接続ゲートの開口幅に入っていれば、その開口の中心 Z を返す */
+export function findMarketGalleryGateZ(z: number, extra = 0): number | null {
+  const { zs, halfWidth } = OPEN_SEA_MARKET.galleryGate
+  for (const gateZ of zs) {
+    if (Math.abs(z - gateZ) <= halfWidth + extra) return gateZ
+  }
+  return null
 }
 
 /** 装飾用の低い障害物（台座以外）。現状なし */
