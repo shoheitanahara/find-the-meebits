@@ -32,6 +32,8 @@ type UiMessages = {
   readAboutAction: string
   pressETossPopcorn: string
   tossPopcornAction: string
+  pressEPetAnimal: Record<'pig' | 'cow' | 'sheep', string>
+  petAction: string
   retry: string
   retryStage: string
   titleBtn: string
@@ -175,6 +177,12 @@ const en: UiMessages = {
   readAboutAction: 'Read',
   pressETossPopcorn: 'Press E to throw it away',
   tossPopcornAction: 'Toss',
+  pressEPetAnimal: {
+    pig: 'Press E to pet the pig',
+    cow: 'Press E to pet the cow',
+    sheep: 'Press E to pet the sheep',
+  },
+  petAction: 'Pet',
   retry: 'Retry',
   retryStage: 'Retry Stage',
   titleBtn: 'Title',
@@ -327,6 +335,12 @@ const ja: UiMessages = {
   readAboutAction: '読む',
   pressETossPopcorn: 'Eでゴミ箱に捨てる',
   tossPopcornAction: '捨てる',
+  pressEPetAnimal: {
+    pig: 'Eでブタをなでる',
+    cow: 'Eでウシをなでる',
+    sheep: 'Eでヒツジをなでる',
+  },
+  petAction: 'なでる',
   retry: 'リトライ',
   retryStage: 'リトライ',
   titleBtn: 'タイトル',

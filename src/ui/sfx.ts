@@ -15,6 +15,9 @@ type SfxKind =
   | 'shootGalleryHitRed'
   | 'popcornGet'
   | 'popcornToss'
+  | 'petPig'
+  | 'petCow'
+  | 'petSheep'
 
 let audioContext: AudioContext | null = null
 
@@ -346,6 +349,109 @@ function playTargetFound(ctx: AudioContext) {
   })
 }
 
+/**
+ * 声の高さを from → to へすべらせる短い鳴き声。
+ * vibratoHz を渡すと声をふるわせる（羊のメェ〜）。
+ */
+function scheduleAnimalVoice(
+  ctx: AudioContext,
+  options: {
+    startTime: number
+    durationMs: number
+    fromHz: number
+    toHz: number
+    type: OscillatorType
+    gain: number
+    lowpassHz: number
+    vibratoHz?: number
+    vibratoDepth?: number
+  },
+) {
+  const { startTime } = options
+  const endTime = startTime + options.durationMs / 1000
+
+  const osc = ctx.createOscillator()
+  osc.type = options.type
+  osc.frequency.setValueAtTime(options.fromHz, startTime)
+  osc.frequency.exponentialRampToValueAtTime(options.toHz, endTime)
+
+  if (options.vibratoHz) {
+    const lfo = ctx.createOscillator()
+    lfo.frequency.value = options.vibratoHz
+    const depth = ctx.createGain()
+    depth.gain.value = options.vibratoDepth ?? 12
+    lfo.connect(depth)
+    depth.connect(osc.frequency)
+    lfo.start(startTime)
+    lfo.stop(endTime + 0.02)
+  }
+
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = options.lowpassHz
+
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0, startTime)
+  gain.gain.linearRampToValueAtTime(options.gain, startTime + 0.02)
+  gain.gain.setValueAtTime(options.gain, endTime - (endTime - startTime) * 0.35)
+  gain.gain.exponentialRampToValueAtTime(0.0001, endTime)
+
+  osc.connect(filter)
+  filter.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(startTime)
+  osc.stop(endTime + 0.02)
+}
+
+/** 動物をなでたとき: 種類ごとの鳴き声 → 小さなうれしい音 */
+function playAnimalPet(ctx: AudioContext, kind: 'petPig' | 'petCow' | 'petSheep') {
+  const now = ctx.currentTime
+  let voiceEnd = now
+  if (kind === 'petPig') {
+    // ブッブッ（短い2回）
+    for (const offset of [0, 0.16]) {
+      scheduleAnimalVoice(ctx, {
+        startTime: now + offset,
+        durationMs: 110,
+        fromHz: 260,
+        toHz: 170,
+        type: 'square',
+        gain: 0.05,
+        lowpassHz: 900,
+      })
+    }
+    voiceEnd = now + 0.28
+  } else if (kind === 'petCow') {
+    // モ〜（低く長く）
+    scheduleAnimalVoice(ctx, {
+      startTime: now,
+      durationMs: 620,
+      fromHz: 150,
+      toHz: 118,
+      type: 'sawtooth',
+      gain: 0.06,
+      lowpassHz: 520,
+    })
+    voiceEnd = now + 0.62
+  } else {
+    // メェ〜（ふるえる声）
+    scheduleAnimalVoice(ctx, {
+      startTime: now,
+      durationMs: 480,
+      fromHz: 470,
+      toHz: 430,
+      type: 'sawtooth',
+      gain: 0.04,
+      lowpassHz: 1500,
+      vibratoHz: 11,
+      vibratoDepth: 22,
+    })
+    voiceEnd = now + 0.48
+  }
+  scheduleBeep(ctx, { frequency: 880, durationMs: 90, type: 'triangle', gain: 0.035, startTime: voiceEnd + 0.03 })
+  scheduleBeep(ctx, { frequency: 1174.66, durationMs: 140, type: 'triangle', gain: 0.03, startTime: voiceEnd + 0.1 })
+}
+
 export function playSfx(kind: SfxKind) {
   const ctx = getAudioContext()
   if (!ctx) return
@@ -374,6 +480,11 @@ export function playSfx(kind: SfxKind) {
     }
     scheduleBeep(ctx, { frequency: 659.25, durationMs: 90, type: 'triangle', gain: 0.06, startTime: now + 0.13 })
     scheduleBeep(ctx, { frequency: 987.77, durationMs: 140, type: 'triangle', gain: 0.055, startTime: now + 0.2 })
+    return
+  }
+
+  if (kind === 'petPig' || kind === 'petCow' || kind === 'petSheep') {
+    playAnimalPet(ctx, kind)
     return
   }
 

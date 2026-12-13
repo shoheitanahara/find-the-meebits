@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronRight, MessageCircle } from 'lucide-react'
+import { ArrowUp, Check, ChevronRight, HandHeart, MessageCircle } from 'lucide-react'
 
 type MobileActionIconProps = {
   className?: string
@@ -14,6 +14,10 @@ export function NextIcon({ className = 'size-6' }: MobileActionIconProps) {
 
 export function DoneIcon({ className = 'size-6' }: MobileActionIconProps) {
   return <Check className={className} strokeWidth={2} aria-hidden />
+}
+
+export function PetIcon({ className = 'size-6' }: MobileActionIconProps) {
+  return <HandHeart className={className} strokeWidth={2} aria-hidden />
 }
 
 export function JumpIcon({ className = 'size-6' }: MobileActionIconProps) {

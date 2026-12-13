@@ -126,6 +126,14 @@ export const ROBOT_SCRIPTS = [
     ['ヒツジの毛は、静電気をためやすい。', '本機は、近づかないようにしています。', '…本当は、さわってみたい。'],
     ['Sheep wool builds up static electricity.', 'I keep my distance.', '…Secretly, I want to touch it.'],
     { zones: ['jungle'] }),
+  // 動物をなでる（Jungle）。そこで話す体験談と、ほかのエリアで話すうわさ
+  s('jungle-pet', 'topic',
+    ['報告：ヒツジの頭を、なでることに成功しました。', '静電気は…発生しませんでした。', '…さわれて、よかったです。'],
+    ['Report: successfully petted a sheep on the head.', 'Static electricity… did not occur.', '…I am glad I could touch it.'],
+    { zones: ['jungle'] }),
+  s('pet-jungle-animals', 'topic',
+    ['情報：ジャングルエリアの動物は、なでることができます。', '本機が近づいても、逃げずに待っていてくれました。', '評価：とても、やさしい。'],
+    ['Info: the animals in the Jungle District can be petted.', 'Even when this unit approached, they waited instead of running.', 'Assessment: very kind.']),
 
   // ── なかよしの話 ─────────────────────────
   s('friend-definition', 'friend',

@@ -125,6 +125,14 @@ export const EXPLORER_SCRIPTS = [
     ['森の奥で、羊が一匹だけ離れて草を食べてたんだ。', 'そっと近づいたら、こっちを見て、また食べはじめた。', 'ちょっとした探検の、ちょっとした出会いだね。'],
     ['Deep in the woods, there was one sheep grazing all by itself.', 'I crept closer, it looked at me, then went right back to eating.', 'A small encounter on a small adventure.'],
     { zones: ['jungle'] }),
+  // 動物をなでる（Jungle）。そこで話す体験談と、ほかのエリアで話すうわさ
+  s('jungle-pet', 'topic',
+    ['さっき、森でウシの頭をなでたんだ。', '近くで見ると、思ってたより大きくてね。', '「モ〜」って低い声で返事してくれたよ。'],
+    ['I petted a cow on the head in the woods just now.', 'Up close it was bigger than I expected.', 'It answered with a low “moo.”'],
+    { zones: ['jungle'] }),
+  s('pet-jungle-animals', 'topic',
+    ['ジャングルエリアの動物たち、なでさせてくれるって知ってた？', 'ブタ、ウシ、ヒツジ、三種類ともなでてきたんだ。', 'それぞれ、頭のさわり心地がちがうんだよ。'],
+    ['Did you know the Jungle District animals let you pet them?', 'I’ve petted all three — pig, cow and sheep.', 'Each one’s head feels a little different.']),
 
   // ── なかよしの話 ─────────────────────────
   s('friend-lost', 'friend',

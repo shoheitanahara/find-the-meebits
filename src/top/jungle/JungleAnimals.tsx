@@ -3,15 +3,28 @@
  * - 木・街灯・門などパークの障害物は避ける（当たりそうなら別の行き先を選ぶ）
  * - 他の動物が前にいたら立ち止まる
  * - 胴体は VoxelModelMesh（1体あたり1ドローコール）、脚は腰を支点に前後へ振る
+ * - プレイヤーが近づくと、いちばん近い1頭が立ち止まってプレイヤーのほうを向く（なでるボタンが出る）
+ * - なでると、プレイヤーが頭の前へ歩み寄ってなでる。動物はじっとして、ほんの少しだけ頭を寄せる
  * 更新は1つの useFrame でまとめて行う。
  */
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Group } from 'three'
+import { useDialogueStore } from '../../dialogue/dialogueStore'
+import { useNpcStore } from '../../stores/npcStore'
+import { parkPlayerWorld } from '../parkPlayerWorld'
 import { collidesWithParkObstacles } from '../topCollisions'
+import { useTopStore } from '../topStore'
 import { VoxelModelMesh } from '../voxel/VoxelModelMesh'
 import { OCCLUDER_USER_DATA } from '../../world/CameraOcclusionFader'
 import { buildAnimalModel, type AnimalLeg, type AnimalModel } from './jungleAnimalModels'
+import {
+  endJunglePetSession,
+  junglePetSession,
+  PET_DURATION,
+  useJunglePetStore,
+  type JunglePetTarget,
+} from './jungleAnimalPet'
 import { JUNGLE_HERDS, JUNGLE_ROAM_BOUNDS, type AnimalSpecies } from './jungleConfig'
 
 /** 向きを変える速さ（rad/s） */
@@ -27,6 +40,13 @@ const GROUND_Y = 0.12
 /** 1回に歩く距離の範囲 */
 const WALK_MIN = 2
 const WALK_MAX = 8
+
+/** 体の縁からこの距離まで近づくと、なでられる */
+const PET_REACH = 1.3
+/** 立ち止まってプレイヤーのほうを向く速さ（rad/s） */
+const ATTEND_TURN_RATE = 3.2
+/** なでられたプレイヤーが歩み寄る速さ（1/s） */
+const STEP_IN_RATE = 9
 
 /** 種類ごとの体の半径（障害物・他の動物との間隔） */
 const BODY_RADIUS: Record<AnimalSpecies, number> = {
@@ -49,8 +69,11 @@ type AnimalState = {
   z: number
   yaw: number
   radius: number
-  mode: 'idle' | 'walk'
+  /** attend = プレイヤーのほうを向いて待つ / pet = なでられて反応中 */
+  mode: 'idle' | 'walk' | 'attend' | 'pet'
   timer: number
+  /** なでられてからの経過秒（反応中でなければ -1） */
+  petTime: number
   targetX: number
   targetZ: number
   /** 歩行サイクルの位相 */
@@ -151,6 +174,7 @@ export function JungleAnimals() {
       mode: 'idle',
       // 最初は全員ばらばらのタイミングで歩き出す
       timer: randomIn(0.3, 4),
+      petTime: -1,
       targetX: spawn.x,
       targetZ: spawn.z,
       phase: Math.random() * Math.PI * 2,
@@ -161,13 +185,46 @@ export function JungleAnimals() {
   const bodyRefs = useRef<Array<Group | null>>([])
   const legRefs = useRef<Array<Array<Group | null>>>(spawns.map(() => []))
 
+  // エリアを出たらボタンを消し、なでている途中なら終える
+  useEffect(() => {
+    return () => {
+      endJunglePetSession()
+      useJunglePetStore.getState().setTarget(null)
+    }
+  }, [])
+
   useFrame((_, rawDelta) => {
     // タブ復帰時などの大きな dt でワープしないように
     const delta = Math.min(rawDelta, 0.1)
     const all = states.current
+    const targetIndex = findPetTarget(all)
+    updatePetTarget(targetIndex, all, spawns)
+
+    const session = junglePetSession
+    if (session.active) {
+      session.elapsed += delta
+      stepPlayerIn(delta)
+      if (session.elapsed >= PET_DURATION) endJunglePetSession()
+    }
+
     for (let index = 0; index < all.length; index += 1) {
       const state = all[index]
-      updateAnimal(state, models[index], delta, all)
+      if (session.active && index === session.index && state.mode !== 'pet') {
+        state.mode = 'pet'
+        state.petTime = 0
+      }
+      if (state.mode === 'pet') {
+        updatePetted(state, delta, index === targetIndex)
+      } else if (index === targetIndex) {
+        updateAttending(state, delta)
+      } else {
+        if (state.mode === 'attend') {
+          // プレイヤーが離れたら、少し待ってからまた歩き出す
+          state.mode = 'idle'
+          state.timer = randomIn(0.6, 2)
+        }
+        updateAnimal(state, models[index], delta, all)
+      }
 
       const root = rootRefs.current[index]
       if (root) {
@@ -177,6 +234,7 @@ export function JungleAnimals() {
       const body = bodyRefs.current[index]
       if (body) {
         body.position.y = Math.abs(Math.sin(state.phase)) * BODY_BOB * state.gait
+        body.rotation.z = getPetSway(state.petTime)
       }
       const legs = legRefs.current[index]
       for (let i = 0; i < legs.length; i += 1) {
@@ -221,6 +279,106 @@ export function JungleAnimals() {
       ))}
     </group>
   )
+}
+
+/**
+ * いまなでられる動物。体の縁から PET_REACH 以内でいちばん近い1頭。
+ * 来場者のほうが近ければ、話すほうを優先する（-1）。
+ */
+function findPetTarget(all: AnimalState[]) {
+  const top = useTopStore.getState()
+  if (!top.started || top.zoneTransitioning || !parkPlayerWorld.ready) return -1
+  if (junglePetSession.active) return -1
+  if (useDialogueStore.getState().isOpen) return -1
+  const px = parkPlayerWorld.x
+  const pz = parkPlayerWorld.z
+  let best = -1
+  let bestDistance = Infinity
+  for (let index = 0; index < all.length; index += 1) {
+    const state = all[index]
+    const distance = Math.hypot(state.x - px, state.z - pz)
+    if (distance - state.radius <= PET_REACH && distance < bestDistance) {
+      best = index
+      bestDistance = distance
+    }
+  }
+  if (best < 0) return -1
+  const npcStore = useNpcStore.getState()
+  const npcPosition = npcStore.nearestNpcId ? npcStore.npcPositions[npcStore.nearestNpcId] : null
+  if (npcPosition && Math.hypot(npcPosition[0] - px, npcPosition[2] - pz) < bestDistance) return -1
+  return best
+}
+
+/** UI 用の target を、変わったときだけ更新する */
+function updatePetTarget(index: number, all: AnimalState[], spawns: AnimalSpawn[]) {
+  const store = useJunglePetStore.getState()
+  const current = store.target
+  if (index < 0) {
+    if (current) store.setTarget(null)
+    return
+  }
+  const state = all[index]
+  if (current?.index === index) {
+    // 位置は毎フレーム書き換えるだけ（再描画しない）
+    current.x = state.x
+    current.z = state.z
+    return
+  }
+  const target: JunglePetTarget = {
+    index,
+    species: spawns[index].species,
+    x: state.x,
+    z: state.z,
+  }
+  store.setTarget(target)
+}
+
+/** yaw を目標の向きへ、最大 rate × delta だけ回す */
+function turnToward(state: AnimalState, desiredYaw: number, rate: number, delta: number) {
+  const turn = wrapAngle(desiredYaw - state.yaw)
+  const maxTurn = rate * delta
+  state.yaw = wrapAngle(state.yaw + Math.max(-maxTurn, Math.min(maxTurn, turn)))
+}
+
+function yawToPlayer(state: AnimalState) {
+  return Math.atan2(parkPlayerWorld.x - state.x, parkPlayerWorld.z - state.z)
+}
+
+/** 近くにプレイヤーがいる: 立ち止まって、そちらを向いて待つ */
+function updateAttending(state: AnimalState, delta: number) {
+  state.mode = 'attend'
+  state.gait = Math.max(0, state.gait - delta * 5)
+  turnToward(state, yawToPlayer(state), ATTEND_TURN_RATE, delta)
+}
+
+/** なでられている: 立ち止まって、なでる人のほうを向いたまま */
+function updatePetted(state: AnimalState, delta: number, stillNear: boolean) {
+  state.petTime += delta
+  state.gait = Math.max(0, state.gait - delta * 6)
+  turnToward(state, junglePetSession.animalYaw, ATTEND_TURN_RATE * 1.5, delta)
+  if (state.petTime >= PET_DURATION) {
+    state.petTime = -1
+    state.mode = stillNear ? 'attend' : 'idle'
+    state.timer = randomIn(1, 2.5)
+  }
+}
+
+/** なでられているあいだ、ほんの少しだけ体を傾ける（気持ちよさそうに） */
+function getPetSway(petTime: number) {
+  if (petTime < 0) return 0
+  const fade = Math.min(1, petTime / 0.6, Math.max(0, (PET_DURATION - petTime) / 0.6))
+  return Math.sin(petTime * 2.6) * 0.025 * fade
+}
+
+/** なでる人が、動物の頭の前の立ち位置へ歩み寄る */
+function stepPlayerIn(delta: number) {
+  const session = junglePetSession
+  const k = 1 - Math.exp(-delta * STEP_IN_RATE)
+  if (session.canStand) {
+    parkPlayerWorld.x += (session.standX - parkPlayerWorld.x) * k
+    parkPlayerWorld.z += (session.standZ - parkPlayerWorld.z) * k
+  }
+  parkPlayerWorld.rotationY += wrapAngle(session.standYaw - parkPlayerWorld.rotationY) * k
 }
 
 /** 進む方向のすぐ先に他の動物がいるか */

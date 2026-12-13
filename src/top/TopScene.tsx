@@ -76,6 +76,8 @@ import { ParkBackdrop } from './ParkBackdrop'
 import { CameraOcclusionFader, OCCLUDER_USER_DATA } from '../world/CameraOcclusionFader'
 import { JungleDistrictGround } from './JungleDistrictGround'
 import { JungleAnimals } from './jungle/JungleAnimals'
+import { getJunglePetFocus, JUNGLE_PET_PIN_Y, useJunglePetStore } from './jungle/jungleAnimalPet'
+import { applyPetGesture } from './jungle/petGesture'
 import { isJungleConifer } from './jungle/jungleConfig'
 import { buildParkGroveTreeModel, buildParkPineTreeModel } from './landmarks/parkTreeModel'
 import { VoxelModelMesh } from './voxel/VoxelModelMesh'
@@ -130,6 +132,11 @@ const dialogueCameraHeight = new Vector3(0, 2.35, 0)
 const dialogueLookAtHeight = new Vector3(0, 1.55, 0)
 const mobileDialogueCameraHeight = new Vector3(0, 2.1, 0)
 const mobileDialogueLookAtHeight = new Vector3(0, 1.15, 0)
+/** 動物をなでるとき: 背の低い相手なので、話すときより低く近く */
+const petCameraHeight = new Vector3(0, 2.0, 0)
+const petLookAtHeight = new Vector3(0, 1.05, 0)
+const mobilePetCameraHeight = new Vector3(0, 1.85, 0)
+const mobilePetLookAtHeight = new Vector3(0, 0.95, 0)
 const lookAtOffset = new Vector3(0, 1.4, 0)
 
 /** Suspense の中に置き、中身の読み込みが終わって表示されたら 1 回だけ知らせる */
@@ -395,6 +402,12 @@ function transitionToZone(
  */
 const occlusionTargets = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
 function getParkOcclusionTargets(): Vector3[] {
+  // なでている動物の体の中を狙うと、その動物自身が透けてしまうので、プレイヤーだけを見る
+  if (getJunglePetFocus()) {
+    occlusionTargets[0].set(parkPlayerWorld.x, 1.1, parkPlayerWorld.z)
+    occlusionTargets[1].set(parkPlayerWorld.x, 1.6, parkPlayerWorld.z)
+    return occlusionTargets.slice(0, 2)
+  }
   const dialogue = useDialogueStore.getState()
   if (!dialogue.isOpen || !dialogue.activeNpcId) return []
   const npc = useNpcStore.getState().npcPositions[dialogue.activeNpcId]
@@ -406,7 +419,7 @@ function getParkOcclusionTargets(): Vector3[] {
   return occlusionTargets
 }
 
-/** Hunt 本編と同じ固定オフセット追従。会話中は NPC との中間へ寄る。 */
+/** Hunt 本編と同じ固定オフセット追従。会話中・動物をなでているあいだは相手との中間へ寄る。 */
 function TopFollowCamera() {
   useFrame(({ camera }, delta) => {
     const dialogue = useDialogueStore.getState()
@@ -414,8 +427,11 @@ function TopFollowCamera() {
 
     playerPosition.set(parkPlayerWorld.x, 0, parkPlayerWorld.z)
 
-    if (dialogue.isOpen && dialogue.activeNpcId) {
-      const liveNpcPosition = useNpcStore.getState().npcPositions[dialogue.activeNpcId]
+    const pet = getJunglePetFocus()
+    if (pet || (dialogue.isOpen && dialogue.activeNpcId)) {
+      const liveNpcPosition = pet
+        ? ([pet.x, 0, pet.z] as const)
+        : useNpcStore.getState().npcPositions[dialogue.activeNpcId!]
 
       if (liveNpcPosition) {
         npcPosition.set(liveNpcPosition[0], liveNpcPosition[1], liveNpcPosition[2])
@@ -431,9 +447,21 @@ function TopFollowCamera() {
 
         const sideScale = isMobile ? 0.55 : 0.72
         const forwardScale = isMobile ? 0.35 : 0.48
-        const cameraDistance = isMobile ? 5.8 : 4.6
-        const cameraHeight = isMobile ? mobileDialogueCameraHeight : dialogueCameraHeight
-        const lookAtHeight = isMobile ? mobileDialogueLookAtHeight : dialogueLookAtHeight
+        const cameraDistance = pet ? (isMobile ? 4.8 : 3.9) : isMobile ? 5.8 : 4.6
+        const cameraHeight = pet
+          ? isMobile
+            ? mobilePetCameraHeight
+            : petCameraHeight
+          : isMobile
+            ? mobileDialogueCameraHeight
+            : dialogueCameraHeight
+        const lookAtHeight = pet
+          ? isMobile
+            ? mobilePetLookAtHeight
+            : petLookAtHeight
+          : isMobile
+            ? mobileDialogueLookAtHeight
+            : dialogueLookAtHeight
 
         let bestScore = Number.POSITIVE_INFINITY
 
@@ -1655,7 +1683,10 @@ function PopcornVendorNpc({ meebitNumber, zoneId }: { meebitNumber: number; zone
   const { vendor: vendorPosition, vendorRotationY } = getPopcornStand(zoneId)
   const groupRef = useRef<Group>(null)
   const npcId = POPCORN_VENDOR_NPC_ID
-  const isNearest = useNpcStore((state) => state.nearestNpcId === npcId)
+  // 動物のほうが近くてなでられるときは、動物の上にだけマーカーを出す
+  const isNearestNpc = useNpcStore((state) => state.nearestNpcId === npcId)
+  const hasPetTarget = useJunglePetStore((state) => state.target !== null)
+  const isNearest = isNearestNpc && !hasPetTarget
   const rotationYRef = useRef(vendorRotationY)
   const localTimeRef = useRef(1.3)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, CREATOR_VRM_LOAD_PRIORITY + 20, true, true)
@@ -1707,7 +1738,10 @@ function PopcornVendorNpc({ meebitNumber, zoneId }: { meebitNumber: number; zone
 function ParkCreatorNpc() {
   const groupRef = useRef<Group>(null)
   const npcId = parkCreatorNpcId()
-  const isNearest = useNpcStore((state) => state.nearestNpcId === npcId)
+  // 動物のほうが近くてなでられるときは、動物の上にだけマーカーを出す
+  const isNearestNpc = useNpcStore((state) => state.nearestNpcId === npcId)
+  const hasPetTarget = useJunglePetStore((state) => state.target !== null)
+  const isNearest = isNearestNpc && !hasPetTarget
   const isDialogueActive = useDialogueStore((state) => state.activeNpcId === npcId)
   const walkPattern = TOP_NPC_WALK_PATTERNS[1]
   const isWalkingRef = useRef(true)
@@ -1829,7 +1863,10 @@ function ParkCreatorNpc() {
 function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   const groupRef = useRef<Group>(null)
   const npcId = parkNpcIdFor(spawn.meebitNumber)
-  const isNearest = useNpcStore((state) => state.nearestNpcId === npcId)
+  // 動物のほうが近くてなでられるときは、動物の上にだけマーカーを出す
+  const isNearestNpc = useNpcStore((state) => state.nearestNpcId === npcId)
+  const hasPetTarget = useJunglePetStore((state) => state.target !== null)
+  const isNearest = isNearestNpc && !hasPetTarget
   const isDialogueActive = useDialogueStore((state) => state.activeNpcId === npcId)
   const walkPattern = TOP_NPC_WALK_PATTERNS[spawn.walkPattern]
   // 初期歩行状態も index 由来で固定（リロードで挙動がぶれない）
@@ -2051,7 +2088,26 @@ function ParkObjectPins() {
           <ParkInteractionPin y={ABOUT_BOARD_PIN_Y} />
         </group>
       ) : null}
+      <JunglePetPin />
     </>
+  )
+}
+
+/** Jungle: なでられる動物の上にマーカー（来場者と同じ赤い玉） */
+function JunglePetPin() {
+  const groupRef = useRef<Group>(null)
+  const species = useJunglePetStore((state) => state.target?.species ?? null)
+
+  useFrame(() => {
+    const target = useJunglePetStore.getState().target
+    if (groupRef.current && target) groupRef.current.position.set(target.x, 0, target.z)
+  })
+
+  if (!species) return null
+  return (
+    <group ref={groupRef}>
+      <ParkInteractionPin y={JUNGLE_PET_PIN_Y[species]} />
+    </group>
   )
 }
 
@@ -2111,6 +2167,8 @@ function TopPlayer() {
       ? headYawToward(parkPlayerWorld.x, parkPlayerWorld.z, parkPlayerWorld.rotationY, talkPosition[0], talkPosition[2])
       : 0
     applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, Math.min(delta, 0.05))
+    // Jungle で動物をなでる仕草（右手）。なでていないときは立ち位置用に腕の長さを測るだけ
+    applyPetGesture(vrmRef.current, rootRef.current)
     update(delta)
     popcorn.follow(vrmRef.current, rootRef.current)
   })

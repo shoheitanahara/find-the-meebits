@@ -5,6 +5,7 @@ import { getMeebitTalkCount, recordMeebitTalk } from '../systems/save/localStora
 import { playSfx, unlockAudioIfNeeded } from '../ui/sfx'
 import { interactWithAboutMeebitsBoard } from './AboutMeebitsBrowser'
 import { buildPopcornVendorLines, interactWithPopcorn } from './popcorn'
+import { petNearestJungleAnimal } from './jungle/jungleAnimalPet'
 import type { DailyThemeTrait } from './dailyFeatured'
 import { selectParkDialogueLines } from './parkDialogue'
 import { getParkNpcById } from './parkNpcRegistry'
@@ -130,6 +131,7 @@ export function handleParkDialogueKeyDown(event: KeyboardEvent) {
     event.preventDefault()
     if (interactWithAboutMeebitsBoard()) return
     if (interactWithPopcorn()) return
+    if (petNearestJungleAnimal()) return
     interactWithNearestParkNpc()
   }
 }

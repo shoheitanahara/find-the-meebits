@@ -126,6 +126,14 @@ export const PHOTOGRAPHER_SCRIPTS = [
     ['羊のもこもこ、遠くから見るとただの雲みたいなんだ。', '足が見えると、急に羊になる。', 'ふしぎだよね。'],
     ['From far away, a sheep’s wool looks just like a cloud.', 'Once you see the legs, suddenly it’s a sheep.', 'Funny, right?'],
     { zones: ['jungle'] }),
+  // 動物をなでる（Jungle）。そこで話す体験談と、ほかのエリアで話すうわさ
+  s('jungle-pet', 'topic',
+    ['ブタの頭をなでてたら、目を細めたように見えたんだ。', '本当は細めてないのかもしれないけど。', 'ボクにはそう見えた。それでいいよね。'],
+    ['When I petted a pig, it looked like it squinted happily.', 'Maybe it didn’t really.', 'But that’s how it looked to me. That’s enough, right?'],
+    { zones: ['jungle'] }),
+  s('pet-jungle-animals', 'topic',
+    ['ジャングルエリアの動物、なでてるとすぐ近くまで寄れるんだ。', 'なでられてるときが、いちばんいい顔をしてる気がする。'],
+    ['In the Jungle District, petting the animals gets you really close to them.', 'I think that’s when they make their best faces.']),
 
   // ── なかよしの話 ─────────────────────────
   s('friend-show', 'friend',

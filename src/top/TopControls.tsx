@@ -11,9 +11,10 @@ import {
 } from './interactWithParkNpc'
 import { getParkNpcById } from './parkNpcRegistry'
 import { useTopStore } from './topStore'
+import { petNearestJungleAnimal, useJunglePetStore } from './jungle/jungleAnimalPet'
 import { unlockAudioIfNeeded } from '../ui/sfx'
 import { dialogueChromeDimClass } from '../ui/dialogueChrome'
-import { DoneIcon, InspectIcon, NextIcon } from '../ui/mobile/MobileActionIcons'
+import { DoneIcon, InspectIcon, NextIcon, PetIcon } from '../ui/mobile/MobileActionIcons'
 import { PHONE_LAND_MOBILE_BAR } from '../ui/phoneLandscape'
 
 const JOYSTICK_RADIUS = 44
@@ -43,6 +44,8 @@ function ParkTalkButton() {
   const nearestAboutBoard = useTopStore((state) => state.nearestAboutBoard)
   const nearestPopcornSpot = useTopStore((state) => state.nearestPopcornSpot)
   const isDialogueOpen = useDialogueStore((state) => state.isOpen)
+  const canPet = useJunglePetStore((state) => state.target !== null)
+  const petting = useJunglePetStore((state) => state.petting)
   const lines = useDialogueStore((state) => state.lines)
   const currentIndex = useDialogueStore((state) => state.currentIndex)
   const t = ui()
@@ -104,6 +107,28 @@ function ParkTalkButton() {
         <InspectIcon />
         <span className="mt-1 text-[0.6rem] font-black uppercase tracking-[0.15em]">
           {t.tossPopcornAction}
+        </span>
+      </button>
+    )
+  }
+
+  if (petting) return <div className="h-20 w-20 shrink-0" />
+
+  if (canPet) {
+    return (
+      <button
+        type="button"
+        className="pointer-events-auto flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-[#ff8fb0]/60 bg-neutral-950/85 text-white shadow-2xl backdrop-blur-md active:scale-95"
+        onPointerDown={(event) => {
+          event.preventDefault()
+          void unlockAudioIfNeeded().then(() => {
+            petNearestJungleAnimal()
+          })
+        }}
+      >
+        <PetIcon />
+        <span className="mt-1 text-[0.6rem] font-black uppercase tracking-[0.15em]">
+          {t.petAction}
         </span>
       </button>
     )
