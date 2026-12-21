@@ -5,13 +5,7 @@ import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocom
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
-import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
-import { pickPopcornFlavor } from '../../world/popcorn/popcornFlavors'
-import {
-  applyPopcornArmPose,
-  npcHoldsPopcorn,
-  placePopcornAtHand,
-} from '../../world/popcorn/usePopcornCarry'
+import { AUDIENCE_CARRY_RATES, NpcCarryProps, useNpcCarry } from '../../top/treats/npcCarry'
 import { isClubPositionWalkable } from '../collisions'
 import { createClubNpcSpawns, type ClubNpcSpawn } from '../clubDancers'
 import { CLUB } from '../config'
@@ -64,9 +58,8 @@ function FloorWalker({ spawn, index }: { spawn: ClubNpcSpawn; index: number }) {
   const localTimeRef = useRef(index * 0.37)
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
   const { vrmRef, vrmScene, update } = useVRMModel(spawn.meebitNumber, true, 120 + index, true, true)
-  /** フロアの客の 4 人に 1 人くらいがポップコーンを持っている（番号ごとに固定。ほかの会場と同じ） */
-  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(spawn.meebitNumber, 0.25, 1), [spawn.meebitNumber])
-  const popcornRef = useRef<Group>(null)
+  /** 持ち物は 1 人 1 つまで（ポップコーン・缶・風船のどれか。番号ごとに固定） */
+  const carry = useNpcCarry(spawn.meebitNumber, AUDIENCE_CARRY_RATES)
 
   useFrame((_, delta) => {
     const safeDelta = Math.min(Math.max(delta, 0), 0.05)
@@ -119,11 +112,9 @@ function FloorWalker({ spawn, index }: { spawn: ClubNpcSpawn; index: number }) {
       idleOffset: index * 0.61,
       walkPhaseOffset,
     })
-    if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
+    carry.apply(vrmRef.current)
     update(safeDelta)
-    if (holdsPopcorn && popcornRef.current) {
-      placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)
-    }
+    carry.place(vrmRef.current, groupRef.current)
   })
 
   return (
@@ -139,11 +130,7 @@ function FloorWalker({ spawn, index }: { spawn: ClubNpcSpawn; index: number }) {
           <MeebitSilhouette />
         </group>
       )}
-      {vrmScene && holdsPopcorn ? (
-        <group ref={popcornRef}>
-          <PopcornBucket flavor={pickPopcornFlavor(spawn.meebitNumber)} />
-        </group>
-      ) : null}
+      {vrmScene ? <NpcCarryProps carry={carry} seed={spawn.meebitNumber % 17} /> : null}
     </group>
   )
 }

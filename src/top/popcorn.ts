@@ -12,6 +12,8 @@ import { createSeededRng, getUtcDateKey, hashStringToSeed } from './dailyFeature
 import type { ParkNpcRecord } from './parkNpcRegistry'
 import type { ParkZoneId } from './parkZones'
 import { useTopStore, type PopcornSpot } from './topStore'
+import { dropOtherItems, interactWithTreats } from './treats/interactWithTreats'
+import { useTreatCarryStore } from './treats/treatCarryStore'
 
 export type PopcornStand = {
   flavor: PopcornFlavorId
@@ -94,7 +96,7 @@ export function popcornVendorRecord(meebitNumber: number): ParkNpcRecord {
   }
 }
 
-/** 今いる位置で使えるゴミ箱（持っているときだけ） */
+/** 今いる位置で使えるゴミ箱（ポップコーンか缶を持っているときだけ） */
 export function getPopcornSpotAt(
   zoneId: ParkZoneId,
   x: number,
@@ -107,7 +109,7 @@ export function getPopcornSpotAt(
   return nearTrash ? 'trash' : null
 }
 
-/** E / タップ。ゴミ箱の前なら捨てる */
+/** E / タップ。ゴミ箱の前なら捨てる（ポップコーンが先、次に缶） */
 export function interactWithPopcorn(): boolean {
   const top = useTopStore.getState()
   if (!top.started || top.aboutBrowserOpen) return false
@@ -118,7 +120,14 @@ export function interactWithPopcorn(): boolean {
     playSfx('popcornToss')
     return true
   }
-  return false
+  const treats = useTreatCarryStore.getState()
+  if (top.nearestPopcornSpot === 'trash' && treats.drink) {
+    treats.setDrink(null)
+    top.setNearestPopcornSpot(null)
+    playSfx('canRecycle')
+    return true
+  }
+  return interactWithTreats()
 }
 
 function line(id: string, text: string, extra?: Partial<DialogueLine>): DialogueLine {
@@ -130,23 +139,6 @@ export function buildPopcornVendorLines(zoneId: ParkZoneId): DialogueLine[] {
   const ja = getLocale() === 'ja'
   const flavorId = getPopcornStand(zoneId).flavor
   const flavor = getPopcornFlavor(flavorId).label
-  const carry = usePopcornCarryStore.getState()
-  if (carry.holding) {
-    const held = getPopcornFlavor(carry.flavor).label
-    const same = carry.flavor === flavorId
-    return [
-      line(
-        'holding',
-        ja
-          ? same
-            ? 'あら、まだポップコーン持ってるね！ 食べ終わったら、ワゴンの右のゴミ箱へどうぞ。'
-            : `${held.ja}味を持ってるね！ ここの${flavor.ja}味も食べたくなったら、先にワゴンの右のゴミ箱へどうぞ。`
-          : same
-            ? 'Oh, you still have your popcorn! When you’re done, the trash can is just right of the cart.'
-            : `Ah, you’ve got ${held.en}! If you want to try our ${flavor.en}, toss that one in the can to the right first.`,
-      ),
-    ]
-  }
   return [
     line(
       'hello',
@@ -159,6 +151,8 @@ export function buildPopcornVendorLines(zoneId: ParkZoneId): DialogueLine[] {
         {
           label: ja ? 'はい' : 'Yes',
           onSelect: () => {
+            // 持てるのは 1 つだけ（缶・風船は手放す）
+            dropOtherItems('popcorn')
             usePopcornCarryStore.getState().setFlavor(flavorId)
             playSfx('popcornGet')
             return [

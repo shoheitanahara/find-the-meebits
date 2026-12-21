@@ -7,6 +7,7 @@ import type { DailyNews } from './dailyNews'
 import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
 import { buildPopcornScripts, type PopcornTalkData } from './popcornTopics'
+import { buildTreatScripts, type TreatTalkData } from './treatTopics'
 import { capitalizeSentences, describeMeebit, MAX_INTRO_FEATURES } from './describeMeebit'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
@@ -32,6 +33,7 @@ export type ParkTalkContext = {
   daily?: { news: DailyNews; now: Date }
   /** ポップコーン（このエリアの味・プレイヤーと本人が持っているか） */
   popcorn?: PopcornTalkData
+  treats?: TreatTalkData
 }
 
 /**
@@ -192,6 +194,13 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
   // ポップコーン（ほかの話題と同じ候補に混ぜる。重みは popcornTopics.ts）
   if (ctx.popcorn) {
     for (const { script, weight } of buildPopcornScripts(personalityOf(ctx), ctx.popcorn, npc.meebitNumber, talkCount)) {
+      candidates.push([script, weight])
+    }
+  }
+
+  // 自販機のドリンク・風船（重みは treatTopics.ts）
+  if (ctx.treats) {
+    for (const { script, weight } of buildTreatScripts(personalityOf(ctx), ctx.treats, npc.meebitNumber, talkCount)) {
       candidates.push([script, weight])
     }
   }

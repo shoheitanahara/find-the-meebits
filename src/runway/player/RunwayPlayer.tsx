@@ -22,6 +22,7 @@ import {
 import { useRunwayStore } from '../store'
 import { createSitStandGuard } from '../../game/sitStandGuard'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { CarriedTreats } from '../../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
@@ -275,6 +276,7 @@ export function RunwayPlayer({ enabled }: { enabled: boolean }) {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }

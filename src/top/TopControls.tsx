@@ -106,7 +106,7 @@ function ParkTalkButton() {
       >
         <InspectIcon />
         <span className="mt-1 text-[0.6rem] font-black uppercase tracking-[0.15em]">
-          {t.tossPopcornAction}
+          {nearestPopcornSpot === 'trash' ? t.tossPopcornAction : t.treatAction[nearestPopcornSpot]}
         </span>
       </button>
     )

@@ -4,13 +4,7 @@ import type { Group } from 'three'
 import { applyVRMSitPose, getAudienceBreathParams } from '../../avatar/VRMLocomotion'
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
-import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
-import { pickPopcornFlavor } from '../../world/popcorn/popcornFlavors'
-import {
-  applyPopcornArmPose,
-  npcHoldsPopcorn,
-  placePopcornAtHand,
-} from '../../world/popcorn/usePopcornCarry'
+import { AUDIENCE_CARRY_RATES, NpcCarryProps, useNpcCarry } from '../../top/treats/npcCarry'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { CINEMA_SEAT_Y, getCinemaSeatSlot, getOccupiedSeatIndices } from '../cinemaSeats'
 import { useCinemaStore } from '../store'
@@ -71,9 +65,8 @@ function SeatedAudience({
   const elapsedRef = useRef(0)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 200, true, true)
   const breathParams = useMemo(() => getAudienceBreathParams(meebitNumber), [meebitNumber])
-  /** 観客の 4 人に 1 人くらいがポップコーンを持っている（番号ごとに固定） */
-  const holdsPopcorn = useMemo(() => npcHoldsPopcorn(meebitNumber, 0.25, 1), [meebitNumber])
-  const popcornRef = useRef<Group>(null)
+  /** 持ち物は 1 人 1 つまで（ポップコーン・缶・風船のどれか。番号ごとに固定） */
+  const carry = useNpcCarry(meebitNumber, AUDIENCE_CARRY_RATES)
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -82,11 +75,9 @@ function SeatedAudience({
       elapsedTime: elapsedRef.current,
       ...breathParams,
     })
-    if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
+    carry.apply(vrmRef.current)
     update(dt)
-    if (holdsPopcorn && popcornRef.current) {
-      placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)
-    }
+    carry.place(vrmRef.current, groupRef.current)
   })
 
   return (
@@ -98,11 +89,7 @@ function SeatedAudience({
           <MeebitSilhouette />
         </group>
       )}
-      {vrmScene && holdsPopcorn ? (
-        <group ref={popcornRef}>
-          <PopcornBucket flavor={pickPopcornFlavor(meebitNumber)} />
-        </group>
-      ) : null}
+      {vrmScene ? <NpcCarryProps carry={carry} seed={meebitNumber % 17} /> : null}
     </group>
   )
 }

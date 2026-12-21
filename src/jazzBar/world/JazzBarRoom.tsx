@@ -2,6 +2,8 @@ import { JAZZ_BAR } from '../config'
 import { useJazzBarStore } from '../store'
 import { OCCLUDER_USER_DATA } from '../../world/CameraOcclusionFader'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { DrinkCan, HAND_CAN_SCALE } from '../../top/treats/TreatProps'
+import { DRINKS, type DrinkId } from '../../top/treats/treatConfig'
 import { pickPopcornFlavor } from '../../world/popcorn/popcornFlavors'
 
 /** Jazz Bar：ステージスクリーン＋丸テーブル／丸椅子 */
@@ -251,14 +253,40 @@ function getTablePopcorn(index: number): Array<[number, number]> {
   return spots
 }
 
+const DRINK_IDS = Object.keys(DRINKS) as DrinkId[]
+
+/** 天板の上の Meebits 缶（多くのテーブルに 1〜3 本。ポップコーンとは反対側に寄せる） */
+function getTableDrinks(index: number, popcornCount: number): Array<{ x: number; z: number; drink: DrinkId }> {
+  if (tableNoise(index, 21) > 0.75) return []
+  const count = 1 + Math.floor(tableNoise(index, 22) * (popcornCount > 0 ? 2 : 3))
+  const base = tableNoise(index, 3) * Math.PI * 2 + Math.PI * 0.5
+  const drinks: Array<{ x: number; z: number; drink: DrinkId }> = []
+  for (let i = 0; i < count; i += 1) {
+    const angle = base + i * 0.75 + tableNoise(index, 23 + i) * 0.3
+    const radius = 0.3 + tableNoise(index, 27 + i) * 0.22
+    drinks.push({
+      x: Math.cos(angle) * radius,
+      z: Math.sin(angle) * radius,
+      drink: DRINK_IDS[Math.floor(tableNoise(index, 31 + i) * DRINK_IDS.length)],
+    })
+  }
+  return drinks
+}
+
 function JazzBarRoundTable({ x, z, index }: { x: number; z: number; index: number }) {
   const { table, tableTop } = JAZZ_BAR.colors
   const popcorn = getTablePopcorn(index)
+  const drinks = getTableDrinks(index, popcorn.length)
   return (
     <group position={[x, JAZZ_BAR.tableGroundY, z]}>
       {popcorn.map(([px, pz], i) => (
         <group key={i} position={[px, 0.76, pz]} rotation={[0, tableNoise(index, 9 + i) * Math.PI * 2, 0]}>
           <PopcornBucket flavor={pickPopcornFlavor(index * 3 + i)} />
+        </group>
+      ))}
+      {drinks.map(({ x: dx, z: dz, drink }, i) => (
+        <group key={`d${i}`} position={[dx, 0.76, dz]} rotation={[0, tableNoise(index, 35 + i) * Math.PI * 2, 0]}>
+          <DrinkCan drink={drink} scale={HAND_CAN_SCALE} />
         </group>
       ))}
       <mesh position={[0, 0.72, 0]} castShadow receiveShadow>

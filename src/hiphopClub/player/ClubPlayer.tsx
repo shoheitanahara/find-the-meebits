@@ -14,6 +14,7 @@ import { CLUB } from '../config'
 import { useClubControlsStore } from '../controlsStore'
 import { setClubPlayerWorld } from '../playerWorld'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { CarriedTreats } from '../../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
@@ -191,6 +192,7 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }

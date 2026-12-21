@@ -17,6 +17,13 @@ import {
   POPCORN_VENDOR_RADIUS,
   getPopcornStand,
 } from './popcorn'
+import {
+  BALLOON_STAND_RADIUS,
+  RECYCLE_RADIUS,
+  VENDING_HALF_X,
+  VENDING_HALF_Z,
+  getTreatSpots,
+} from './treats/treatConfig'
 import { getAttractionsForZone } from './topConfig'
 import {
   DEFAULT_PARK_ZONE,
@@ -312,6 +319,11 @@ function buildCircleObstacles(zoneId: ParkZoneId): ObstacleCircle[] {
     circles.push({ x: trash[0], z: trash[2], radius: POPCORN_TRASH_RADIUS })
     circles.push({ x: vendor[0], z: vendor[2], radius: POPCORN_VENDOR_RADIUS })
   }
+  {
+    const { recycle, balloon } = getTreatSpots(zoneId)
+    circles.push({ x: recycle[0], z: recycle[2], radius: RECYCLE_RADIUS })
+    circles.push({ x: balloon[0], z: balloon[2], radius: BALLOON_STAND_RADIUS })
+  }
 
   return circles
 }
@@ -329,6 +341,7 @@ function rebuildObstacles(zoneId: ParkZoneId) {
     ...buildAboutMeebitsBoardObstacle(zoneId),
     ...buildParkMapBoardObstacle(zoneId),
     ...buildPopcornCartObstacle(zoneId),
+    boxFromCenter(getTreatSpots(zoneId).vending[0], getTreatSpots(zoneId).vending[2], VENDING_HALF_X, VENDING_HALF_Z),
     ...buildRailingObstacles(zoneId),
     ...buildPerimeterObstacles(zoneId),
     ...buildGatePillarObstacles(zoneId),

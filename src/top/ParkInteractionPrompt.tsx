@@ -32,7 +32,7 @@ export function ParkInteractionPrompt() {
     return (
       <div className="pointer-events-none absolute inset-x-0 bottom-28 z-20 hidden justify-center lg:flex">
         <div className="rounded-full border border-[#e0b04a]/50 bg-[#080912]/85 px-5 py-2 text-sm font-bold text-[#fbefd2] shadow-xl backdrop-blur-md">
-          {t.pressETossPopcorn}
+          {nearestPopcornSpot === 'trash' ? t.pressETossPopcorn : t.pressETreat[nearestPopcornSpot]}
         </div>
       </div>
     )

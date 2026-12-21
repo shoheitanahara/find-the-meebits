@@ -18,6 +18,9 @@ import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
 import { ParkDialogueBox } from './ParkDialogueBox'
 import { ParkDialogueSystem } from './ParkDialogueSystem'
 import { ParkInteractionPrompt } from './ParkInteractionPrompt'
+import { ParkTreatHud } from './treats/ParkTreatHud'
+import { useTreatCarryStore } from './treats/treatCarryStore'
+import { ParkAmbience } from './ambience/ParkAmbience'
 import { ParkTipsOverlay } from './ParkTipsOverlay'
 import { ParkCreatorCredit } from './ParkCreatorCredit'
 import { ParkBgmSystem } from './ParkBgmSystem'
@@ -279,6 +282,7 @@ export function TopApp() {
     setParkCollisionZone('plaza')
     // 新しく入園したときは手ぶらから（アトラクション帰り・言語切替では持ったまま）
     usePopcornCarryStore.getState().setFlavor(null)
+    useTreatCarryStore.getState().clearAll()
     useTopStore.getState().start(meebitNumber, { zoneId: 'plaza' })
     void unlockAudioIfNeeded().then(() => playSfx('timerStart'))
   }
@@ -298,6 +302,7 @@ export function TopApp() {
   return (
     <main className="relative h-dvh w-dvw overflow-hidden bg-[#070914] text-[#f4ead2]">
       <ParkBgmSystem />
+      <ParkAmbience />
       {lineup ? (
         <Canvas
           dpr={[1, Math.min(getMaxCanvasDpr(), 1.5)]}
@@ -437,6 +442,7 @@ export function TopApp() {
           <ParkDialogueSystem />
           <ParkDialogueBox />
           <ParkInteractionPrompt />
+          <ParkTreatHud />
           <AboutMeebitsBrowser />
           <div
             className={`pointer-events-none absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-20 rounded-lg border border-[#d4b46a]/30 bg-[#080912]/80 px-4 py-3 text-[#f4ead2] shadow-2xl backdrop-blur-md ${dialogueChromeDimClass(isDialogueOpen || aboutBrowserOpen)}`}

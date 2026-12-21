@@ -18,6 +18,7 @@ import { useOpenSeaMarketControlsStore } from '../controlsStore'
 import { marketNpcPositions, setOpenSeaMarketPlayerWorld } from '../playerWorld'
 import { useOpenSeaMarketStore } from '../store'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { CarriedTreats } from '../../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
@@ -423,6 +424,7 @@ export function MarketPlayer() {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }

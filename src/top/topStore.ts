@@ -12,7 +12,8 @@ import {
   type ParkZoneId,
 } from './parkZones'
 
-export type PopcornSpot = 'trash'
+/** E で使える小物（ポップコーンのゴミ箱・自販機・リサイクル・風船スタンド） */
+export type PopcornSpot = 'trash' | 'vending' | 'recycle' | 'balloon'
 
 export type AttractionId =
   | 'find'

@@ -20,6 +20,10 @@ type SfxKind =
   | 'petSheep'
   | 'starlightLaunch'
   | 'starlightDock'
+  | 'vendingDrop'
+  | 'canRecycle'
+  | 'balloonGet'
+  | 'balloonRelease'
 
 let audioContext: AudioContext | null = null
 
@@ -500,6 +504,8 @@ export function playSfx(kind: SfxKind) {
   if (!ctx) return
   if (ctx.state !== 'running') return
 
+  if (playTreatSfx(ctx, kind)) return
+
   if (kind === 'starlightLaunch') {
     playStarlightLaunch(ctx)
     return
@@ -689,4 +695,81 @@ function playUnlockFanfare(ctx: AudioContext) {
       startTime: now + note.offsetMs / 1000,
     })
   }
+}
+
+/** 短いノイズの塊（缶が落ちる・当たる音の芯） */
+function scheduleNoiseHit(
+  ctx: AudioContext,
+  start: number,
+  options: { duration: number; gain: number; filter: BiquadFilterType; frequency: number; q?: number },
+) {
+  const length = Math.max(1, Math.floor(ctx.sampleRate * options.duration))
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2
+  const src = ctx.createBufferSource()
+  src.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = options.filter
+  filter.frequency.value = options.frequency
+  filter.Q.value = options.q ?? 0.8
+  const gain = ctx.createGain()
+  gain.gain.value = options.gain
+  src.connect(filter)
+  filter.connect(gain)
+  gain.connect(ctx.destination)
+  src.start(start)
+}
+
+/** なめらかに音程が動く単音 */
+function scheduleSweep(
+  ctx: AudioContext,
+  start: number,
+  options: { from: number; to: number; duration: number; gain: number; type: OscillatorType },
+) {
+  const osc = ctx.createOscillator()
+  osc.type = options.type
+  osc.frequency.setValueAtTime(options.from, start)
+  osc.frequency.exponentialRampToValueAtTime(options.to, start + options.duration)
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0, start)
+  gain.gain.linearRampToValueAtTime(options.gain, start + 0.012)
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + options.duration)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(start)
+  osc.stop(start + options.duration + 0.02)
+}
+
+/** 自販機・缶・風船の音。扱ったら true */
+function playTreatSfx(ctx: AudioContext, kind: SfxKind): boolean {
+  const now = ctx.currentTime
+  if (kind === 'vendingDrop') {
+    // ボタンのピッ → 缶が転がり落ちる → 取り出し口でガコン
+    scheduleBeep(ctx, { frequency: 1320, durationMs: 60, type: 'square', gain: 0.025, startTime: now })
+    scheduleNoiseHit(ctx, now + 0.12, { duration: 0.18, gain: 0.08, filter: 'bandpass', frequency: 900, q: 1.4 })
+    scheduleNoiseHit(ctx, now + 0.32, { duration: 0.22, gain: 0.22, filter: 'lowpass', frequency: 420 })
+    scheduleSweep(ctx, now + 0.32, { from: 160, to: 70, duration: 0.22, gain: 0.16, type: 'sine' })
+    scheduleBeep(ctx, { frequency: 2100, durationMs: 120, type: 'triangle', gain: 0.018, startTime: now + 0.34 })
+    return true
+  }
+  if (kind === 'canRecycle') {
+    scheduleNoiseHit(ctx, now, { duration: 0.08, gain: 0.07, filter: 'highpass', frequency: 2400 })
+    scheduleBeep(ctx, { frequency: 2600, durationMs: 160, type: 'sine', gain: 0.035, startTime: now })
+    scheduleBeep(ctx, { frequency: 3400, durationMs: 120, type: 'sine', gain: 0.025, startTime: now + 0.09 })
+    scheduleNoiseHit(ctx, now + 0.16, { duration: 0.12, gain: 0.08, filter: 'bandpass', frequency: 1800, q: 2 })
+    return true
+  }
+  if (kind === 'balloonGet') {
+    // ゴムのキュッ → ポン
+    scheduleSweep(ctx, now, { from: 700, to: 1400, duration: 0.12, gain: 0.04, type: 'sawtooth' })
+    scheduleSweep(ctx, now + 0.13, { from: 900, to: 420, duration: 0.09, gain: 0.08, type: 'sine' })
+    return true
+  }
+  if (kind === 'balloonRelease') {
+    scheduleSweep(ctx, now, { from: 520, to: 1250, duration: 0.7, gain: 0.05, type: 'sine' })
+    scheduleSweep(ctx, now + 0.12, { from: 780, to: 1660, duration: 0.6, gain: 0.025, type: 'triangle' })
+    return true
+  }
+  return false
 }

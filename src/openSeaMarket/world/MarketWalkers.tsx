@@ -4,6 +4,7 @@ import { Group, MathUtils } from 'three'
 import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocomotion'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
+import { NpcCarryProps, WALKER_CARRY_RATES, useNpcCarry } from '../../top/treats/npcCarry'
 import { useDialogueStore } from '../../dialogue/dialogueStore'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import {
@@ -137,6 +138,8 @@ function MarketWalker({
     true,
     true,
   )
+  /** 持ち物は 1 人 1 つまで（ポップコーン・缶・風船のどれか。番号ごとに固定） */
+  const carry = useNpcCarry(spawn.meebitId, WALKER_CARRY_RATES, 3)
 
   useEffect(() => {
     if (status === 'error' || (status === 'ready' && vrmScene)) {
@@ -226,7 +229,9 @@ function MarketWalker({
         idleOffset: index * 0.61,
         walkPhaseOffset,
       })
+      carry.apply(vrmRef.current)
       update(safeDelta)
+      carry.place(vrmRef.current, group)
       return
     }
 
@@ -319,7 +324,9 @@ function MarketWalker({
       idleOffset: index * 0.61,
       walkPhaseOffset,
     })
+    carry.apply(vrmRef.current)
     update(safeDelta)
+    carry.place(vrmRef.current, group)
   })
 
   return (
@@ -333,6 +340,7 @@ function MarketWalker({
       ) : (
         <MeebitSilhouette />
       )}
+      {vrmScene ? <NpcCarryProps carry={carry} seed={index * 2.3} /> : null}
       {showPin ? (
         <mesh position={[0, 2.35, 0]}>
           <sphereGeometry args={[0.11, 12, 12]} />

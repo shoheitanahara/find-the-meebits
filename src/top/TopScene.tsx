@@ -1,8 +1,8 @@
 import { PerspectiveCamera, Stars, Environment } from '@react-three/drei'
 import { Text } from '../world/WorldText'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useMemo, useRef } from 'react'
-import { Group, MathUtils, type Material, type Mesh, Plane, Vector2, Vector3 } from 'three'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import { AdditiveBlending, Group, MathUtils, type Material, type Mesh, Plane, Vector2, Vector3 } from 'three'
 import { MeebitSilhouette } from '../avatar/MeebitSilhouette'
 import {
   applyVRMLocomotion,
@@ -45,7 +45,8 @@ import { parkNpcIdFor, parkCreatorNpcId, parkCreatorRecord, PARK_CREATOR_POSITIO
 import { ParkPerimeter } from './ParkPerimeter'
 import { applyChristmasLook } from './parkChristmas'
 import { getParkLook, type ParkBenchPropKind, type ParkLook } from './parkLook'
-import { applyTimeOfDayLook } from './parkTimeOfDay'
+import { applyTimeOfDayLook, type ParkTimeOfDay } from './parkTimeOfDay'
+import { getGlowPoolTexture } from './treats/treatTextures'
 import { applyZoneLook } from './parkZoneTheme'
 import {
   NPC_COLLISION_RADIUS,
@@ -97,10 +98,19 @@ import {
   applyPopcornArmPose,
   PARK_NPC_POPCORN_RATE,
   npcHoldsPopcorn,
+  placeDrinkAtHand,
   placePopcornAtHand,
   usePopcornCarry,
 } from '../world/popcorn/usePopcornCarry'
 import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
+import { BalloonStand, DrinkCan, HAND_CAN_SCALE, RecycleBin, VendingMachine } from './treats/TreatProps'
+import { ReleasedBalloons, TetheredBalloon } from './treats/TetheredBalloon'
+import { ParkAmbientLife } from './ambience/ParkAmbientLife'
+import { CarriedTreats } from './treats/CarriedTreats'
+import { getTreatSpots, npcBalloonColor, npcHoldsDrink } from './treats/treatConfig'
+import { useTreatCarryStore } from './treats/treatCarryStore'
+import { getTreatSpotAt } from './treats/interactWithTreats'
+import { lookAroundYaw } from './treats/npcGestures'
 
 const MOVE_SPEED = 7
 const ENTRANCE_HALF_WIDTH = 1.45
@@ -286,6 +296,13 @@ export function TopScene({
       <group userData={OCCLUDER_USER_DATA}>
         <PopcornStand zoneId={activeZoneId} />
       </group>
+      <group userData={OCCLUDER_USER_DATA}>
+        <VendingMachine zoneId={activeZoneId} />
+        <RecycleBin zoneId={activeZoneId} />
+        <BalloonStand zoneId={activeZoneId} />
+      </group>
+      <ReleasedBalloons />
+      <ParkAmbientLife />
       {/* 全エリアの手前にパークマップ（現在地はエリアごと） */}
       <group userData={OCCLUDER_USER_DATA}>
         <ParkMapBoard locale={locale} zoneId={activeZoneId} />
@@ -767,6 +784,48 @@ function ParkLamps({
             <ClassicLamp look={look} x={x} z={z} />
           )}
         </group>
+      ))}
+      <LampGlowPools
+        lamps={lamps}
+        color={style === 'musicArt' && !look.christmas ? '#ff9ae0' : look.lampPointColor}
+        // 雪化粧（上面 約 0.165m）の上に乗せる
+        y={look.christmas ? 0.172 : 0.07}
+      />
+    </group>
+  )
+}
+
+/** 夕方〜夜だけ、街灯の足もとに光だまり（地面に貼る加算の円。ライトは増やさない） */
+const GLOW_POOL_OPACITY: Record<ParkTimeOfDay, number> = { morning: 0, noon: 0, evening: 0.28, night: 0.5 }
+
+function LampGlowPools({
+  lamps,
+  color,
+  y,
+}: {
+  lamps: ReadonlyArray<readonly [number, number]>
+  color: string
+  y: number
+}) {
+  const timeOfDay = useTopStore((state) => state.timeOfDay)
+  const opacity = GLOW_POOL_OPACITY[timeOfDay]
+  const texture = getGlowPoolTexture()
+  if (opacity <= 0) return null
+  return (
+    <group>
+      {lamps.map(([x, z]) => (
+        <mesh key={`${x}-${z}`} position={[x, y, z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <planeGeometry args={[5.6, 5.6]} />
+          <meshBasicMaterial
+            map={texture}
+            color={color}
+            transparent
+            opacity={opacity}
+            depthWrite={false}
+            blending={AdditiveBlending}
+            toneMapped={false}
+          />
+        </mesh>
       ))}
     </group>
   )
@@ -1899,12 +1958,39 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   /** 持っているのはそのエリアのワゴンの味 */
   const popcornFlavor = getPopcornStand(useTopStore((state) => state.activeZoneId)).flavor
 
-  /** ポーズのあと: ポップコーンの構え → VRM 更新 → バケツを手へ */
+  /** 持ち物は 1 人 1 つ（ポップコーン・缶・風船のどれか）。番号ごとに固定 */
+  const holdsDrink = useMemo(() => npcHoldsDrink(spawn.meebitNumber), [spawn.meebitNumber])
+  const balloonColor = useMemo(() => npcBalloonColor(spawn.meebitNumber), [spawn.meebitNumber])
+  const drinkRef = useRef<Group>(null)
+  const zoneDrink = getTreatSpots(useTopStore((state) => state.activeZoneId)).drink
+  const getBalloonAnchor = useCallback(
+    (out: Vector3) => {
+      const hand = vrmRef.current?.humanoid.getNormalizedBoneNode('leftHand')
+      if (!hand) return false
+      hand.getWorldPosition(out)
+      out.y -= 0.03
+      return true
+    },
+    [vrmRef],
+  )
+  const getNpcBalloonBody = useCallback((center: Vector3, outward: Vector3) => {
+    const group = groupRef.current
+    if (!group) return
+    center.set(group.position.x, 0, group.position.z)
+    const r = group.rotation.y
+    outward.set(Math.cos(r), 0, -Math.sin(r))
+  }, [])
+
+  /** ポーズのあと: ポップコーン・缶の構え → VRM 更新 → 小物を手へ */
   const finishFrame = (dt: number) => {
     if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
+    if (holdsDrink) applyPopcornArmPose(vrmRef.current, 1)
     update(dt)
     if (holdsPopcorn && popcornRef.current) {
       placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)
+    }
+    if (holdsDrink && drinkRef.current) {
+      placeDrinkAtHand(vrmRef.current, groupRef.current, drinkRef.current)
     }
   }
 
@@ -1944,6 +2030,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       return
     }
 
+    resetHeadTurn(vrmRef.current, headTurnRef.current)
     const dx = group ? parkPlayerWorld.x - group.position.x : 0
     const dz = group ? parkPlayerWorld.z - group.position.z : 0
     const distance = Math.hypot(dx, dz)
@@ -1991,6 +2078,8 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
         idleOffset: index * 0.61,
         walkPhaseOffset,
       })
+      // 眺めている人は、ときどききょろきょろする
+      applyHeadTurn(vrmRef.current, headTurnRef.current, lookAroundYaw(localTimeRef.current, index * 1.7), safeDelta)
       finishFrame(safeDelta)
       return
     }
@@ -2047,6 +2136,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   })
 
   return (
+    <>
     <group
       ref={groupRef}
       position={[spawn.x, 0.06, spawn.z]}
@@ -2058,13 +2148,30 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
           <PopcornBucket flavor={popcornFlavor} />
         </group>
       ) : null}
+      {vrmScene && holdsDrink ? (
+        <group ref={drinkRef}>
+          <DrinkCan drink={zoneDrink} scale={HAND_CAN_SCALE} />
+        </group>
+      ) : null}
       {isNearest ? <ParkInteractionPin /> : null}
     </group>
+    {vrmScene && balloonColor ? (
+      <TetheredBalloon
+        colorId={balloonColor}
+        getAnchor={getBalloonAnchor}
+        getBody={getNpcBalloonBody}
+        seed={index * 2.3}
+        length={1.25}
+      />
+    ) : null}
+    </>
   )
 }
 
 /** ゴミ箱の上（約 1.4m の箱の少し上） */
 const TRASH_PIN_Y = 1.95
+/** 自販機（約 1.9m）・リサイクル・風船スタンド（風船は 2.6m 付近）の上 */
+const TREAT_PIN_Y = { vending: 2.2, recycle: 1.2, balloon: 3.35 } as const
 /** About Meebits 看板の上（看板の上端 約 2.4m の少し上） */
 const ABOUT_BOARD_PIN_Y = 2.85
 
@@ -2072,12 +2179,21 @@ const ABOUT_BOARD_PIN_Y = 2.85
 function ParkObjectPins() {
   const zoneId = useTopStore((state) => state.activeZoneId)
   const nearTrash = useTopStore((state) => state.nearestPopcornSpot === 'trash')
+  const treatSpot = useTopStore((state) =>
+    state.nearestPopcornSpot && state.nearestPopcornSpot !== 'trash' ? state.nearestPopcornSpot : null,
+  )
   const nearAboutBoard = useTopStore((state) => state.nearestAboutBoard)
   const isDialogueOpen = useDialogueStore((state) => state.isOpen)
   if (isDialogueOpen) return null
   const { trash } = getPopcornStand(zoneId)
+  const treats = getTreatSpots(zoneId)
   return (
     <>
+      {treatSpot ? (
+        <group position={treats[treatSpot]}>
+          <ParkInteractionPin y={TREAT_PIN_Y[treatSpot]} />
+        </group>
+      ) : null}
       {nearTrash ? (
         <group position={trash}>
           <ParkInteractionPin y={TRASH_PIN_Y} />
@@ -2179,6 +2295,7 @@ function TopPlayer() {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }
@@ -2291,7 +2408,14 @@ function TopPlayerController({ onEnter }: { onEnter: (id: AttractionId) => void 
       useTopStore.getState().setNearestGateId(null)
     }
 
-    const popcornSpot = getPopcornSpotAt(state.activeZoneId, x, z, usePopcornCarryStore.getState().holding)
+    const popcornSpot =
+      getPopcornSpotAt(
+        state.activeZoneId,
+        x,
+        z,
+        usePopcornCarryStore.getState().holding || useTreatCarryStore.getState().drink != null,
+      ) ??
+      getTreatSpotAt(state.activeZoneId, x, z)
     if (popcornSpot !== state.nearestPopcornSpot) {
       useTopStore.getState().setNearestPopcornSpot(popcornSpot)
     }

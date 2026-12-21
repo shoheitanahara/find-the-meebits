@@ -18,6 +18,7 @@ import { useMeetSergitoControlsStore } from '../controlsStore'
 import { setMeetSergitoPlayerWorld } from '../playerWorld'
 import { useMeetSergitoStore } from '../store'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
+import { CarriedTreats } from '../../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
 
 const movement = new Vector2()
@@ -274,6 +275,7 @@ export function MeetSergitoPlayer() {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }

@@ -5,6 +5,7 @@ import { applyVRMSitPose, getAudienceBreathParams } from '../../avatar/VRMLocomo
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { AUDIENCE_CARRY_RATES, NpcCarryProps, useNpcCarry } from '../../top/treats/npcCarry'
 import { JAZZ_BAR_SEAT_Y, getJazzBarSeatSlot, getOccupiedSeatIndices } from '../jazzBarSeats'
 import { useJazzBarStore } from '../store'
 
@@ -64,6 +65,8 @@ function SeatedAudience({
   const elapsedRef = useRef(0)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 200, true, true)
   const breathParams = useMemo(() => getAudienceBreathParams(meebitNumber), [meebitNumber])
+  /** 持ち物は 1 人 1 つまで（ポップコーン・缶・風船のどれか。番号ごとに固定） */
+  const carry = useNpcCarry(meebitNumber, AUDIENCE_CARRY_RATES, 2)
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -72,7 +75,9 @@ function SeatedAudience({
       elapsedTime: elapsedRef.current,
       ...breathParams,
     })
+    carry.apply(vrmRef.current)
     update(dt)
+    carry.place(vrmRef.current, groupRef.current)
   })
 
   return (
@@ -84,6 +89,7 @@ function SeatedAudience({
           <MeebitSilhouette />
         </group>
       )}
+      {vrmScene ? <NpcCarryProps carry={carry} seed={meebitNumber % 17} /> : null}
     </group>
   )
 }

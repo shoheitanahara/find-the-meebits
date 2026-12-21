@@ -1,7 +1,8 @@
-import { useRef } from 'react'
-import { MathUtils, Vector3, type Group, type Object3D } from 'three'
+import { useCallback, useRef } from 'react'
+import { MathUtils, Quaternion, Vector3, type Group, type Object3D } from 'three'
 import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
 import { usePopcornCarryStore } from './popcornCarryStore'
+import { useTreatCarryStore } from '../../top/treats/treatCarryStore'
 
 /** 手持ちバケツ（左手）の構えと位置（プレイヤー root local。X は右手基準で書き、左手へ反転して使う） */
 export const POPCORN_HAND_PROP = {
@@ -9,6 +10,9 @@ export const POPCORN_HAND_PROP = {
   /** 手のひらで底を支える高さ（- で下げる） */
   handOffsetY: -0.07,
   handOffsetZ: 0.07,
+  /** 女性の体（手が短い）用 */
+  femaleHandOffsetY: -0.07,
+  femaleHandOffsetZ: 0.03,
   /** 前腕を前へ曲げる量（rad） */
   elbowBend: 1.35,
   /** 上腕の前振り（rad） */
@@ -62,19 +66,65 @@ export function placePopcornAtHand(vrm: VRM | null, root: Object3D | null, prop:
   hand.getWorldPosition(handWorld)
   root.worldToLocal(handWorld)
   // X は右手基準（+ が体の内側）で書いてあるので、左手では符号を反転する
+  // 女性の体は手（こぶし）が短いので、そのぶん手首の近くに置く
+  const female = isFemaleBody(vrm)
   prop.position.set(
     handWorld.x - POPCORN_HAND_PROP.handOffsetX,
-    handWorld.y + POPCORN_HAND_PROP.handOffsetY,
-    handWorld.z + POPCORN_HAND_PROP.handOffsetZ,
+    handWorld.y + (female ? POPCORN_HAND_PROP.femaleHandOffsetY : POPCORN_HAND_PROP.handOffsetY),
+    handWorld.z + (female ? POPCORN_HAND_PROP.femaleHandOffsetZ : POPCORN_HAND_PROP.handOffsetZ),
   )
 }
 
+const femaleCache = new WeakMap<VRM, boolean>()
+
+/** 女性の体か（Meebits の VRM はメッシュ名に `_female_` が入る）。1 体 1 回だけ調べる */
+export function isFemaleBody(vrm: VRM): boolean {
+  const hit = femaleCache.get(vrm)
+  if (hit !== undefined) return hit
+  let female = false
+  vrm.scene.traverse((obj) => {
+    if (!female && /_female/i.test(obj.name)) female = true
+  })
+  femaleCache.set(vrm, female)
+  return female
+}
+
+/** 缶（root の子。原点 = 缶の底）を左手へ。カップとほぼ同じ大きさなので、置き方もカップと同じ */
+export function placeDrinkAtHand(vrm: VRM | null, root: Object3D | null, prop: Object3D) {
+  placePopcornAtHand(vrm, root, prop)
+}
+
+/** 風船のひもの結び目（左手首）のワールド位置。VRM がなければ false */
+export function getLeftWristWorld(vrm: VRM | null, out: Vector3): boolean {
+  const hand = vrm?.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftHand)
+  if (!hand) return false
+  hand.getWorldPosition(out)
+  out.y -= 0.03
+  return true
+}
+
+const rootQuat = new Quaternion()
+
+/** 体の中心（足もと）と、外向き（左手の側）の水平な単位ベクトル */
+export function getLeftSideOfBody(root: Object3D | null, center: Vector3, outward: Vector3) {
+  if (!root) return
+  root.getWorldPosition(center)
+  center.y = 0
+  root.getWorldQuaternion(rootQuat)
+  outward.set(1, 0, 0).applyQuaternion(rootQuat)
+  outward.y = 0
+  if (outward.lengthSq() < 1e-6) outward.set(1, 0, 0)
+  outward.normalize()
+}
+
 /**
- * プレイヤーの左手にポップコーンを持たせる共通処理（パーク／各アトラクション）。
+ * プレイヤーの左手にポップコーン・缶を持たせ、風船を左手首に結ぶ共通処理（パーク／各アトラクション）。
+ * 持てるのはどれか 1 つ（パークで手にしたものを sessionStorage で持ち越す）。
  *
  * useFrame 内で次の順に呼ぶ:
  *   applyLocomotion → carry.applyArm(vrm, dt, active) → update(dt) → carry.follow(vrm, root, active)
- * JSX ではプレイヤー root の子に `<group ref={carry.propRef}><PopcornBucket flavor={carry.flavor} /></group>` を置く。
+ * JSX ではプレイヤー root の子に `<group ref={carry.propRef}><PopcornBucket flavor={carry.flavor} /></group>` と
+ * `<CarriedTreats carry={carry} />`（缶と風船）を置く。
  *
  * 座っていても持ったまま。active=false（両手を使う等）のあいだだけ腕を戻してバケツを隠す。
  */
@@ -83,30 +133,54 @@ export function usePopcornCarry() {
   const weightRef = useRef(0)
   const holding = usePopcornCarryStore((state) => state.holding)
   const flavor = usePopcornCarryStore((state) => state.flavor)
+  const drink = useTreatCarryStore((state) => state.drink)
+  const balloon = useTreatCarryStore((state) => state.balloon)
+  const drinkRef = useRef<Group>(null)
+  const latest = useRef<{ vrm: VRM | null; root: Group | null; active: boolean }>({ vrm: null, root: null, active: true })
+
+  const getBalloonAnchor = useCallback((out: Vector3) => {
+    const { vrm, active } = latest.current
+    return active && getLeftWristWorld(vrm, out)
+  }, [])
+  const getBalloonBody = useCallback((center: Vector3, outward: Vector3) => {
+    getLeftSideOfBody(latest.current.root, center, outward)
+  }, [])
 
   const applyArm = (vrm: VRM | null, delta: number, active = true) => {
-    const show = active && usePopcornCarryStore.getState().holding
+    const show =
+      active && (usePopcornCarryStore.getState().holding || useTreatCarryStore.getState().drink != null)
     const k = 1 - Math.exp(-Math.min(delta, 0.05) * POPCORN_HAND_PROP.blendRate)
     weightRef.current = MathUtils.lerp(weightRef.current, show ? 1 : 0, k)
     applyPopcornArmPose(vrm, weightRef.current)
   }
 
   const follow = (vrm: VRM | null, root: Group | null, active = true) => {
+    latest.current = { vrm, root, active }
     const prop = propRef.current
     if (!prop) return
     const show = active && usePopcornCarryStore.getState().holding
     prop.visible = show
     if (show) placePopcornAtHand(vrm, root, prop)
+    const can = drinkRef.current
+    if (can) {
+      const showCan = active && useTreatCarryStore.getState().drink != null
+      can.visible = showCan
+      if (showCan) placeDrinkAtHand(vrm, root, can)
+    }
   }
 
-  return { propRef, holding, flavor, applyArm, follow }
+  return {
+    propRef,
+    holding,
+    flavor,
+    applyArm,
+    follow,
+    drinkRef,
+    drink,
+    balloon,
+    getBalloonAnchor,
+    getBalloonBody,
+  }
 }
 
-/** パークの来場者がポップコーンを持つ割合（見た目と会話で共通） */
-export const PARK_NPC_POPCORN_RATE = 0.2
-
-/** NPC がポップコーンを持つか（番号ごとに固定。だいたい rate の割合） */
-export function npcHoldsPopcorn(meebitNumber: number, rate = 0.18, salt = 0): boolean {
-  const v = Math.sin((meebitNumber + salt * 7919) * 78.233) * 43758.5453
-  return v - Math.floor(v) < rate
-}
+export { PARK_NPC_POPCORN_RATE, npcHoldsPopcorn } from './npcPopcorn'

@@ -14,6 +14,7 @@ import { PLAYER_VRM_LOAD_PRIORITY } from '../game/perfConfig'
 import { usePlayerStore } from '../stores/playerStore'
 import { savePlayerPosition } from '../systems/save/localStorage'
 import { PopcornBucket } from '../world/popcorn/PopcornBucket'
+import { CarriedTreats } from '../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../world/popcorn/usePopcornCarry'
 
 let positionSaveTimer = 0
@@ -115,6 +116,7 @@ export function PlayerAvatar() {
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
+      <CarriedTreats carry={popcorn} />
     </group>
   )
 }

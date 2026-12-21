@@ -19,6 +19,8 @@ import type { ParkZoneId } from './parkZones'
 import { usePopcornCarryStore } from '../world/popcorn/popcornCarryStore'
 import { PARK_NPC_POPCORN_RATE, npcHoldsPopcorn } from '../world/popcorn/usePopcornCarry'
 import { getPopcornStand } from './popcorn'
+import { getTreatSpots, npcBalloonColor, npcHoldsDrink } from './treats/treatConfig'
+import { useTreatCarryStore } from './treats/treatCarryStore'
 
 function seededIndex(seed: number, talkCount: number, length: number) {
   if (length <= 0) return 0
@@ -117,6 +119,14 @@ export function selectParkDialogueLines(
       zoneFlavor: getPopcornStand(zoneId).flavor,
       playerFlavor: usePopcornCarryStore.getState().flavor,
       npcHolding: npcHoldsPopcorn(npc.meebitNumber, PARK_NPC_POPCORN_RATE),
+    },
+    treats: {
+      zoneDrink: getTreatSpots(zoneId).drink,
+      playerDrink: useTreatCarryStore.getState().drink,
+      playerBalloon: useTreatCarryStore.getState().balloon,
+      // 缶・風船を持って見えるのは来場者だけ（作者・店員は持っていない）
+      npcDrink: !npc.isCreator && !npc.isPopcornVendor && npcHoldsDrink(npc.meebitNumber),
+      npcBalloon: npc.isCreator || npc.isPopcornVendor ? null : npcBalloonColor(npc.meebitNumber),
     },
     dynamic: {
       selfTraits: traits,

@@ -31,6 +31,8 @@ type UiMessages = {
   viewAction: string
   readAboutAction: string
   pressETossPopcorn: string
+  pressETreat: { vending: string; recycle: string; balloon: string }
+  treatAction: { vending: string; recycle: string; balloon: string }
   tossPopcornAction: string
   pressEPetAnimal: Record<'pig' | 'cow' | 'sheep', string>
   petAction: string
@@ -176,6 +178,8 @@ const en: UiMessages = {
   viewAction: 'View',
   readAboutAction: 'Read',
   pressETossPopcorn: 'Press E to throw it away',
+  pressETreat: { vending: 'Press E to buy a drink', recycle: 'Press E to recycle the can', balloon: 'Press E to take a balloon' },
+  treatAction: { vending: 'Buy', recycle: 'Recycle', balloon: 'Balloon' },
   tossPopcornAction: 'Toss',
   pressEPetAnimal: {
     pig: 'Press E to pet the pig',
@@ -334,6 +338,8 @@ const ja: UiMessages = {
   viewAction: '見る',
   readAboutAction: '読む',
   pressETossPopcorn: 'Eでゴミ箱に捨てる',
+  pressETreat: { vending: 'Eでドリンクを買う', recycle: 'Eで缶をリサイクル', balloon: 'Eで風船をもらう' },
+  treatAction: { vending: '買う', recycle: 'リサイクル', balloon: '風船' },
   tossPopcornAction: '捨てる',
   pressEPetAnimal: {
     pig: 'Eでブタをなでる',
