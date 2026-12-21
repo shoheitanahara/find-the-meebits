@@ -1,12 +1,16 @@
 /**
  * ほかの Meebit を「番号」ではなく「見た目の特徴」で紹介する。
- * 例（3 つ）: JA「Black Simple Hair に Gold Necklace、Black Athletic Shorts の子」
- *             EN「the one with Black Simple Hair, Gold Necklace, and Black Athletic Shorts」
- * Human 以外は種類を添える（JA「Red Hoodie に Cargo Pants の Pig」/ EN「the Pig with …」）。
+ * トレイトは最大 2 つ（3 つ以上だとセリフが読みにくい）。
+ * 例: JA「Black Simple Hair に Gold Necklace の子」
+ *     EN「the one with Black Simple Hair and Gold Necklace」
+ * Human 以外は種類を添える（種類＋2 つまで。JA「Red Hoodie に Cargo Pants の Pig」/ EN「the Pig with …」）。
  * トレイト名は traitDisplayName の英語名（色＋値＋種類）をそのまま使う。
  */
 import type { MeebitTraitMap } from '../../data/meebitTraits'
 import { traitDisplayName } from '../../data/traitDisplayName'
+
+/** 紹介に使うトレイトの上限 */
+export const MAX_INTRO_FEATURES = 2
 
 /** 目に入りやすい順（頭まわり → 上着 → 小物 → 服 → 足元） */
 const FEATURE_ORDER = [
@@ -49,24 +53,19 @@ export function describeFeatures(
   lang: 'ja' | 'en',
   options: DescribeOptions = {},
 ): string {
-  const list = features.slice(0, 3)
+  const list = features.slice(0, MAX_INTRO_FEATURES)
   if (lang === 'ja') {
     const noun = type ?? options.jaNoun ?? '子'
     if (list.length === 0) return type ? `${type} の${options.jaNoun ?? '子'}` : `あの${noun}`
-    const [a, b, c] = list
-    const body = c ? `${a} に ${b}、${c}` : b ? `${a} に ${b}` : a
+    const [a, b] = list
+    const body = b ? `${a} に ${b}` : a
     // 種類（英語名）のときは「の Pig」と空ける
     return type ? `${body} の ${noun}` : `${body} の${noun}`
   }
   const article = options.enArticle ?? 'the'
   const who = type ? `${article} ${type}` : article === 'a' ? 'someone' : 'the one'
   if (list.length === 0) return who
-  const joined =
-    list.length === 1
-      ? list[0]
-      : list.length === 2
-        ? `${list[0]} and ${list[1]}`
-        : `${list[0]}, ${list[1]}, and ${list[2]}`
+  const joined = list.length === 1 ? list[0] : `${list[0]} and ${list[1]}`
   return `${who} with ${joined}`
 }
 
@@ -74,7 +73,7 @@ export function describeFeatures(
 export function describeMeebit(
   traits: MeebitTraitMap | null | undefined,
   lang: 'ja' | 'en',
-  count = 3,
+  count = MAX_INTRO_FEATURES,
   options: DescribeOptions = {},
 ): string {
   return describeFeatures(meebitFeatures(traits).slice(0, count), nonHumanType(traits), lang, options)

@@ -18,6 +18,8 @@ type SfxKind =
   | 'petPig'
   | 'petCow'
   | 'petSheep'
+  | 'starlightLaunch'
+  | 'starlightDock'
 
 let audioContext: AudioContext | null = null
 
@@ -452,10 +454,61 @@ function playAnimalPet(ctx: AudioContext, kind: 'petPig' | 'petCow' | 'petSheep'
   scheduleBeep(ctx, { frequency: 1174.66, durationMs: 140, type: 'triangle', gain: 0.03, startTime: voiceEnd + 0.1 })
 }
 
+/** スターライト発進: 低いエンジン唸り → 上昇スイープ */
+function playStarlightLaunch(ctx: AudioContext) {
+  const now = ctx.currentTime
+  scheduleAnimalVoice(ctx, {
+    startTime: now,
+    durationMs: 1700,
+    fromHz: 52,
+    toHz: 150,
+    type: 'sawtooth',
+    gain: 0.075,
+    lowpassHz: 520,
+  })
+  scheduleAnimalVoice(ctx, {
+    startTime: now + 0.35,
+    durationMs: 1300,
+    fromHz: 240,
+    toHz: 720,
+    type: 'triangle',
+    gain: 0.022,
+    lowpassHz: 2400,
+  })
+}
+
+/** スターライト係留: クランプが噛む 2 打 → 到着チャイム */
+function playStarlightDock(ctx: AudioContext) {
+  const now = ctx.currentTime
+  for (const offset of [0, 0.16]) {
+    scheduleAnimalVoice(ctx, {
+      startTime: now + offset,
+      durationMs: 130,
+      fromHz: 150,
+      toHz: 80,
+      type: 'sine',
+      gain: 0.1,
+      lowpassHz: 900,
+    })
+  }
+  scheduleBeep(ctx, { frequency: 783.99, durationMs: 160, type: 'triangle', gain: 0.04, startTime: now + 0.42 })
+  scheduleBeep(ctx, { frequency: 1174.66, durationMs: 260, type: 'triangle', gain: 0.035, startTime: now + 0.56 })
+}
+
 export function playSfx(kind: SfxKind) {
   const ctx = getAudioContext()
   if (!ctx) return
   if (ctx.state !== 'running') return
+
+  if (kind === 'starlightLaunch') {
+    playStarlightLaunch(ctx)
+    return
+  }
+
+  if (kind === 'starlightDock') {
+    playStarlightDock(ctx)
+    return
+  }
 
   if (kind === 'uiClick') {
     scheduleBeep(ctx, { frequency: 620, durationMs: 28, type: 'triangle', gain: 0.05 })

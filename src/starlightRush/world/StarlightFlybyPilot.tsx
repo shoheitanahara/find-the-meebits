@@ -93,10 +93,11 @@ export function StarlightFlybyPilotView({ pilot }: StarlightFlybyPilotViewProps)
     pistol.rotation.set(-pilot.aimPitch, 0, 0)
   }
 
-  const { pilotLocal, shipLocal, craftRotationY, faceLight } = flyby
+  const { pilotLocal, shipLocal, faceLight } = flyby
 
+  // 向きは親（横切り中の進行方向）が決める。ノーズは -Z
   return (
-    <group rotation={[0, craftRotationY, 0]}>
+    <group>
       <StarlightShip position={[shipLocal.x, shipLocal.y, shipLocal.z]} scale={0.92} />
       <group
         ref={rootRef}

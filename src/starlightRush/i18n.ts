@@ -4,6 +4,7 @@ import {
   type StarlightRatingId,
   type StarlightStarKindId,
 } from './config'
+import type { StarlightCruisePattern, StarlightFinalePattern } from './dailyStarlightRoute'
 
 type StarlightCopy = {
   title: string
@@ -19,6 +20,8 @@ type StarlightCopy = {
   controls: string
   scoreGuideTitle: string
   starKindLabels: Record<StarlightStarKindId, string>
+  /** 後半のみ出現する星に付ける小タグ */
+  lateOnlyTag: string
   comboGuide: string
   ratingGuideTitle: string
   pointsOrMore: (points: number) => string
@@ -37,6 +40,9 @@ type StarlightCopy = {
   replay: string
   exit: string
   returnAstro: string
+  todaysRoute: string
+  cruiseNames: Record<StarlightCruisePattern, string>
+  finaleNames: Record<StarlightFinalePattern, string>
 }
 
 const en: StarlightCopy = {
@@ -57,8 +63,9 @@ const en: StarlightCopy = {
     pink: 'Pink',
     violet: 'Violet',
     orange: 'Orange',
-    gold: 'Gold (late)',
+    gold: 'Gold',
   },
+  lateOnlyTag: 'Late',
   comboGuide: '5-hit combo ×1.5 · 10-hit combo ×2',
   ratingGuideTitle: 'Ride Titles',
   pointsOrMore: (points) => `${points.toLocaleString()}+ pts`,
@@ -83,6 +90,18 @@ const en: StarlightCopy = {
   replay: 'Replay',
   exit: 'Exit',
   returnAstro: 'Back to Astro',
+  todaysRoute: 'Today’s Route',
+  cruiseNames: {
+    slalom: 'Comet Slalom',
+    corkscrew: 'Nebula Corkscrew',
+    coaster: 'Gravity Coaster',
+    sweep: 'Aurora Sweep',
+  },
+  finaleNames: {
+    zigzag: 'Zigzag Approach',
+    spiral: 'Spiral Approach',
+    dive: 'Dive Approach',
+  },
 }
 
 const ja: StarlightCopy = {
@@ -103,8 +122,9 @@ const ja: StarlightCopy = {
     pink: 'ピンク',
     violet: 'バイオレット',
     orange: 'オレンジ',
-    gold: 'ゴールド（後半）',
+    gold: 'ゴールド',
   },
+  lateOnlyTag: '後半',
   comboGuide: '5コンボで×1.5 · 10コンボで×2',
   ratingGuideTitle: '称号',
   pointsOrMore: (points) => `${points.toLocaleString()}点以上`,
@@ -129,6 +149,26 @@ const ja: StarlightCopy = {
   replay: 'もう一度',
   exit: '終了',
   returnAstro: 'アストロへ戻る',
+  todaysRoute: '本日の航路',
+  cruiseNames: {
+    slalom: '彗星スラローム',
+    corkscrew: '星雲コークスクリュー',
+    coaster: '重力コースター',
+    sweep: 'オーロラスイープ',
+  },
+  finaleNames: {
+    zigzag: 'ジグザグ進入',
+    spiral: 'スパイラル進入',
+    dive: 'ダイブ進入',
+  },
+}
+
+/** 日替わりコース名（パークの会話からも使う） */
+export function starlightRouteNames(cruise: StarlightCruisePattern, finale: StarlightFinalePattern) {
+  return {
+    cruise: { ja: ja.cruiseNames[cruise], en: en.cruiseNames[cruise] },
+    finale: { ja: ja.finaleNames[finale], en: en.finaleNames[finale] },
+  }
 }
 
 export function starlightRushUi() {
@@ -139,4 +179,5 @@ export const STARLIGHT_SCORE_ROWS = STARLIGHT_RUSH.starKinds.map((kind) => ({
   id: kind.id,
   color: kind.color,
   score: kind.score,
+  lateOnly: kind.lateOnly,
 }))

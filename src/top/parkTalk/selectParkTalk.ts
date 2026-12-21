@@ -7,7 +7,7 @@ import type { DailyNews } from './dailyNews'
 import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
 import { buildPopcornScripts, type PopcornTalkData } from './popcornTopics'
-import { capitalizeSentences, describeMeebit } from './describeMeebit'
+import { capitalizeSentences, describeMeebit, MAX_INTRO_FEATURES } from './describeMeebit'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
 import { getAttractionsForZone } from '../topConfig'
@@ -111,8 +111,8 @@ function fill(text: string, ctx: ParkTalkContext) {
   // 番号で呼んでいたころの区切りの空白（「#1234 も」）は、日本語の二人称では詰める
   const withYou =
     ctx.lang === 'ja' ? text.replace(/ ?\{you\} ?/g, you) : text.replaceAll('{you}', you)
-  // 今日の主役も番号ではなく、見た目の特徴 3 つで紹介する
-  const star = describeMeebit(ctx.dynamic?.featuredTraits, ctx.lang, 3, {
+  // 今日の主役も番号ではなく、見た目の特徴（2 つまで）で紹介する
+  const star = describeMeebit(ctx.dynamic?.featuredTraits, ctx.lang, MAX_INTRO_FEATURES, {
     jaNoun: p === 'sage' ? '方' : '子',
   })
   const filled = (

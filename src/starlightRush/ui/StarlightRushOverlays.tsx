@@ -4,6 +4,7 @@ import { getLocale } from '../../i18n/locale'
 import { STARLIGHT_RUSH } from '../config'
 import { STARLIGHT_SCORE_ROWS, starlightRushUi } from '../i18n'
 import { useStarlightRushStore } from '../store'
+import { getDailyStarlightRoute } from '../dailyStarlightRoute'
 import {
   PHONE_LAND_OVERLAY_CARD,
   PHONE_LAND_OVERLAY_FRAME,
@@ -31,11 +32,12 @@ export function StarlightRushPlayPrompt() {
   const t = starlightRushUi()
 
   if (phase !== 'idle') return null
+  const route = getDailyStarlightRoute()
 
   return (
     <div className="pointer-events-auto absolute inset-0 z-40 overflow-y-auto bg-black/55 backdrop-blur-sm">
       <div className={`flex min-h-full items-start justify-center px-4 pb-6 pt-[max(5.5rem,calc(env(safe-area-inset-top)+4.75rem))] sm:items-center sm:py-6 ${PHONE_LAND_OVERLAY_FRAME}`}>
-        <section className={`w-full max-w-xl rounded-[2rem] border border-[#5ce0ff]/35 bg-[#0b1220]/95 p-5 text-[#f4ead2] shadow-2xl sm:p-7 ${PHONE_LAND_OVERLAY_CARD}`}>
+        <section className={`w-full max-w-2xl rounded-[2rem] border border-[#5ce0ff]/35 bg-[#0b1220]/95 p-5 text-[#f4ead2] shadow-2xl sm:p-7 ${PHONE_LAND_OVERLAY_CARD}`}>
           <p className="text-center text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-[#8fdfff]/80">
             {t.rulesTitle}
           </p>
@@ -44,55 +46,66 @@ export function StarlightRushPlayPrompt() {
           </h1>
           <p className="mt-3 text-center text-sm text-white/65 phone-land:hidden">{t.subtitle}</p>
           <p className="mt-1 text-center text-xs leading-relaxed text-[#8fdfff]/75 phone-land:mt-1">{t.storyLine}</p>
+          <p className="mt-3 text-center text-[0.65rem] font-semibold tracking-[0.14em] text-[#f1d48c]/85 phone-land:mt-1">
+            <span className="uppercase opacity-70">{t.todaysRoute}</span>
+            <span className="mx-2 opacity-40">·</span>
+            {t.cruiseNames[route.cruise]} → {t.finaleNames[route.finale]}
+          </p>
           <p className="mt-2 text-center text-xs leading-relaxed text-white/50 phone-land:hidden">{t.controls}</p>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 phone-land:mt-2 phone-land:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 phone-land:p-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 phone-land:mt-2 phone-land:grid-cols-2">
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-3 phone-land:p-2">
               <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-[#8fdfff]/75">
                 {t.scoreGuideTitle}
               </p>
-              <div className="mt-3 grid gap-1.5">
-                {STARLIGHT_SCORE_ROWS.map(({ id, color, score }) => (
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                {STARLIGHT_SCORE_ROWS.map(({ id, color, score, lateOnly }) => (
                   <div
                     key={id}
-                    className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5"
+                    className="relative flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1"
                   >
                     <span
                       aria-hidden
-                      className="h-3 w-3 shrink-0 rounded-full border border-white/25"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
                       style={{ backgroundColor: color }}
                     />
-                    <span className="min-w-0 flex-1 text-[0.7rem] font-semibold text-white/75">
+                    <span className="min-w-0 flex-1 truncate text-[0.68rem] font-semibold text-white/75">
                       {t.starKindLabels[id]}
                     </span>
-                    <span className="font-mono text-xs font-black text-[#dff8ff]">+{score}</span>
+                    {lateOnly ? (
+                      // 半幅に収めるため、横幅を使わない右上バッジ
+                      <span className="absolute -top-2 left-5 rounded border border-[#ffe66d]/40 bg-[#2a2510] px-1 text-[0.5rem] font-bold uppercase leading-[0.85rem] tracking-wide text-[#ffe66d]">
+                        {t.lateOnlyTag}
+                      </span>
+                    ) : null}
+                    <span className="shrink-0 font-mono text-xs font-black text-[#dff8ff]">+{score}</span>
                   </div>
                 ))}
               </div>
-              <div className="mt-2.5 space-y-0.5 text-center text-[0.65rem] font-semibold text-[#8fdfff]/65">
+              <div className="mt-2 space-y-0.5 text-center text-[0.65rem] font-semibold text-[#8fdfff]/65">
                 <p>{t.comboGuide}</p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-black/20 p-4 phone-land:p-2">
+            <div className="rounded-2xl border border-white/10 bg-black/20 p-3 phone-land:p-2">
               <p className="text-[0.65rem] font-bold uppercase tracking-[0.22em] text-[#8fdfff]/75">
                 {t.ratingGuideTitle}
               </p>
-              <div className="mt-3 grid gap-1.5">
+              <div className="mt-2 grid gap-1.5">
                 {STARLIGHT_RUSH.rating.map(({ id, min }) => (
                   <div
                     key={id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5"
+                    className="flex items-baseline justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1"
                   >
-                    <span className="text-[0.7rem] font-semibold text-white/75">{t.rating[id]}</span>
-                    <span className="font-mono text-[0.65rem] text-[#9eb4d4]">
+                    <span className="whitespace-nowrap text-[0.68rem] font-semibold text-white/75">{t.rating[id]}</span>
+                    <span className="whitespace-nowrap font-mono text-[0.62rem] text-[#9eb4d4]">
                       {t.pointsOrMore(min)}
                     </span>
                   </div>
                 ))}
               </div>
               {bestScore > 0 ? (
-                <p className="mt-3 text-center text-xs text-[#f1d48c]">
+                <p className="mt-2 text-center text-xs text-[#f1d48c]">
                   {t.bestScore}: {bestScore}
                 </p>
               ) : null}
@@ -101,7 +114,7 @@ export function StarlightRushPlayPrompt() {
 
           <button
             type="button"
-            className="mt-6 w-full rounded-full border border-[#8fdfff]/55 bg-gradient-to-b from-[#3a6aa8] to-[#1a3a68] px-6 py-3.5 text-xs font-bold uppercase tracking-[0.22em] text-[#dff8ff] shadow-[0_10px_30px_rgba(40,100,180,0.35)] transition hover:brightness-110 phone-land:mt-3 phone-land:py-2.5"
+            className="mt-5 w-full rounded-full border border-[#8fdfff]/55 bg-gradient-to-b from-[#3a6aa8] to-[#1a3a68] px-6 py-3.5 text-xs font-bold uppercase tracking-[0.22em] text-[#dff8ff] shadow-[0_10px_30px_rgba(40,100,180,0.35)] transition hover:brightness-110 phone-land:mt-3 phone-land:py-2.5"
             onClick={() => {
               requestAimPointerLock()
               startGame()

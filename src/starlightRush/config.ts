@@ -7,14 +7,30 @@ export const STARLIGHT_RUSH = {
   gameDurationSec: 90,
   fireCooldownMs: 220,
   countdownSec: 3,
-  /** カウントダウン前の離陸演出（秒）。この間に駅を離れる */
-  launchIntroSec: 3.2,
-  /** 離陸終了時のレール progress（ここから本編タイマー開始） */
+  /** カウントダウン前の離陸演出（秒）。この間に出発ベイから飛び出す */
+  launchIntroSec: 4,
+  /** 離陸演出のうち、ベイ内でエンジン始動・クランプ解放する秒数 */
+  launchSpoolSec: 1.1,
+  /** カウントダウン終了時のレール progress（ここから本編タイマー開始） */
   launchEndProgress: 0.06,
-  /** タイマー終了後の到着ドック演出（秒） */
-  dockingSec: 4.2,
-  /** ドック完了時の progress（rideEnd より先、到着駅手前） */
-  dockEndProgress: 0.97,
+  /** タイマー終了後の到着ドック演出（秒）。到着ベイの中まで入って停止 */
+  dockingSec: 5.4,
+  /** 駅ベイ（航路の延長上）。距離はワールド単位 */
+  stationBay: {
+    /** 航路の始点から出発ベイ（係留位置）までの距離 */
+    departDistance: 15,
+    /** 航路の終点から到着ベイ（係留位置）までの距離 */
+    arrivalDistance: 9,
+    /** 係留中に浮く高さ */
+    hoverLift: 0.14,
+  },
+  /** ヒーローカメラ（船ローカル）: 右前方から着席 Meebit を映す */
+  heroCamera: {
+    radius: 5,
+    angle: 2.3,
+    height: 1.75,
+    lookY: 0.8,
+  },
 
   /** ライド内ローカル: 船は原点、進行方向は -Z */
   shipLocal: { x: 0, y: 0.15, z: 0 },
@@ -120,25 +136,34 @@ export const STARLIGHT_RUSH = {
   bestScoreKey: 'meebits-starlight-best-daily',
 
   /**
-   * 日替わり僚機（すれ違い NPC）。星と同じ +Z 進行。
-   * 星 X はだいたい -1.7〜+3.5 → レーンはその端付近（見える距離）。
-   * craftRotationY=PI でノーズ・顔をカメラ側（+Z）へ。
+   * 日替わり僚機（横切る NPC）。
+   * 星は正面から +Z で迫ってくるので、僚機は別ルート：前方の星帯より上を左右に横切る。
+   * 座標はライドローカル（船が原点、前方 -Z、+X = 右）。
    */
   flyby: {
     count: 3,
-    spawnZ: -42,
-    passZ: 10,
-    /** 星帯の端付近（左・右・やや左） */
-    laneX: [-2.5, 3.3, -2.0] as const,
-    baseY: [1.2, 1.85, 0.95] as const,
-    /** 本編 90s 内の通過開始目安（秒）。日替わりで jitter */
+    /** 画面外から画面外へ（カメラは右後方なので中心は少し右） */
+    crossHalfWidth: 17,
+    crossCenterX: 1.2,
+    /** 横切る奥行き（星の通り道 x≈-1.7〜3.5 とは高さで分ける） */
+    depthZ: [-9, -12] as const,
+    /** 星帯（y≈0.35〜3.4）より上。上げすぎると上部のタイマー表示にかかる */
+    heightY: [2.9, 3.5] as const,
+    /** 横切る途中で少しだけ手前へ膨らむ（奥行きの動きを出す） */
+    arcZ: 2,
+    /**
+     * 機体ごとの拡大率。近づけると画面上端へ逃げる（カメラより上を通るため）ので、
+     * 距離はそのままで大きく見せる
+     */
+    craftScale: 1.35,
+    /** 本編 90s 内の横切り開始目安（秒）。日替わりで jitter */
     spawnAtSec: [14, 42, 68] as const,
     spawnJitterSec: 4,
-    /** 星 mid に近い速度 */
-    approachSpeed: 10.5,
-    speedJitter: 1.2,
-    /** 船ごとカメラ向き（プレイヤー船はノーズ -Z のまま） */
-    craftRotationY: Math.PI,
+    /** 横移動の速さ（約 5 秒で横切る） */
+    crossSpeed: 7.2,
+    speedJitter: 0.8,
+    /** 機首を進行方向からカメラ側へ振る角度（横顔が少し見える） */
+    yawTowardCamera: 0.45,
     /** 船ローカル: プレイヤーと同型（着席） */
     pilotLocal: { x: 0, y: 0.16, z: 0.36, rotationY: Math.PI },
     shipLocal: { x: 0, y: 0.15, z: 0 },

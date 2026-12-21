@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Group } from 'three'
 import { Stars } from '@react-three/drei'
+import { playSfx } from '../../ui/sfx'
 import { advanceStarlightRide, resetStarlightRide, starlightRideRuntime } from '../ridePath'
 import { useStarlightRushStore } from '../store'
 import { StarlightShip } from './StarlightShip'
@@ -19,6 +20,11 @@ export function StarlightSpace({ children }: { children: ReactNode }) {
 
   useFrame((_, delta) => {
     advanceStarlightRide(delta)
+    const cue = starlightRideRuntime.cue
+    if (cue) {
+      starlightRideRuntime.cue = null
+      playSfx(cue === 'launch' ? 'starlightLaunch' : 'starlightDock')
+    }
     const ride = rideRef.current
     if (!ride) return
     ride.position.copy(starlightRideRuntime.position)
@@ -39,7 +45,7 @@ export function StarlightSpace({ children }: { children: ReactNode }) {
       <WarpStreaks />
 
       <group ref={rideRef}>
-        <StarlightShip />
+        <StarlightShip dynamic />
         {children}
       </group>
     </>

@@ -8,7 +8,7 @@ import { useStarlightRushStore } from '../store'
 import { StarlightFlybyPilotView } from './StarlightFlybyPilot'
 
 /**
- * 日替わり僚機のすれ違い。
+ * 日替わり僚機の横切り（星とは別ルート：前方の上空を左右に）。
  * idle 中から VRM を先読みし、出現時のヒッチを抑える。
  * 表示・移動は playing 中のみ。
  */
@@ -43,17 +43,10 @@ function StarlightFlybySlot({ pilot }: { pilot: StarlightFlybyPilot }) {
     }
 
     const elapsed = (performance.now() - startedAt - getTabPausedMs()) / 1000
-    const { spawnZ, passZ } = STARLIGHT_RUSH.flyby
-    if (elapsed < pilot.spawnAtSec) {
-      if (visibleRef.current) {
-        visibleRef.current = false
-        group.visible = false
-      }
-      return
-    }
-
-    const z = spawnZ + pilot.speed * (elapsed - pilot.spawnAtSec)
-    if (z >= passZ) {
+    const { crossHalfWidth, crossCenterX, arcZ, yawTowardCamera } = STARLIGHT_RUSH.flyby
+    const travel = pilot.speed * (elapsed - pilot.spawnAtSec)
+    const span = crossHalfWidth * 2
+    if (elapsed < pilot.spawnAtSec || travel > span) {
       if (visibleRef.current) {
         visibleRef.current = false
         group.visible = false
@@ -65,11 +58,29 @@ function StarlightFlybySlot({ pilot }: { pilot: StarlightFlybyPilot }) {
       visibleRef.current = true
       group.visible = true
     }
-    group.position.set(pilot.laneX, pilot.y, z)
+    const s = travel / span
+    const dir = pilot.direction
+    const x = crossCenterX + dir * (travel - crossHalfWidth)
+    // 中央付近で少し手前へ膨らむ弧 + ゆったり上下
+    const arc = Math.sin(Math.PI * s)
+    const z = pilot.depthZ + arcZ * arc
+    const y = pilot.y + Math.sin(elapsed * 1.6 + pilot.meebitNumber) * 0.12
+    group.position.set(x, y, z)
+    // 機首は進行方向（±X）。少しカメラ側（+Z）へ振って横顔を見せる。弧に合わせて軽くバンク
+    group.rotation.set(
+      0,
+      -dir * (Math.PI / 2 + yawTowardCamera * (0.6 + 0.4 * arc)),
+      dir * 0.18 * Math.cos(Math.PI * s),
+    )
   })
 
   return (
-    <group ref={groupRef} visible={false} userData={{ flyby: true }}>
+    <group
+      ref={groupRef}
+      visible={false}
+      scale={STARLIGHT_RUSH.flyby.craftScale}
+      userData={{ flyby: true }}
+    >
       <StarlightFlybyPilotView pilot={pilot} />
     </group>
   )

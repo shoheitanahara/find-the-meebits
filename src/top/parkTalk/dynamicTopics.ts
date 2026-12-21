@@ -8,7 +8,13 @@
  */
 import type { MeebitTraitMap } from '../../data/meebitTraits'
 import { traitDisplayName } from '../../data/traitDisplayName'
-import { capitalizeSentences, describeFeatures, meebitFeatures, nonHumanType } from './describeMeebit'
+import {
+  capitalizeSentences,
+  describeFeatures,
+  MAX_INTRO_FEATURES,
+  meebitFeatures,
+  nonHumanType,
+} from './describeMeebit'
 import type { PersonalityId, TalkScript } from './types'
 
 export type Phrase = { ja: string; en: string }
@@ -271,13 +277,14 @@ export function buildDynamicScripts(
     })
   }
 
-  // ほかの来場者のうわさ：番号ではなく見た目で。特徴 2 つで紹介し、もう 1 つを話題にする（合わせて 3 つ）
+  // ほかの来場者のうわさ：番号ではなく見た目で。特徴 1 つで紹介し、もう 1 つを話題にする
+  // （トレイトは合わせて 2 つまで。Human 以外は種類＋2 つ）
   const others = data.others.filter((o) => meebitFeatures(o.traits).length > 0)
   if (others.length > 0) {
     const jaNoun = p === 'sage' ? '方' : '子'
     t.gossip.forEach((tpl, i) => {
       const other = others[hash(seed + i * 11, talkCount) % others.length]
-      const features = meebitFeatures(other.traits).slice(0, 3)
+      const features = meebitFeatures(other.traits).slice(0, MAX_INTRO_FEATURES)
       const topic = features[features.length - 1]
       const intro = features.length > 1 ? features.slice(0, -1) : []
       const type = nonHumanType(other.traits)
