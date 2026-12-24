@@ -249,7 +249,10 @@ export function buildDailyScripts(
   // スターライトラッシュのコースは日替わり（実際に乗ると本当にそのコース）
   const route = getDailyStarlightRoute()
   const routeNames = starlightRouteNames(route.cruise, route.finale)
-  make(`starlight-${route.cruise}-${route.finale}`, t.starlight(routeNames.cruise, routeNames.finale), 1)
+  // みんなが同じコースの話をすると多く感じるので、会話 3 回に 1 回だけ候補にする
+  if (hash(seed + 23, talkCount) % 3 === 0) {
+    make(`starlight-${route.cruise}-${route.finale}`, t.starlight(routeNames.cruise, routeNames.finale), 1)
+  }
   const day = now.getDay()
   make(`weekday-${day}`, t.weekday({ ja: DAY_JA[day], en: DAY_EN[day] }, day === 0 || day === 6), 1)
   const season = seasonOf(now)

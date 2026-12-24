@@ -282,7 +282,11 @@ export function buildDynamicScripts(
   const others = data.others.filter((o) => meebitFeatures(o.traits).length > 0)
   if (others.length > 0) {
     const jaNoun = p === 'sage' ? '方' : '子'
+    // 出すぎないよう、型は 1 つだけ・会話 2 回に 1 回だけ候補にする（めずらしい来場者の目撃は dailyTopics で別）
+    const gi = hash(seed + 5, talkCount) % t.gossip.length
+    const gossipTurn = hash(seed + 41, talkCount) % 2 === 0
     t.gossip.forEach((tpl, i) => {
+      if (i !== gi || !gossipTurn) return
       const other = others[hash(seed + i * 11, talkCount) % others.length]
       const features = meebitFeatures(other.traits).slice(0, MAX_INTRO_FEATURES)
       const topic = features[features.length - 1]
@@ -292,7 +296,7 @@ export function buildDynamicScripts(
         ja: describeFeatures(intro, type, 'ja', { jaNoun }),
         en: describeFeatures(intro, type, 'en'),
       }
-      make(`gossip-${i}-${other.meebitNumber}`, tpl(topic, who, other.place), 2)
+      make(`gossip-${i}-${other.meebitNumber}`, tpl(topic, who, other.place), 1)
     })
   }
 
@@ -306,7 +310,11 @@ export function buildDynamicScripts(
 
   const star = traitsOf(data.featuredTraits)
   if (star.length > 0) {
+    // 今日の主役の紹介も、型は 1 つだけ・会話 2 回に 1 回だけ（決まった主役の話は別に 'star' の台本がある）
+    const si = hash(seed + 9, talkCount) % t.star.length
+    const starTurn = hash(seed + 47, talkCount) % 2 === 0
     t.star.forEach((tpl, i) => {
+      if (i !== si || !starTurn) return
       const trait = star[hash(seed + i * 13, talkCount) % star.length]
       make(`star-${i}-${trait.value}`, tpl(trait.value, trait.cat), 1)
     })

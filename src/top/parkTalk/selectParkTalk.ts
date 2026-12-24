@@ -8,6 +8,7 @@ import { buildDailyScripts, buildHolidayGreeting } from './dailyTopics'
 import { buildDynamicScripts, type DynamicTalkData } from './dynamicTopics'
 import { buildPopcornScripts, type PopcornTalkData } from './popcornTopics'
 import { buildTreatScripts, type TreatTalkData } from './treatTopics'
+import { buildLoreScripts } from './meebitsLoreTopics'
 import { capitalizeSentences, describeMeebit, MAX_INTRO_FEATURES } from './describeMeebit'
 import { formatPlayerName, getPersonality } from './personality'
 import { PARK_TALK_SCRIPTS } from './scripts'
@@ -203,6 +204,11 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
     for (const { script, weight } of buildTreatScripts(personalityOf(ctx), ctx.treats, npc.meebitNumber, talkCount)) {
       candidates.push([script, weight])
     }
+  }
+
+  // Meebits の生い立ちの小話（ときどき。重みは meebitsLoreTopics.ts）
+  for (const { script, weight } of buildLoreScripts(personalityOf(ctx), npc.meebitNumber, talkCount, ctx.zoneId)) {
+    candidates.push([script, weight])
   }
 
   const topic = pickScript(candidates, ctx, 29)
