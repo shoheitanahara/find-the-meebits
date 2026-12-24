@@ -7,6 +7,7 @@ type ShootingGalleryCopy = {
   play: string
   rulesTitle: string
   controls: string
+  controlsTouch: string
   scoreGuideTitle: string
   targetLabels: Record<'normal' | 'smallFast' | 'gold' | 'red', string>
   comboGuide: string
@@ -35,7 +36,8 @@ const en: ShootingGalleryCopy = {
   subtitle: 'Gold sings. Red bites.',
   play: 'Play',
   rulesTitle: '45 Second Challenge',
-  controls: 'Aim with the mouse, or drag the screen. Fire at the center crosshair.',
+  controls: 'Aim with the mouse. Click to fire at the center crosshair.',
+  controlsTouch: 'Drag the screen to aim. Tap Fire to shoot at the center crosshair.',
   scoreGuideTitle: 'Target Colors & Points',
   targetLabels: {
     normal: 'Standard',
@@ -75,7 +77,8 @@ const ja: ShootingGalleryCopy = {
   subtitle: '金は鳴る。赤は噛む。',
   play: 'プレイ',
   rulesTitle: '45秒チャレンジ',
-  controls: 'マウスまたは画面ドラッグで照準を動かし、中央の照準で撃とう。',
+  controls: 'マウスで照準を動かし、クリックで中央の照準を撃とう。',
+  controlsTouch: '画面をドラッグして照準を動かし、「撃つ」ボタンで中央の照準を撃とう。',
   scoreGuideTitle: '的の色と得点',
   targetLabels: {
     normal: '通常',

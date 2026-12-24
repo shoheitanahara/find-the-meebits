@@ -131,7 +131,7 @@ const BALLOON_ORDER: readonly BalloonColorId[] = ['red', 'blue', 'yellow', 'gree
 
 export type TreatSpots = {
   drink: DrinkId
-  /** 自販機で選べる味（先頭 = drink。1 種類だけの自販機は「買う？ はい／いいえ」） */
+  /** 自販機で選べる味（先頭 = drink。1 種類だけの自販機は「もらう？ はい／いいえ」） */
   menu: readonly DrinkId[]
   /** 自販機の中心（正面 = +Z、カメラ側） */
   vending: [number, number, number]

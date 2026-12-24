@@ -1,5 +1,5 @@
 /**
- * 自販機（買う）／リサイクルボックス（捨てる）／風船スタンド（もらう・色替え）。
+ * 自販機（もらう）／リサイクルボックス（捨てる）／風船スタンド（もらう・色替え）。
  * 持てるのは 1 つだけで、ほかの物を手にすると風船は空へ昇っていく。
  */
 import { getLocale } from '../../i18n/locale'
@@ -57,7 +57,7 @@ export const VENDING_SPEAKER_ID = 'park-vending-machine'
 export const BALLOON_STAND_SPEAKER_ID = 'park-balloon-stand'
 
 function buyDrink(drink: DrinkId) {
-  // 買ったあとのひとことは出さない（会話を閉じて、缶が手に来るだけ）
+  // もらったあとのひとことは出さない（会話を閉じて、缶が手に来るだけ）
   dropOtherItems('drink')
   useTreatCarryStore.getState().setDrink(drink)
   playSfx('vendingDrop')
@@ -74,14 +74,14 @@ function openTreatDialogue(speakerId: string, lines: DialogueLine[]) {
   useDialogueStore.getState().openDialogue(speakerId, lines)
 }
 
-/** 自販機: 選べる自販機は「どれを買おうかな？」、1 種類なら「〇〇を買う？ はい／いいえ」 */
+/** 自販機: 選べる自販機は「どれにしようかな？」、1 種類なら「〇〇をもらう？ はい／いいえ」 */
 function buildVendingLines(zoneId: ParkZoneId): DialogueLine[] {
   const ja = getLocale() === 'ja'
   const { menu } = getTreatSpots(zoneId)
   const cancel = { label: ja ? 'やめる' : 'Never mind', onSelect: () => null }
   if (menu.length > 1) {
     return [
-      line('vending-pick', ja ? 'どれを買おうかな？' : 'Which one should I get?', {
+      line('vending-pick', ja ? 'どれにしようかな？' : 'Which one should I get?', {
         choices: [
           ...menu.map((id) => ({
             label: DRINKS[id].label[ja ? 'ja' : 'en'],
@@ -98,7 +98,7 @@ function buildVendingLines(zoneId: ParkZoneId): DialogueLine[] {
   const drink = menu[0]!
   const label = DRINKS[drink].label
   return [
-    line('vending-ask', ja ? `${label.ja}を買う？` : `Buy a ${label.en}?`, {
+    line('vending-ask', ja ? `${label.ja}をもらう？` : `Get a ${label.en}?`, {
       choices: [
         {
           label: ja ? 'はい' : 'Yes',

@@ -43,7 +43,7 @@ const TEMPLATES: Record<PersonalityId, Set> = {
     ],
   },
   sporty: {
-    drinkYou: (d) => L([`${d.ja}で水分補給か！ えらいぞ！`, `オレも一本、買ってこようかな！`], [`Hydrating with ${d.en}! Good call!`, `Maybe I’ll grab one too!`]),
+    drinkYou: (d) => L([`${d.ja}で水分補給か！ えらいぞ！`, `オレも一本、もらってこようかな！`], [`Hydrating with ${d.en}! Good call!`, `Maybe I’ll grab one too!`]),
     drinkSelf: (d) => L([`オレのは${d.ja}！ 走ったあとの一本は最高だ！`, `もう 3 本目だぜ！`], [`Mine’s ${d.en}! Best after a run!`, `That’s my third one!`]),
     balloonYou: (c) => L([`${c.ja}の風船、目立つな！`, `それ持って走ったら、旗みたいでカッコいいぜ！`], [`That ${c.en} balloon really pops!`, `Run with it and it’s like a flag!`]),
     balloonSelf: (c) => L([`${c.ja}の風船、持ってるだけで足が軽い気がする！`, `気のせいかな！`], [`Holding this ${c.en} balloon makes me feel lighter!`, `Probably just me!`]),
@@ -189,7 +189,7 @@ const BRAND_TAIL: Record<PersonalityId, Phrase> = {
   sisterly: { ja: '飲みすぎには気をつけてね。', en: 'Just don’t drink too many, okay?' },
   explorer: { ja: '自販機めぐりも、立派な探検だよ。', en: 'Touring vending machines counts as exploring.' },
   sage: { ja: '缶ひとつにも、作り手の思いが宿るものじゃ。', en: 'Even a single can carries its maker’s heart.' },
-  robot: { ja: 'ブランド数：5。全種の購入を推奨します。', en: 'Brands: 5. Recommend trying every one.' },
+  robot: { ja: 'ブランド数：5。全種の試飲を推奨します。', en: 'Brands: 5. Recommend trying every one.' },
 }
 
 function drinkPhrase(id: DrinkId): Phrase {

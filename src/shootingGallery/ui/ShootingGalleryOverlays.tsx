@@ -43,7 +43,7 @@ export function ShootingGalleryPlayPrompt() {
           {t.title}
         </h1>
         <p className="mt-3 text-center text-sm text-white/65 phone-land:hidden">{t.subtitle}</p>
-        <p className="mt-2 text-center text-xs leading-relaxed text-white/50 phone-land:hidden">{t.controls}</p>
+        <p className="mt-2 text-center text-xs leading-relaxed text-white/50 phone-land:hidden">{isTouchUiMode() ? t.controlsTouch : t.controls}</p>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 phone-land:mt-2 phone-land:grid-cols-2">
           <div className="rounded-2xl border border-white/10 bg-black/20 p-4 phone-land:p-2">

@@ -8,7 +8,8 @@ export type ParkTip = {
 const copy = {
   en: {
     lead: 'A few things that help in the park.',
-    controls: 'PC: WASD or arrows to move · E to talk · Mobile: joystick + Talk when nearby',
+    controls: 'WASD or arrows to move · E to talk',
+    controlsTouch: 'Joystick to move · Tap Talk when you are near a Meebit',
     tips: [
       {
         title: 'Red marker',
@@ -26,7 +27,8 @@ const copy = {
   },
   ja: {
     lead: 'パークを楽しむための基本操作です。',
-    controls: 'PC: WASD / 矢印で移動 · E で話す · スマホ: スティック + 近くで「話す」',
+    controls: 'WASD / 矢印で移動 · E で話す',
+    controlsTouch: 'スティックで移動 · Meebitの近くで「話す」をタップ',
     tips: [
       {
         title: '赤いマーカー',

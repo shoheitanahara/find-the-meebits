@@ -1,3 +1,4 @@
+import { isTouchUiMode } from '../game/perfConfig'
 import { useEffect } from 'react'
 import { getLocale } from '../i18n/locale'
 import { ui } from '../i18n/ui'
@@ -102,7 +103,7 @@ export function ParkTipsOverlay({ onConfirm }: { onConfirm: () => void }) {
           ))}
         </ul>
 
-        <p className="mt-4 text-xs leading-relaxed text-[#8f897e] max-lg:text-[0.65rem] phone-land:hidden">{park.controls}</p>
+        <p className="mt-4 text-xs leading-relaxed text-[#8f897e] max-lg:text-[0.65rem] phone-land:hidden">{isTouchUiMode() ? park.controlsTouch : park.controls}</p>
 
         <button
           type="button"

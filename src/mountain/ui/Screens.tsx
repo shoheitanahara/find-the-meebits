@@ -1,3 +1,4 @@
+import { isTouchUiMode } from '../../game/perfConfig'
 import { useEffect, useState } from 'react'
 import { getLocale } from '../../i18n/locale'
 import { getClimbTheme } from '../climbTheme'
@@ -46,9 +47,13 @@ export function TitleScreen() {
         <p className="mt-4 text-base font-bold leading-snug text-white sm:text-lg phone-land:mt-1 phone-land:text-sm">{theme.tagline[locale]}</p>
         <p className="mt-3 text-xs leading-relaxed text-white/55 phone-land:hidden">{theme.dailyNote[locale]}</p>
         <p className="mt-3 text-[0.7rem] text-white/45 phone-land:hidden">
-          {locale === 'ja'
-            ? 'WASD — 移動（カメラ追従）· Space — ジャンプ · Shift — ダッシュ'
-            : 'WASD — Move (camera follows) · Space — Jump · Shift — Dash'}
+          {isTouchUiMode()
+            ? locale === 'ja'
+              ? 'スティック — 移動（外側でダッシュ）· 「ジャンプ」ボタン — ジャンプ'
+              : 'Joystick — Move (outer ring dashes) · Jump button — Jump'
+            : locale === 'ja'
+              ? 'WASD — 移動（カメラ追従）· Space — ジャンプ · Shift — ダッシュ'
+              : 'WASD — Move (camera follows) · Space — Jump · Shift — Dash'}
         </p>
         {heightBest > 0 ? (
           <p className={`mt-3 text-sm tabular-nums ${isNeon ? 'text-cyan-200/90' : 'text-amber-200/90'}`}>

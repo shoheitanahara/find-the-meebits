@@ -1,3 +1,4 @@
+import { isTouchUiMode } from '../game/perfConfig'
 import { useEffect } from 'react'
 import { useGameStore } from '../stores/gameStore'
 import { ui } from '../i18n/ui'
@@ -99,7 +100,7 @@ export function TipsOverlay() {
         </ul>
 
         <p className="mt-4 text-xs leading-relaxed text-neutral-500 max-lg:text-[0.65rem] phone-land:hidden">
-          {t.tipsControls}
+          {isTouchUiMode() ? t.tipsControlsTouch : t.tipsControls}
         </p>
 
         <button

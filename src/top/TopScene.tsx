@@ -111,6 +111,16 @@ import { getTreatSpots, npcBalloonColor, npcHoldsDrink } from './treats/treatCon
 import { useTreatCarryStore } from './treats/treatCarryStore'
 import { getTreatSpotAt } from './treats/interactWithTreats'
 import { lookAroundYaw } from './treats/npcGestures'
+import {
+  NPC_JOG_SPEED,
+  endNpcSocial,
+  getNpcSocial,
+  markNpcSocialArrived,
+  reportSocialAgent,
+  resetNpcSocial,
+  tickNpcSocial,
+} from './npcSocial'
+import { applySocialNod, applySocialTalk, applySocialWave, relaxSocialGesture } from './npcSocialGestures'
 
 const MOVE_SPEED = 7
 const ENTRANCE_HALF_WIDTH = 1.45
@@ -1660,10 +1670,31 @@ function TopNpcCrowd({
       {spawns.map((spawn, index) => (
         <TopNpc key={`${zoneId}-${spawn.meebitNumber}-${index}`} spawn={spawn} index={index} />
       ))}
+      <ParkNpcSocialSystem zoneId={zoneId} />
       {includeCreator ? <ParkCreatorNpc /> : null}
       <PopcornVendorNpc key={`vendor-${zoneId}`} meebitNumber={vendorMeebitId} zoneId={zoneId} />
     </group>
   )
+}
+
+/** 来場者どうしの交流（立ち話・手を振り合う・いっしょに走る）の組み合わせを進める */
+function ParkNpcSocialSystem({ zoneId }: { zoneId: ParkZoneId }) {
+  useEffect(() => {
+    resetNpcSocial()
+    return () => resetNpcSocial()
+  }, [zoneId])
+  useFrame((state, delta) => {
+    if (useDialogueStore.getState().isOpen) return
+    const dt = Math.min(Math.max(delta, 0), 0.05)
+    tickNpcSocial(dt, state.clock.elapsedTime, (x, z) => isTopNpcPositionWalkable(x, z, zoneId))
+  })
+  return null
+}
+
+/** 向きを target へなめらかに（rad） */
+function turnToward(current: number, target: number, dt: number, rate: number) {
+  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current))
+  return current + delta * (1 - Math.exp(-dt * rate))
 }
 
 /** プレイヤーに近い来場者を nearest としてマーク（赤いピン用）。 */
@@ -1938,6 +1969,8 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   const playerPauseUntilRef = useRef(0)
   const rotationYRef = useRef(spawn.rotationY)
   const targetRotationYRef = useRef(spawn.rotationY)
+  /** 前のフレームで交流していたか（終わったら歩き出す） */
+  const wasSocialRef = useRef(false)
   const localTimeRef = useRef(index * 0.37)
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
   const breathParams = useMemo(() => getAudienceBreathParams(spawn.meebitNumber), [spawn.meebitNumber])
@@ -2034,13 +2067,25 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
     const dx = group ? parkPlayerWorld.x - group.position.x : 0
     const dz = group ? parkPlayerWorld.z - group.position.z : 0
     const distance = Math.hypot(dx, dz)
-    const isStoppedForPlayer = getParkNpcStoppedForPlayer({
+    // 来場者どうしで交流しているあいだは、近づかれても続ける（話しかけられたときだけ止まる）
+    const inSocial = spawn.role === 'walk' && getNpcSocial(npcId) !== null
+    const isStoppedForPlayer = inSocial
+      ? isDialogueActive
+      : getParkNpcStoppedForPlayer({
       distance,
       elapsedTime: state.clock.elapsedTime,
       isDialogueActive,
       pauseSeed: spawn.meebitNumber,
       playerPauseUntilRef,
     })
+    if (!inSocial || isStoppedForPlayer) relaxSocialGesture(vrmRef.current, safeDelta)
+
+    // 歩き回る人は交流の候補。プレイヤーに止められたら交流はやめる
+    if (spawn.role === 'walk' && group) {
+      const now = state.clock.elapsedTime
+      reportSocialAgent(npcId, group.position.x, group.position.z, rotationYRef.current, !isStoppedForPlayer, now)
+      if (isStoppedForPlayer) endNpcSocial(npcId, now)
+    }
 
     // 会話中・近接時は立ち止まってプレイヤーを向く
     if (isStoppedForPlayer && group) {
@@ -2082,6 +2127,105 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       applyHeadTurn(vrmRef.current, headTurnRef.current, lookAroundYaw(localTimeRef.current, index * 1.7), safeDelta)
       finishFrame(safeDelta)
       return
+    }
+
+    // 来場者どうしの交流（立ち話・手を振り合う・いっしょに走る）
+    const social = getNpcSocial(npcId)
+    if (social && group) {
+      wasSocialRef.current = true
+      const { interaction, role } = social
+      const now = state.clock.elapsedTime
+      const mine = interaction.slots[role]
+      const other = interaction.slots[role === 0 ? 1 : 0]
+      let moving = false
+      let running = false
+      const actTime = interaction.phase === 'act' ? now - interaction.startedAt : 0
+
+      if (interaction.phase === 'approach' && !interaction.arrived[role]) {
+        // 立ち位置へ歩いて向かう
+        const tx = mine.x - group.position.x
+        const tz = mine.z - group.position.z
+        const d = Math.hypot(tx, tz)
+        if (d < 0.12) {
+          markNpcSocialArrived(npcId)
+        } else {
+          rotationYRef.current = turnToward(rotationYRef.current, Math.atan2(tx, tz), safeDelta, 5)
+          const step = Math.min(d, TOP_NPC_WALK_SPEED * safeDelta)
+          const nx = group.position.x + (tx / d) * step
+          const nz = group.position.z + (tz / d) * step
+          if (isTopNpcPositionWalkable(nx, nz, useTopStore.getState().activeZoneId)) {
+            group.position.x = nx
+            group.position.z = nz
+            moving = true
+          } else {
+            endNpcSocial(npcId, now)
+          }
+        }
+      } else if (interaction.kind === 'jog' && interaction.phase === 'act') {
+        // 少しだけ向きをそろえてから、並んで走る
+        rotationYRef.current = turnToward(rotationYRef.current, interaction.runYaw, safeDelta, 7)
+        if (actTime > 0.55) {
+          const nx = group.position.x + Math.sin(interaction.runYaw) * NPC_JOG_SPEED * safeDelta
+          const nz = group.position.z + Math.cos(interaction.runYaw) * NPC_JOG_SPEED * safeDelta
+          if (isTopNpcPositionWalkable(nx, nz, useTopStore.getState().activeZoneId)) {
+            group.position.x = nx
+            group.position.z = nz
+            moving = true
+            running = true
+          } else {
+            endNpcSocial(npcId, now)
+          }
+        }
+      } else {
+        // 相手のほうを向いて立つ
+        const faceYaw = Math.atan2(other.x - group.position.x, other.z - group.position.z)
+        rotationYRef.current = turnToward(rotationYRef.current, faceYaw, safeDelta, 4)
+      }
+      group.rotation.y = rotationYRef.current
+      targetRotationYRef.current = rotationYRef.current
+      group.position.y =
+        0.06 + Math.sin(localTimeRef.current * (running ? 2.6 : 1.6) + walkPhaseOffset) * 0.03
+
+      applyVRMLocomotion(vrmRef.current, {
+        elapsedTime: localTimeRef.current,
+        isMoving: moving,
+        isRunning: running,
+        idleOffset: index * 0.61,
+        walkPhaseOffset,
+      })
+
+      if (interaction.phase === 'act') {
+        const fadeIn = Math.min(1, actTime / 0.35)
+        if (interaction.kind === 'wave') {
+          const fadeOut = Math.min(1, Math.max(0, (interaction.duration - actTime) / 0.35))
+          applySocialWave(vrmRef.current, localTimeRef.current, Math.min(fadeIn, fadeOut))
+        } else if (interaction.kind === 'chat') {
+          const GREET = 1.3
+          if (actTime < GREET) {
+            // まず手を振ってあいさつ
+            const fadeOut = Math.min(1, Math.max(0, (GREET - actTime) / 0.3))
+            applySocialWave(vrmRef.current, localTimeRef.current, Math.min(fadeIn, fadeOut))
+          } else {
+            // 2.8 秒ごとに話し手が交代。聞き手はうなずく
+            const turn = Math.floor((actTime - GREET) / 2.8 + interaction.seed)
+            const weight = Math.min(1, (actTime - GREET) / 0.4)
+            if (turn % 2 === role) {
+              applySocialTalk(vrmRef.current, localTimeRef.current, weight, interaction.seed + role)
+            } else {
+              applySocialNod(vrmRef.current, localTimeRef.current, weight, interaction.seed + role * 1.3)
+            }
+          }
+        }
+      }
+      finishFrame(safeDelta)
+      return
+    }
+    if (wasSocialRef.current) {
+      // 交流が終わったら、相手から少しそれた向きへ歩き出す
+      wasSocialRef.current = false
+      isWalkingRef.current = true
+      behaviorTimerRef.current = MathUtils.randFloat(3, 5)
+      targetRotationYRef.current = rotationYRef.current + MathUtils.randFloatSpread(Math.PI * 0.9) + Math.PI * 0.5
     }
 
     behaviorTimerRef.current -= safeDelta

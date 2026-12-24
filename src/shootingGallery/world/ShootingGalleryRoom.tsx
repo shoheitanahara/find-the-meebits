@@ -98,7 +98,8 @@ export function ShootingGalleryRoom() {
       <pointLight position={[5.0, 2.6, -2.6]} intensity={8} distance={6} decay={2} color="#ffd2a0" />
 
       {/* 床（明るめのオークの板張り） */}
-      <mesh position={[0, -0.05, centerZ]} receiveShadow>
+      {/* 土台の上面（-0.01）は板張り（0.01）より下。同じ高さだと視点を動かすとちらつく */}
+      <mesh position={[0, -0.07, centerZ]} receiveShadow>
         <boxGeometry args={[roomHalfX * 2 + 2, 0.12, depth + 2]} />
         <meshStandardMaterial color={C.oakDark} roughness={0.95} />
       </mesh>

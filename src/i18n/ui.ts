@@ -44,6 +44,7 @@ type UiMessages = {
   tipsMuseumLead: string
   tipsClubLead: string
   tipsControls: string
+  tipsControlsTouch: string
   gotIt: string
   preparingStage: string
   nearbyMeebits: (ready: number, total: number, meters: number) => string
@@ -178,8 +179,8 @@ const en: UiMessages = {
   viewAction: 'View',
   readAboutAction: 'Read',
   pressETossPopcorn: 'Press E to throw it away',
-  pressETreat: { vending: 'Press E to buy a drink', recycle: 'Press E to recycle the can', balloon: 'Press E to take a balloon' },
-  treatAction: { vending: 'Buy', recycle: 'Recycle', balloon: 'Balloon' },
+  pressETreat: { vending: 'Press E to get a drink', recycle: 'Press E to recycle the can', balloon: 'Press E to take a balloon' },
+  treatAction: { vending: 'Get', recycle: 'Recycle', balloon: 'Balloon' },
   tossPopcornAction: 'Toss',
   pressEPetAnimal: {
     pig: 'Press E to pet the pig',
@@ -195,7 +196,8 @@ const en: UiMessages = {
   beforeStart: 'Before you start',
   tipsMuseumLead: 'A few things that help in the museum.',
   tipsClubLead: 'A few things that help in After Hours.',
-  tipsControls: 'PC: Press E to talk · Mobile: Tap Talk when nearby',
+  tipsControls: 'Press E to talk to a nearby Meebit',
+  tipsControlsTouch: 'Tap Talk when you are near a Meebit',
   gotIt: 'Got it',
   preparingStage: 'Preparing Stage',
   nearbyMeebits: (ready, total, meters) => `Nearby: ${ready}/${total} (within ${meters}m)`,
@@ -339,8 +341,8 @@ const ja: UiMessages = {
   viewAction: '見る',
   readAboutAction: '読む',
   pressETossPopcorn: 'Eでゴミ箱に捨てる',
-  pressETreat: { vending: 'Eでドリンクを買う', recycle: 'Eで缶をリサイクル', balloon: 'Eで風船をもらう' },
-  treatAction: { vending: '買う', recycle: 'リサイクル', balloon: '風船' },
+  pressETreat: { vending: 'Eでドリンクをもらう', recycle: 'Eで缶をリサイクル', balloon: 'Eで風船をもらう' },
+  treatAction: { vending: 'もらう', recycle: 'リサイクル', balloon: '風船' },
   tossPopcornAction: '捨てる',
   pressEPetAnimal: {
     pig: 'Eでブタをなでる',
@@ -356,7 +358,8 @@ const ja: UiMessages = {
   beforeStart: 'はじめる前に',
   tipsMuseumLead: 'ターゲットを見つけるための基本操作とヒントです。',
   tipsClubLead: 'After Hoursでターゲットを見つけるためのヒントです。',
-  tipsControls: 'PCでは近くのMeebitにEキーで話しかけます。スマホでは「話す」をタップしてください。',
+  tipsControls: '近くのMeebitにEキーで話しかけます。',
+  tipsControlsTouch: '近くのMeebitに「話す」をタップして話しかけます。',
   gotIt: 'わかった',
   preparingStage: '準備中',
   nearbyMeebits: (ready, total, meters) => `近く: ${ready}/${total}（${meters}m以内）`,

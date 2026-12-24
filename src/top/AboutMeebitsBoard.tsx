@@ -1,3 +1,4 @@
+import { isTouchUiMode } from '../game/perfConfig'
 import { Text } from '../world/WorldText'
 import { ABOUT_MEEBITS_BOARD_POSITION } from './aboutMeebits'
 
@@ -9,7 +10,15 @@ export function AboutMeebitsBoard({ locale }: { locale: 'en' | 'ja' }) {
     locale === 'ja'
       ? 'Larva Labs 公式。\n20,000体の3Dボクセル。'
       : 'Official Larva Labs page.\n20,000 unique 3D voxels.'
-  const hint = locale === 'ja' ? 'E で記事を読む' : 'Press E to read'
+  // スマホでは E キーではなく「読む」ボタン
+  const touch = isTouchUiMode()
+  const hint = touch
+    ? locale === 'ja'
+      ? '近くで「読む」をタップ'
+      : 'Tap Read when nearby'
+    : locale === 'ja'
+      ? 'E で記事を読む'
+      : 'Press E to read'
 
   return (
     <group position={ABOUT_MEEBITS_BOARD_POSITION}>

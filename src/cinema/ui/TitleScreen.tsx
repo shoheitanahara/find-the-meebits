@@ -22,6 +22,7 @@ const copy = {
     hintDesktop: 'WASD to walk · Click, then drag to look around · Esc to release',
     hintTouch: 'Joystick to move · Drag the screen to look around',
     audioNote: 'Enter also turns sound on. Press M anytime to mute or unmute.',
+    audioNoteTouch: 'Entering also turns sound on. Tap the sound button anytime to mute or unmute.',
   },
   ja: {
     eyebrow: 'アストロエリア',
@@ -33,6 +34,7 @@ const copy = {
     hintDesktop: 'WASDで歩行 · クリック後ドラッグで見回す · Escで解除',
     hintTouch: 'スティックで移動 · 画面ドラッグで視点変更',
     audioNote: '入場と同時に音声がオンになります。ミュート切替は M キーか「音声オン」。',
+    audioNoteTouch: '入場と同時に音声がオンになります。ミュート切替は「音声オン」ボタンで。',
   },
 } as const
 
@@ -107,7 +109,7 @@ export function CinemaTitleScreen() {
         </button>
 
         <p className="mt-4 text-[0.7rem] leading-relaxed text-white/45 phone-land:mt-2">{hint}</p>
-        <p className="mt-2 text-[0.65rem] leading-relaxed text-white/35">{t.audioNote}</p>
+        <p className="mt-2 text-[0.65rem] leading-relaxed text-white/35">{isTouchUiMode() ? t.audioNoteTouch : t.audioNote}</p>
       </div>
     </div>
   )
