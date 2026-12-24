@@ -5,6 +5,7 @@ type SfxKind =
   | 'clear'
   | 'footstep'
   | 'climbJump'
+  | 'climbFall'
   | 'timeUp'
   | 'targetFound'
   | 'unlock'
@@ -221,6 +222,23 @@ function playFootstepTap(ctx: AudioContext, pitchScale = 1) {
 }
 
 /** 登山ジャンプ。歩行 footstep を少し高くした「タッ」 */
+/** 落ちていく「ひゅ〜」（下がっていく笛） */
+function playClimbFall(ctx: AudioContext) {
+  const now = ctx.currentTime
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'sine'
+  osc.frequency.setValueAtTime(880, now)
+  osc.frequency.exponentialRampToValueAtTime(180, now + 1.1)
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(0.09, now + 0.06)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15)
+  osc.connect(gain)
+  gain.connect(ctx.destination)
+  osc.start(now)
+  osc.stop(now + 1.2)
+}
+
 function playClimbJump(ctx: AudioContext) {
   playFootstepTap(ctx, 1.35)
 }
@@ -562,6 +580,11 @@ export function playSfx(kind: SfxKind) {
 
   if (kind === 'footstep') {
     playFootstepTap(ctx)
+    return
+  }
+
+  if (kind === 'climbFall') {
+    playClimbFall(ctx)
     return
   }
 

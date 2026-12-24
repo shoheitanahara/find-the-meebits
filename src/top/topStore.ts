@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { getSharedTimeOfDay, rememberParkTimeOfDay } from '../park/outdoorTimeOfDay'
 import { resetParkPlayerWorld } from './parkPlayerWorld'
 import {
   getParkTimeOfDayFromDate,
@@ -76,7 +77,7 @@ export const useTopStore = create<TopState>((set) => ({
   nearestPopcornSpot: null,
   activeZoneId: readStoredParkZone(),
   zoneTransitioning: false,
-  timeOfDay: getParkTimeOfDayFromDate(),
+  timeOfDay: getSharedTimeOfDay(),
   start: (meebitNumber, spawn) => {
     const zoneId = spawn?.zoneId ?? DEFAULT_PARK_ZONE
     const zone = getParkZone(zoneId)
@@ -122,5 +123,9 @@ export const useTopStore = create<TopState>((set) => ({
     })
   },
   setZoneTransitioning: (zoneTransitioning) => set({ zoneTransitioning }),
-  setTimeOfDay: (timeOfDay) => set({ timeOfDay }),
+  setTimeOfDay: (timeOfDay) => {
+    // アトラクション（Mt. Meeb・フィッシング）でも同じ時間帯にする
+    rememberParkTimeOfDay(timeOfDay)
+    set({ timeOfDay })
+  },
 }))

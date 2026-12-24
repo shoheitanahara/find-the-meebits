@@ -213,6 +213,10 @@ export const PHOTO_STUDIO = {
     { id: 'gm', label: { en: 'GM', ja: 'GM' } },
     /** 左手にパークのポップコーン（味＝色を選べる）、右腕は下ろす */
     { id: 'popcorn', label: { en: 'Popcorn', ja: 'ポップコーン' } },
+    /** 左手にパークの自販機の缶（柄を選べる）。腕はポップコーンと同じ構え */
+    { id: 'drink', label: { en: 'Drink', ja: 'ドリンク' } },
+    /** 左手首にパークの風船（柄を選べる）。腕は下ろしたまま */
+    { id: 'balloon', label: { en: 'Balloon', ja: '風船' } },
     { id: 'walk', label: { en: 'Walk', ja: '歩き' } },
     { id: 'jump', label: { en: 'Jump', ja: 'ジャンプ' } },
     { id: 'sit', label: { en: 'Sit', ja: '座り' } },

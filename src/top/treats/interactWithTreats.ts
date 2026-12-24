@@ -49,15 +49,10 @@ export function getTreatSpotAt(zoneId: ParkZoneId, x: number, z: number): TreatS
 }
 
 function buyDrink(zoneId: ParkZoneId) {
-  const ja = getLocale() === 'ja'
-  const toast = useTreatToastStore.getState()
-  const carry = useTreatCarryStore.getState()
+  // 味は自販機の取り出し口の上に書いてあるので、買ったときのひとことは出さない
   dropOtherItems('drink')
-  const drinkId = getTreatSpots(zoneId).drink
-  const drink = DRINKS[drinkId]
-  carry.setDrink(drinkId)
+  useTreatCarryStore.getState().setDrink(getTreatSpots(zoneId).drink)
   playSfx('vendingDrop')
-  toast.show(ja ? `ガコン！ ${drink.label.ja}` : `Clunk! ${drink.label.en}`)
 }
 
 function recycleDrink() {
@@ -65,7 +60,6 @@ function recycleDrink() {
   if (!carry.drink) return
   carry.setDrink(null)
   playSfx('canRecycle')
-  useTreatToastStore.getState().show(getLocale() === 'ja' ? 'カラン。リサイクル完了！' : 'Clink. Recycled!')
 }
 
 function takeBalloon(zoneId: ParkZoneId) {

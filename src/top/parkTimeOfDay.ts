@@ -150,7 +150,7 @@ export function applyTimeOfDayLook(look: ParkLook, period: ParkTimeOfDay): ParkL
   }
 }
 
-function mixHex(a: string, b: string, t: number): string {
+export function mixHex(a: string, b: string, t: number): string {
   const ca = parseHex(a)
   const cb = parseHex(b)
   if (!ca || !cb) return a

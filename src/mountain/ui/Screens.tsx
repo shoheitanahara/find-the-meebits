@@ -212,6 +212,17 @@ export function ClearOverlay() {
   )
 }
 
+/** 崖から落ちたときの暗転（スタートへ戻る間） */
+export function FallBlackout() {
+  const on = useMountainStore((state) => state.fallBlackout)
+  return (
+    <div
+      aria-hidden
+      className={`pointer-events-none absolute inset-0 z-30 bg-black transition-opacity duration-300 ${on ? 'opacity-100' : 'opacity-0'}`}
+    />
+  )
+}
+
 export function ClimbHud() {
   const phase = useMountainStore((state) => state.phase)
   const currentStage = useMountainStore((state) => state.currentStage)

@@ -129,6 +129,9 @@ type MountainState = {
   reportHeight: (y: number) => void
   /** DEV: 指定ステージまで解放（永続） */
   unlockThroughStage: (stageId: number) => void
+  /** 崖から落ちたときの暗転 */
+  fallBlackout: boolean
+  setFallBlackout: (on: boolean) => void
 }
 
 function beginStage(stageId: number, heightBest: number) {
@@ -148,6 +151,10 @@ function beginStage(stageId: number, heightBest: number) {
 }
 
 export const useMountainStore = create<MountainState>((set, get) => ({
+  fallBlackout: false,
+  setFallBlackout: (on) => {
+    if (get().fallBlackout !== on) set({ fallBlackout: on })
+  },
   phase: 'title',
   currentStage: 1,
   unlockedStage: readUnlockedStage(),

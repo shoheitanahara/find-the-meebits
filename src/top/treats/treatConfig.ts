@@ -6,7 +6,28 @@ import { createSeededRng, getUtcDateKey, hashStringToSeed } from '../dailyFeatur
 import type { ParkZoneId } from '../parkZones'
 import { PARK_NPC_POPCORN_RATE, npcHoldsPopcorn } from '../../world/popcorn/npcPopcorn'
 
-export type DrinkId = 'cola' | 'cocoa' | 'matcha' | 'ramune' | 'grape' | 'peach' | 'mango'
+export type DrinkId =
+  | 'cola'
+  | 'cocoa'
+  | 'matcha'
+  | 'ramune'
+  | 'grape'
+  | 'peach'
+  | 'mango'
+  | 'snoutzOrange'
+  | 'snoutzMonogram'
+  | 'stylizedSunset'
+  | 'punkLime'
+  | 'glyphBlue'
+
+/**
+ * ドリンクのブランド。Meebits のほかに、別ブランドの自販機がある。
+ * - Snoutz: 白×オレンジ。横長の鼻（鼻の穴 2 つ）のロゴ（Culture）
+ * - Stylized: ラベンダー×4 色のストライプ（Music & Art）
+ * - Zombie Punk: 薄い緑にゾンビの顔（Jungle）
+ * - Glyph: 白に紺のピクセルの紋様（Astro）
+ */
+export type DrinkBrand = 'meebits' | 'snoutz' | 'stylized' | 'punk' | 'glyph'
 
 export type DrinkInfo = {
   label: { en: string; ja: string }
@@ -14,19 +35,81 @@ export type DrinkInfo = {
   can: string
   /** 帯・ロゴの差し色 */
   accent: string
+  brand: DrinkBrand
+  /** 同じブランドの中の柄違い（Snoutz のモノグラム = 白地に紺の鼻のロゴを敷き詰めた柄） */
+  pattern?: 'monogram'
 }
 
 export const DRINKS: Record<DrinkId, DrinkInfo> = {
-  cola: { label: { en: 'Meebits Cola', ja: 'ミービッツコーラ' }, can: '#c8323a', accent: '#f4efe6' },
-  cocoa: { label: { en: 'Summit Cocoa', ja: 'サミットココア' }, can: '#6b4330', accent: '#f1d9b8' },
-  matcha: { label: { en: 'Matcha Soda', ja: '抹茶ソーダ' }, can: '#4f7d4a', accent: '#eef3e0' },
-  ramune: { label: { en: 'Ramune Splash', ja: 'ラムネスプラッシュ' }, can: '#4aa3d6', accent: '#f2fbff' },
-  grape: { label: { en: 'Cosmic Grape', ja: 'コズミックグレープ' }, can: '#5b3d8f', accent: '#e6dcff' },
-  peach: { label: { en: 'Peach Fizz', ja: 'ピーチフィズ' }, can: '#e98a9a', accent: '#fff1f1' },
-  mango: { label: { en: 'Jungle Mango', ja: 'ジャングルマンゴー' }, can: '#e59a2b', accent: '#fff6df' },
+  cola: { label: { en: 'Meebits Cola', ja: 'ミービッツコーラ' }, can: '#c8323a', accent: '#f4efe6', brand: 'meebits' },
+  cocoa: { label: { en: 'Summit Cocoa', ja: 'サミットココア' }, can: '#6b4330', accent: '#f1d9b8', brand: 'meebits' },
+  matcha: { label: { en: 'Matcha Soda', ja: '抹茶ソーダ' }, can: '#4f7d4a', accent: '#eef3e0', brand: 'meebits' },
+  ramune: { label: { en: 'Ramune Splash', ja: 'ラムネスプラッシュ' }, can: '#4aa3d6', accent: '#f2fbff', brand: 'meebits' },
+  grape: { label: { en: 'Cosmic Grape', ja: 'コズミックグレープ' }, can: '#5b3d8f', accent: '#e6dcff', brand: 'meebits' },
+  peach: { label: { en: 'Peach Fizz', ja: 'ピーチフィズ' }, can: '#e98a9a', accent: '#fff1f1', brand: 'meebits' },
+  mango: { label: { en: 'Jungle Mango', ja: 'ジャングルマンゴー' }, can: '#e59a2b', accent: '#fff6df', brand: 'meebits' },
+  snoutzOrange: {
+    label: { en: 'Snoutz Orange Soda', ja: 'スナウツ オレンジソーダ' },
+    can: '#f6f4ef',
+    accent: '#ee5a24',
+    brand: 'snoutz',
+  },
+  snoutzMonogram: {
+    label: { en: 'Snoutz Monogram Soda', ja: 'スナウツ モノグラムソーダ' },
+    can: '#f4f3f8',
+    accent: '#2b2e4f',
+    brand: 'snoutz',
+    pattern: 'monogram',
+  },
+  punkLime: {
+    label: { en: 'Zombie Punk Lime Soda', ja: 'ゾンビパンク ライムソーダ' },
+    can: '#b7d3ae',
+    accent: '#262833',
+    brand: 'punk',
+  },
+  glyphBlue: {
+    label: { en: 'Glyph Blue Soda', ja: 'グリフ ブルーソーダ' },
+    can: '#f3f3f7',
+    accent: '#24263c',
+    brand: 'glyph',
+  },
+  stylizedSunset: {
+    label: { en: 'Stylized Sunset Soda', ja: 'スタイライズド サンセットソーダ' },
+    can: '#c9cdf4',
+    accent: '#3a2fb0',
+    brand: 'stylized',
+  },
 }
 
-export type BalloonColorId = 'red' | 'blue' | 'yellow' | 'green' | 'pink' | 'purple' | 'logo'
+/** 自販機の看板・味の名前の文字色（白い缶の Snoutz はオレンジ、Stylized は藍色） */
+export function drinkInk(id: DrinkId) {
+  const info = DRINKS[id]
+  return info.brand === 'meebits' ? info.can : info.accent
+}
+
+/** 同じブランドの見本の並び（自販機の 2 段目） */
+export const BRAND_LINEUP: Record<DrinkBrand, readonly DrinkId[]> = {
+  meebits: ['cola', 'cocoa', 'matcha', 'ramune', 'grape', 'peach', 'mango'],
+  snoutz: ['snoutzOrange', 'snoutzMonogram'],
+  stylized: ['stylizedSunset'],
+  punk: ['punkLime'],
+  glyph: ['glyphBlue'],
+}
+
+/** 風船の色（どの色にも Meebits ロゴが入る） */
+export type BalloonColorId =
+  | 'red'
+  | 'blue'
+  | 'yellow'
+  | 'green'
+  | 'pink'
+  | 'purple'
+  | 'white'
+  | 'snoutz'
+  | 'snoutzMonogram'
+  | 'stylized'
+  | 'punk'
+  | 'glyph'
 
 export const BALLOON_COLORS: Record<BalloonColorId, { color: string; label: { en: string; ja: string } }> = {
   red: { color: '#e0474c', label: { en: 'red', ja: '赤' } },
@@ -35,11 +118,16 @@ export const BALLOON_COLORS: Record<BalloonColorId, { color: string; label: { en
   green: { color: '#55b86a', label: { en: 'green', ja: '緑' } },
   pink: { color: '#f08bb8', label: { en: 'pink', ja: 'ピンク' } },
   purple: { color: '#9b6ad6', label: { en: 'purple', ja: '紫' } },
-  /** Meebits ロゴ入り（白地） */
-  logo: { color: '#f4f1ea', label: { en: 'Meebits logo', ja: 'Meebits ロゴ' } },
+  white: { color: '#f4f1ea', label: { en: 'white', ja: '白' } },
+  // ブランドの風船（スタンドに毎日 1 個ずつ）
+  snoutz: { color: '#ee5a24', label: { en: 'Snoutz', ja: 'Snoutz' } },
+  snoutzMonogram: { color: '#f4f3f8', label: { en: 'Snoutz monogram', ja: 'Snoutz のモノグラム' } },
+  punk: { color: '#b7d3ae', label: { en: 'Zombie Punk', ja: 'ゾンビパンク' } },
+  glyph: { color: '#f3f3f7', label: { en: 'Glyph', ja: 'グリフ' } },
+  stylized: { color: '#c9cdf4', label: { en: 'Stylized', ja: 'Stylized' } },
 }
 
-const BALLOON_ORDER: readonly BalloonColorId[] = ['red', 'blue', 'yellow', 'green', 'pink', 'purple']
+const BALLOON_ORDER: readonly BalloonColorId[] = ['red', 'blue', 'yellow', 'green', 'pink', 'purple', 'white']
 
 export type TreatSpots = {
   drink: DrinkId
@@ -63,11 +151,11 @@ function spots(drink: DrinkId, vx: number, vz: number, bx: number, bz: number): 
 export const TREAT_SPOTS: Record<ParkZoneId, TreatSpots> = {
   plaza: spots('cola', 10.9, 11.7, -12.6, 11.6),
   mountain: spots('cocoa', 10.9, 11.7, -12.6, 11.6),
-  culture: spots('matcha', 10.9, 11.7, -12.6, 11.6),
-  sea: spots('ramune', 12.6, 7.8, -12.5, 6.5),
-  astro: spots('grape', 10.9, 11.7, -12.6, 11.6),
-  musicArt: spots('peach', 10.9, 11.7, -12.6, 11.6),
-  jungle: spots('mango', -13.6, 11.8, 2.8, 12.6),
+  culture: spots('snoutzOrange', 10.9, 11.7, -12.6, 11.6),
+  sea: spots('snoutzMonogram', 12.6, 7.8, -12.5, 6.5),
+  astro: spots('glyphBlue', 10.9, 11.7, -12.6, 11.6),
+  musicArt: spots('stylizedSunset', 10.9, 11.7, -12.6, 11.6),
+  jungle: spots('punkLime', -13.6, 11.8, 2.8, 12.6),
 }
 
 export function getTreatSpots(zoneId: ParkZoneId): TreatSpots {
@@ -81,7 +169,7 @@ export const RECYCLE_RADIUS = 0.3
 export const BALLOON_STAND_RADIUS = 0.42
 export const TREAT_INTERACT_DISTANCE = 1.6
 
-/** 今日の風船の色（スタンドに並ぶ 3 色 ＋ ロゴ入り） */
+/** 今日の風船（日替わりの Meebits の 3 色 + Snoutz と Stylized の風船） */
 export function getTodaysBalloonColors(zoneId: ParkZoneId, now = new Date()): BalloonColorId[] {
   const rng = createSeededRng(hashStringToSeed(`meebits-balloons:${zoneId}:${getUtcDateKey(now)}`))
   const pool = [...BALLOON_ORDER]
@@ -89,7 +177,9 @@ export function getTodaysBalloonColors(zoneId: ParkZoneId, now = new Date()): Ba
   while (picked.length < 3) {
     picked.push(pool.splice(Math.floor(rng() * pool.length), 1)[0])
   }
-  return [...picked, 'logo']
+  // Sea の風船スタンドは、Snoutz をモノグラム柄にする（Sea の自販機と同じ柄）
+  const extra: BalloonColorId[] = zoneId === 'jungle' ? ['punk'] : zoneId === 'astro' ? ['glyph'] : []
+  return [...picked, zoneId === 'sea' ? 'snoutzMonogram' : 'snoutz', 'stylized', ...extra]
 }
 
 /** 番号ごとに固定の擬似乱数（0..1） */

@@ -4,6 +4,7 @@
  * - drinkSelf: 話している来場者も缶を持っている
  * - balloonYou / balloonSelf: 風船（色の名前を差し込む）
  * - general: ふだんの話題（自販機・風船スタンド）
+ * - brand: ほかのエリアの自販機のブランドの飲み物の紹介
  */
 import { BALLOON_COLORS, DRINKS, type BalloonColorId, type DrinkId } from '../treats/treatConfig'
 import type { PersonalityId, TalkScript } from './types'
@@ -38,7 +39,7 @@ const TEMPLATES: Record<PersonalityId, Set> = {
     balloonSelf: (c) => L([`この${c.ja}の風船？ スタンドでもらった。`, `正直、ちょっと気に入ってる。`], [`This ${c.en} balloon? Got it at the stand.`, `Honestly, I kinda like it.`]),
     general: [
       (d) => L([`このエリアの自販機、${d.ja}が出てくるんだ。`, `缶のロゴ、けっこうイケてるんだよ。`], [`The vending machine here gives you ${d.en}.`, `The logo on the can is actually pretty slick.`]),
-      () => L([`風船スタンド、毎日色が変わるんだよ。`, `ロゴ入りのやつがいちばんレアっぽい。`], [`The balloon stand changes colors every day.`, `The logo one feels the rarest.`]),
+      () => L([`風船スタンド、毎日色が変わるんだよ。`, `Snoutz とか、ブランドの風船もあるの地味にうれしい。`], [`The balloon stand changes colors every day.`, `They’ve even got brand ones like Snoutz. Low-key love that.`]),
     ],
   },
   sporty: {
@@ -78,7 +79,7 @@ const TEMPLATES: Record<PersonalityId, Set> = {
     balloonSelf: (c) => L([`${c.ja}の風船、今日のコーデに合わせたの。`, `色選びに 3 回取りかえたわ。`], [`I matched this ${c.en} balloon to my outfit.`, `I swapped it three times to get the color right.`]),
     general: [
       (d) => L([`自販機の${d.ja}、缶のデザインが素敵なの。`, `ロゴが主張しすぎないのがいいわ。`], [`The ${d.en} can from the machine is so well designed.`, `The logo doesn’t try too hard. I like that.`]),
-      () => L([`風船スタンドのロゴ入り、白地に黒でシックなのよ。`, `大人こそ持つべきね。`], [`The logo balloon is black on white — very chic.`, `Grown-ups should carry one.`]),
+      () => L([`風船のロゴ、白い風船だと黒が映えてシックなのよ。`, `大人こそ持つべきね。`], [`On a white balloon, the black logo looks so chic.`, `Grown-ups should carry one.`]),
     ],
   },
   bubbly: {
@@ -128,7 +129,7 @@ const TEMPLATES: Record<PersonalityId, Set> = {
     balloonSelf: (c) => L([`本機は${c.ja}の風船を装備しています。`, `重量バランスを再計算しました。`], [`This unit is equipped with a ${c.en} balloon.`, `Weight balance recalculated.`]),
     general: [
       (d) => L([`当エリアの自販機：${d.ja}。`, `エリアごとに、味が異なります。`], [`This area’s vending machine: ${d.en}.`, `Each area offers a different flavor.`]),
-      () => L([`風船スタンド：本日の色は 4 種。`, `うち 1 種は Meebits ロゴ入りです。`], [`Balloon stand: 4 colors today.`, `One of them has the Meebits logo.`]),
+      () => L([`風船スタンド：本日は Meebits の 3 色＋ブランドの風船。`, `すべてにロゴが入っています。`], [`Balloon stand: 3 Meebits colors plus brand balloons today.`, `Every one carries a logo.`]),
     ],
   },
 }
@@ -139,7 +140,57 @@ const TEMPLATES: Record<PersonalityId, Set> = {
  * - self: 話している人が自分の缶・風船の話
  * - general: 自販機・風船スタンドのうわさ（ときどき）
  */
-const TREAT_WEIGHT = { you: 10, self: 8, general: 3 } as const
+const TREAT_WEIGHT = { you: 10, self: 8, general: 3, brand: 3 } as const
+
+/**
+ * ブランドの飲み物の紹介（どのエリアの自販機で買えるか・缶の見た目）。
+ * 中身は共通で、最後のひと言だけ性格ごとに変える。
+ */
+const BRAND_INTROS: { drink: DrinkId; ja: string[]; en: string[] }[] = [
+  {
+    drink: 'cola',
+    ja: ['Plaza の自販機は、定番のミービッツコーラ。', '白い缶に、四角いロゴがひとつ。いちばんシンプルなやつ。'],
+    en: ['The Plaza machine has the classic Meebits Cola.', 'A white can with one square logo. The simplest of them all.'],
+  },
+  {
+    drink: 'snoutzOrange',
+    ja: ['Culture の自販機は Snoutz なんだって。', '白い缶にオレンジの帯、横長の鼻のロゴ。オレンジソーダが入ってる。'],
+    en: ['The Culture machine is all Snoutz.', 'White can, orange bands, a wide snout logo. Orange soda inside.'],
+  },
+  {
+    drink: 'snoutzMonogram',
+    ja: ['Sea の自販機は、Snoutz のモノグラム缶。', '紺の鼻のロゴがびっしり並んでて、ちょっと高級そうに見える。'],
+    en: ['The Sea machine sells the Snoutz Monogram can.', 'Navy snout logos all over it. Looks a little fancy.'],
+  },
+  {
+    drink: 'stylizedSunset',
+    ja: ['Music & Art の自販機は Stylized。', 'ラベンダーの缶に 4 色のストライプ。サンセットソーダって名前もいいよね。'],
+    en: ['The Music & Art machine is Stylized.', 'A lavender can with a four-color stripe. “Sunset Soda” is a great name too.'],
+  },
+  {
+    drink: 'punkLime',
+    ja: ['Jungle の自販機には、ゾンビパンクのライムソーダがあるよ。', '緑の缶にゾンビの顔。ジャングルにぴったり。'],
+    en: ['The Jungle machine has Zombie Punk Lime Soda.', 'A green can with a zombie face. Perfect for the jungle.'],
+  },
+  {
+    drink: 'glyphBlue',
+    ja: ['Astro の自販機は Glyph のブルーソーダ。', '白い缶に、ピクセルの紋様。宇宙っぽくて落ち着く。'],
+    en: ['The Astro machine has Glyph Blue Soda.', 'A white can with a pixel glyph. Calm and very space-like.'],
+  },
+]
+
+const BRAND_TAIL: Record<PersonalityId, Phrase> = {
+  street: { ja: '全部集めたくなるんだよな。', en: 'Makes you want to collect them all.' },
+  sporty: { ja: '全エリア走って、全部飲み比べようぜ！', en: 'Let’s run every area and try them all!' },
+  cool: { ja: '…どれも、悪くない。', en: '…None of them are bad.' },
+  photographer: { ja: '缶を並べて撮ると、いい写真になるよ。', en: 'Line up the cans and you get a great shot.' },
+  stylish: { ja: '缶のデザインで選ぶのも、アリだと思う。', en: 'Picking by can design is totally valid.' },
+  bubbly: { ja: 'ぜんぶかわいいの！ 迷っちゃう！', en: 'They’re all so cute! I can’t choose!' },
+  sisterly: { ja: '飲みすぎには気をつけてね。', en: 'Just don’t drink too many, okay?' },
+  explorer: { ja: '自販機めぐりも、立派な探検だよ。', en: 'Touring vending machines counts as exploring.' },
+  sage: { ja: '缶ひとつにも、作り手の思いが宿るものじゃ。', en: 'Even a single can carries its maker’s heart.' },
+  robot: { ja: 'ブランド数：5。全種の購入を推奨します。', en: 'Brands: 5. Recommend trying every one.' },
+}
 
 function drinkPhrase(id: DrinkId): Phrase {
   return DRINKS[id].label
@@ -182,5 +233,10 @@ export function buildTreatScripts(
   if (data.npcBalloon) make(`self-balloon-${data.npcBalloon}`, t.balloonSelf(colorPhrase(data.npcBalloon)), TREAT_WEIGHT.self)
   const gi = hash(seed + 3, talkCount) % t.general.length
   make(`general-${gi}`, t.general[gi](drinkPhrase(data.zoneDrink)), TREAT_WEIGHT.general)
+  // ブランドの紹介（いまいるエリアの自販機以外の 1 つ。ほかのエリアへ行くきっかけに）
+  const others = BRAND_INTROS.filter((b) => b.drink !== data.zoneDrink)
+  const intro = others[hash(seed + 11, talkCount) % others.length]!
+  const tail = BRAND_TAIL[p]
+  make(`brand-${intro.drink}`, L([...intro.ja, tail.ja], [...intro.en, tail.en]), TREAT_WEIGHT.brand)
   return out
 }

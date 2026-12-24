@@ -290,6 +290,14 @@ function applyStudioPopcornPose(vrm: VRM) {
   applyPopcornArmPose(vrm, 1)
 }
 
+/**
+ * 風船 — 直立のまま左手首に風船。少し見上げて風船のほうを見る。
+ */
+function applyStudioBalloonPose(vrm: VRM) {
+  applyStudioAttentionPose(vrm)
+  set(bone(vrm, VRMHumanBoneName.Head), { x: 0.12, y: 0.18, z: 0 })
+}
+
 /** Runway と同じ歩行モーションを、左手前・右足前の瞬間で固定。 */
 function applyStudioWalkPose(vrm: VRM) {
   applyVRMLocomotion(vrm, {
@@ -354,8 +362,13 @@ export function applyStudioPose(vrm: VRM | null, poseId: PhotoStudioPoseId) {
     applyStudioGmPose(vrm)
     return
   }
-  if (poseId === 'popcorn') {
+  if (poseId === 'popcorn' || poseId === 'drink') {
+    // 缶もカップと同じ構え・同じ置き方
     applyStudioPopcornPose(vrm)
+    return
+  }
+  if (poseId === 'balloon') {
+    applyStudioBalloonPose(vrm)
     return
   }
   if (poseId === 'walk') {

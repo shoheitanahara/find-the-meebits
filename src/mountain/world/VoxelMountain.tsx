@@ -11,8 +11,11 @@ import type { BlockKind, VoxelColumn } from '../config'
 import { getMountainRuntime } from '../config'
 import { getBlockTexture } from '../blockTextures'
 import { getClimbTheme } from '../climbTheme'
+import { Stars } from '@react-three/drei'
+import { applyOutdoorTimeOfDay, getSharedTimeOfDay, type OutdoorLook } from '../../park/outdoorTimeOfDay'
 import { createNeonBlockMaterial } from '../neonBlockMaterials'
 import { useMountainStore } from '../store'
+import { MountainLanterns } from './MountainLanterns'
 
 const scratch = new Object3D()
 
@@ -26,11 +29,14 @@ export function VoxelMountain() {
     [terrainVersion, runtime.columns],
   )
   const flag = theme.flag
+  const period = theme.id === 'meeb' ? getSharedTimeOfDay() : 'noon'
+  const lit = period === 'evening' || period === 'night'
 
   return (
     <group key={`${theme.id}-${terrainVersion}`}>
       {theme.voidMode === 'abyss' ? <NeonAbyssVoid /> : <MinecraftVoid />}
       {theme.id === 'neon' ? <NeonSparkles /> : null}
+      {lit ? <MountainLanterns night={period === 'night'} terrainVersion={terrainVersion} /> : null}
 
       {shafts.map((group) => (
         <TexturedColumnBatch
@@ -452,17 +458,53 @@ function AbyssRifts({ cells }: { cells: { x: number; z: number; shade: number }[
 export function MountainAtmosphere() {
   const theme = getClimbTheme()
   const a = theme.atmosphere
+  // Mt. Meeb はパークと同じ時間帯で明るさを変える（Jerry Mountain はネオンの世界観のまま）
+  const look = useMemo(() => {
+    const base: OutdoorLook = {
+      background: a.background,
+      fog: a.fog,
+      ambient: a.ambient,
+      ambientColor: '#ffffff',
+      hemiSky: a.hemiSky,
+      hemiGround: a.hemiGround,
+      hemiIntensity: a.hemiIntensity,
+      sunIntensity: a.sunIntensity,
+      sunColor: a.sunColor,
+      fill: 1,
+      showStars: false,
+    }
+    if (theme.id !== 'meeb') return base
+    const period = getSharedTimeOfDay()
+    const look = applyOutdoorTimeOfDay(base, period)
+    // 山は日陰の面が多く、そのままだと夜は暗すぎる → 月明かりで青白く持ち上げる
+    if (period === 'night') {
+      return {
+        ...look,
+        background: '#16244a',
+        fog: '#1c2c56',
+        ambient: look.ambient * 1.5,
+        ambientColor: '#a8b8f0',
+        hemiSky: '#8aa0e0',
+        hemiGround: '#2a1c2a',
+        hemiIntensity: look.hemiIntensity * 1.6,
+        sunIntensity: look.sunIntensity * 1.5,
+        sunColor: '#c8d4ff',
+      }
+    }
+    return look
+  }, [a, theme.id])
   return (
     <>
-      <color attach="background" args={[a.background]} />
-      <fog attach="fog" args={[a.fog, a.fogNear, a.fogFar]} />
-      <ambientLight intensity={a.ambient} />
-      <hemisphereLight args={[a.hemiSky, a.hemiGround, a.hemiIntensity]} />
+      <color attach="background" args={[look.background]} />
+      <fog attach="fog" args={[look.fog, a.fogNear, a.fogFar]} />
+      {look.showStars ? <Stars radius={180} depth={60} count={1400} factor={4} saturation={0.1} fade speed={0.2} /> : null}
+      <ambientLight intensity={look.ambient} color={look.ambientColor} />
+      <hemisphereLight args={[look.hemiSky, look.hemiGround, look.hemiIntensity]} />
       <directionalLight
         castShadow
         position={[42, 48, 18]}
-        intensity={a.sunIntensity}
-        color={a.sunColor}
+        intensity={look.sunIntensity}
+        color={look.sunColor}
         shadow-mapSize={[1536, 1536]}
         shadow-bias={-0.00035}
         shadow-normalBias={0.04}

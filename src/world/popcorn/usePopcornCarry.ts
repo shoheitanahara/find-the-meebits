@@ -94,12 +94,28 @@ export function placeDrinkAtHand(vrm: VRM | null, root: Object3D | null, prop: O
   placePopcornAtHand(vrm, root, prop)
 }
 
-/** 風船のひもの結び目（左手首）のワールド位置。VRM がなければ false */
+const elbowWorld = new Vector3()
+
+/** 女性の体は、こぶしが前腕のメッシュの先で終わる（手のボーンより少し手前）。結び目を前腕側へ戻す量 */
+const FEMALE_KNOT_BACK = 0.07
+
+/** 風船のひもの結び目（左手のこぶしの中）のワールド位置。VRM がなければ false */
 export function getLeftWristWorld(vrm: VRM | null, out: Vector3): boolean {
-  const hand = vrm?.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftHand)
+  if (!vrm) return false
+  // 実際に描かれている骨（raw）で測る。normalized の骨は、置き場所によってはワールド位置が追従しない
+  const hand = vrm.humanoid.getRawBoneNode(VRMHumanBoneName.LeftHand)
   if (!hand) return false
   hand.getWorldPosition(out)
-  out.y -= 0.03
+  const lower = isFemaleBody(vrm) ? vrm.humanoid.getRawBoneNode(VRMHumanBoneName.LeftLowerArm) : null
+  if (lower) {
+    // 手のボーン → ひじの向きへ戻して、短いこぶしの中に結ぶ
+    lower.getWorldPosition(elbowWorld)
+    elbowWorld.sub(out)
+    const len = elbowWorld.length()
+    if (len > 1e-4) out.addScaledVector(elbowWorld, Math.min(FEMALE_KNOT_BACK, len * 0.5) / len)
+  } else {
+    out.y -= 0.03
+  }
   return true
 }
 

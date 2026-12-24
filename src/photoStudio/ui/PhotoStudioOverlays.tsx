@@ -32,6 +32,10 @@ import {
   PHONE_LAND_OVERLAY_TITLE,
 } from '../../ui/phoneLandscape'
 import { POPCORN_FLAVOR_IDS, getPopcornFlavor } from '../../world/popcorn/popcornFlavors'
+import { BALLOON_COLORS, DRINKS, type BalloonColorId, type DrinkId } from '../../top/treats/treatConfig'
+
+const DRINK_IDS = Object.keys(DRINKS) as DrinkId[]
+const BALLOON_IDS = Object.keys(BALLOON_COLORS) as BalloonColorId[]
 
 /** スタート: 引き継いだ ID を表示しつつ変更可能。 */
 export function PhotoStudioStartScreen() {
@@ -199,6 +203,10 @@ export function PhotoStudioControls() {
   const setGmMugColorId = usePhotoStudioStore((state) => state.setGmMugColorId)
   const popcornFlavorId = usePhotoStudioStore((state) => state.popcornFlavorId)
   const setPopcornFlavorId = usePhotoStudioStore((state) => state.setPopcornFlavorId)
+  const drinkId = usePhotoStudioStore((state) => state.drinkId)
+  const setDrinkId = usePhotoStudioStore((state) => state.setDrinkId)
+  const balloonColorId = usePhotoStudioStore((state) => state.balloonColorId)
+  const setBalloonColorId = usePhotoStudioStore((state) => state.setBalloonColorId)
   const setBrightness = usePhotoStudioStore((state) => state.setBrightness)
   const resetRotation = usePhotoStudioStore((state) => state.resetRotation)
   const exitToIdle = usePhotoStudioStore((state) => state.exitToIdle)
@@ -329,6 +337,67 @@ export function PhotoStudioControls() {
             <p className="mt-1.5 text-[0.6rem] text-white/35">
               {getPopcornFlavor(popcornFlavorId).label[locale]}
             </p>
+          </div>
+        ) : null}
+
+        {poseId === 'drink' ? (
+          <div>
+            <p className="text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/45">
+              {t.drinkDesign}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {DRINK_IDS.map((id) => {
+                const drink = DRINKS[id]
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={drink.label[locale]}
+                    aria-label={drink.label[locale]}
+                    className={`h-8 w-8 shrink-0 rounded-full border-2 transition ${
+                      drinkId === id ? 'scale-110 border-white' : 'border-white/20'
+                    }`}
+                    // 缶の地の色とアクセントを半分ずつ
+                    style={{ background: `linear-gradient(90deg, ${drink.can} 0 50%, ${drink.accent} 50% 100%)` }}
+                    onClick={() => {
+                      setDrinkId(id)
+                      playSfx('uiClick')
+                    }}
+                  />
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-[0.6rem] text-white/35">{DRINKS[drinkId].label[locale]}</p>
+          </div>
+        ) : null}
+
+        {poseId === 'balloon' ? (
+          <div>
+            <p className="text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/45">
+              {t.balloonDesign}
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {BALLOON_IDS.map((id) => {
+                const balloon = BALLOON_COLORS[id]
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={balloon.label[locale]}
+                    aria-label={balloon.label[locale]}
+                    className={`h-8 w-8 shrink-0 rounded-full border-2 transition ${
+                      balloonColorId === id ? 'scale-110 border-white' : 'border-white/20'
+                    }`}
+                    style={{ background: balloon.color }}
+                    onClick={() => {
+                      setBalloonColorId(id)
+                      playSfx('uiClick')
+                    }}
+                  />
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-[0.6rem] text-white/35">{BALLOON_COLORS[balloonColorId].label[locale]}</p>
           </div>
         ) : null}
 

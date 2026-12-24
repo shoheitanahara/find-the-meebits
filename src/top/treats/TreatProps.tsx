@@ -5,13 +5,31 @@ import type { ParkZoneId } from '../parkZones'
 import { useTopStore } from '../topStore'
 import {
   BALLOON_COLORS,
+  BRAND_LINEUP,
   DRINKS,
+  drinkInk,
   getTodaysBalloonColors,
   getTreatSpots,
   type BalloonColorId,
   type DrinkId,
 } from './treatConfig'
-import { getBalloonLogoTexture, getCanLabelTexture, getVendingSignTexture } from './treatTextures'
+import { getLocale } from '../../i18n/locale'
+import {
+  getBalloonLogoTexture,
+  getBrandBalloonTexture,
+  getCanLabelTexture,
+  getGlyphCanTexture,
+  getGlyphSignTexture,
+  getPunkCanTexture,
+  getPunkSignTexture,
+  getSnoutzCanTexture,
+  getSnoutzMonogramCanTexture,
+  getSnoutzSignTexture,
+  getStylizedCanTexture,
+  getStylizedSignTexture,
+  getVendingFlavorTexture,
+  getVendingSignTexture,
+} from './treatTextures'
 
 /** 缶の寸法（底が原点） */
 export const CAN_RADIUS = 0.042
@@ -22,7 +40,7 @@ export const CAN_HEIGHT = 0.13
  */
 export const HAND_CAN_SCALE = 1.9
 
-/** Meebits ロゴ缶。底が原点 */
+/** ドリンクの缶（ブランドごとのデザイン）。底が原点 */
 export function DrinkCan({
   drink,
   scale = 1,
@@ -34,10 +52,22 @@ export function DrinkCan({
   centered?: boolean
 }) {
   const info = DRINKS[drink]
-  const label = getCanLabelTexture(info.can, info.accent)
+  const label =
+    info.brand === 'punk'
+      ? getPunkCanTexture(info.can, info.accent)
+      : info.brand === 'glyph'
+      ? getGlyphCanTexture(info.can, info.accent)
+      : info.pattern === 'monogram'
+      ? getSnoutzMonogramCanTexture(info.can, info.accent)
+      : info.brand === 'snoutz'
+      ? getSnoutzCanTexture(info.can, info.accent)
+      : info.brand === 'stylized'
+        ? getStylizedCanTexture(info.can, info.accent)
+        : getCanLabelTexture(info.can, info.accent)
   return (
     <group scale={scale} position={[0, centered ? (-CAN_HEIGHT * scale) / 2 : 0, 0]}>
-      <mesh position={[0, CAN_HEIGHT / 2, 0]} castShadow>
+      {/* ラベルのロゴ（テクスチャの 1/4 と 3/4）が正面（+Z）と背面に来るように回す */}
+      <mesh position={[0, CAN_HEIGHT / 2, 0]} rotation={[0, -Math.PI / 2, 0]} castShadow>
         <cylinderGeometry args={[CAN_RADIUS, CAN_RADIUS, CAN_HEIGHT * 0.86, 18, 1, true]} />
         <meshStandardMaterial map={label} roughness={0.32} metalness={0.35} />
       </mesh>
@@ -59,7 +89,14 @@ export function DrinkCan({
   )
 }
 
-const DISPLAY_ORDER: readonly DrinkId[] = ['cola', 'cocoa', 'matcha', 'ramune', 'grape', 'peach', 'mango']
+/** ブランドごとの自販機の見た目（筐体・台座の色） */
+const MACHINE_LOOK = {
+  meebits: { body: '#ecebe6', base: '#5b5f66' },
+  snoutz: { body: '#f4f2ee', base: '#ee5a24' },
+  stylized: { body: '#d9dcf6', base: '#3a2fb0' },
+  punk: { body: '#c4dcbc', base: '#262833' },
+  glyph: { body: '#f2f2f6', base: '#24263c' },
+} as const
 
 /**
  * Meebits ドリンク自販機（正面 = +Z）。白い筐体に、上の看板と見本の缶、取り出し口だけ。
@@ -70,27 +107,43 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
   const timeOfDay = useTopStore((state) => state.timeOfDay)
   const night = timeOfDay === 'night' || timeOfDay === 'evening'
   const info = DRINKS[drink]
-  const sign = getVendingSignTexture(info.can, info.accent)
-  // 1 段目はそのエリアの味、2 段目はほかの味
+  const look = info.pattern === 'monogram' ? { body: '#f4f3f8', base: info.accent } : MACHINE_LOOK[info.brand]
+  const sign =
+    info.brand === 'punk'
+      ? getPunkSignTexture(info.accent, info.can)
+      : info.brand === 'glyph'
+      ? getGlyphSignTexture(info.accent, info.can)
+      : info.brand === 'snoutz'
+      ? getSnoutzSignTexture(info.accent, info.can)
+      : info.brand === 'stylized'
+        ? getStylizedSignTexture(info.accent, info.can)
+        : getVendingSignTexture(info.can, info.accent)
+  const ink = drinkInk(drink)
+  const flavorLabel = getVendingFlavorTexture(info.label[getLocale() === 'ja' ? 'ja' : 'en'], ink)
+  // 1 段目はそのエリアの味、2 段目は同じブランドのほかの味（1 種類だけのブランドは 2 段とも同じ）
   const display = useMemo(() => {
-    const others = DISPLAY_ORDER.filter((id) => id !== drink)
-    return [
-      [drink, drink, drink, drink],
-      others.slice(0, 4),
-    ] as DrinkId[][]
-  }, [drink])
+    const lineup = BRAND_LINEUP[info.brand]
+    const others = lineup.filter((id) => id !== drink)
+    const second =
+      others.length >= 4
+        ? others.slice(0, 4)
+        : others.length > 0
+          ? [others[0]!, others[0]!, others[0]!, others[0]!]
+          : [drink, drink, drink, drink]
+    return [[drink, drink, drink, drink], second] as DrinkId[][]
+  }, [drink, info.brand])
 
   return (
     <group position={vending}>
       {/* 筐体 */}
       <mesh position={[0, 0.94, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.0, 1.84, 0.74]} />
-        <meshStandardMaterial color="#ecebe6" roughness={0.55} metalness={0.15} />
+        <meshStandardMaterial color={look.body} roughness={0.55} metalness={0.15} />
       </mesh>
       {/* 台座 */}
       <mesh position={[0, 0.03, 0]} receiveShadow>
         <boxGeometry args={[1.04, 0.06, 0.78]} />
-        <meshStandardMaterial color="#5b5f66" roughness={0.8} />
+        <meshStandardMaterial color={look.base} roughness={0.8} />
       </mesh>
       {/* 看板 */}
       <mesh position={[0, 1.66, 0.371]}>
@@ -126,8 +179,8 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
         <mesh key={c} position={[-0.3 + c * 0.2, 0.76, 0.374]}>
           <boxGeometry args={[0.1, 0.045, 0.02]} />
           <meshStandardMaterial
-            color={c === 0 ? info.can : '#d8dbe0'}
-            emissive={c === 0 ? info.can : '#9fb4c8'}
+            color={c === 0 ? ink : '#d8dbe0'}
+            emissive={c === 0 ? ink : '#9fb4c8'}
             emissiveIntensity={night ? 0.7 : 0.2}
           />
         </mesh>
@@ -136,6 +189,17 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
       <mesh position={[0.3, 0.6, 0.374]}>
         <boxGeometry args={[0.16, 0.16, 0.02]} />
         <meshStandardMaterial color="#c7cad0" metalness={0.6} roughness={0.35} />
+      </mesh>
+      {/* 味の名前（取り出し口の上） */}
+      <mesh position={[0, 0.455, 0.372]}>
+        <planeGeometry args={[0.76, 0.15]} />
+        <meshStandardMaterial
+          map={flavorLabel}
+          emissiveMap={flavorLabel}
+          emissive="#ffffff"
+          emissiveIntensity={night ? 0.35 : 0.08}
+          roughness={0.6}
+        />
       </mesh>
       {/* 取り出し口 */}
       <mesh position={[0, 0.26, 0.36]}>
@@ -182,14 +246,23 @@ const stringDir = new Vector3()
 /** 風船 1 個（底の結び目が原点、上へふくらむ） */
 export function BalloonMesh({ colorId, size = 1 }: { colorId: BalloonColorId; size?: number }) {
   const color = BALLOON_COLORS[colorId].color
-  const map = colorId === 'logo' ? getBalloonLogoTexture(color, '#26282d') : null
+  // どの色にもロゴ。明るい色（黄・白）は黒いロゴ、ほかは白いロゴ
+  const light = colorId === 'yellow' || colorId === 'white'
+  const map =
+    colorId === 'snoutz' ||
+    colorId === 'snoutzMonogram' ||
+    colorId === 'stylized' ||
+    colorId === 'punk' ||
+    colorId === 'glyph'
+      ? getBrandBalloonTexture(colorId, color)
+      : getBalloonLogoTexture(color, light ? '#26282d' : '#fbf8f2')
   const r = 0.21 * size
   return (
     <group>
       <mesh position={[0, r * 1.12, 0]} scale={[1, 1.16, 1]} castShadow>
         <sphereGeometry args={[r, 20, 16]} />
         <meshStandardMaterial
-          color={map ? '#ffffff' : color}
+          color="#ffffff"
           map={map}
           roughness={0.28}
           metalness={0.05}

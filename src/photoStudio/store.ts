@@ -1,4 +1,5 @@
 import type { PopcornFlavorId } from '../world/popcorn/popcornFlavors'
+import type { BalloonColorId, DrinkId } from '../top/treats/treatConfig'
 import { create } from 'zustand'
 import {
   clampMeebitId,
@@ -55,6 +56,10 @@ type PhotoStudioState = {
   gmMugColorId: PhotoStudioGmMugColorId
   /** ポップコーンポーズのカップの味（色） */
   popcornFlavorId: PopcornFlavorId
+  /** ドリンクポーズの缶の柄 */
+  drinkId: DrinkId
+  /** 風船ポーズの風船の柄 */
+  balloonColorId: BalloonColorId
   /** toneMappingExposure（明るさスライダー） */
   brightness: number
   /** 左右回転のみ（Y 軸, rad） */
@@ -80,6 +85,8 @@ type PhotoStudioState = {
   setCameraAngleId: (id: PhotoStudioCameraAngleId) => void
   setGmMugColorId: (id: PhotoStudioGmMugColorId) => void
   setPopcornFlavorId: (id: PopcornFlavorId) => void
+  setDrinkId: (id: DrinkId) => void
+  setBalloonColorId: (id: BalloonColorId) => void
   setBrightness: (value: number) => void
   nudgeYaw: (dYaw: number) => void
   resetRotation: () => void
@@ -120,6 +127,8 @@ export const usePhotoStudioStore = create<PhotoStudioState>((set, get) => ({
   cameraAngleId: 'default',
   gmMugColorId: PHOTO_STUDIO.gmMug.colorVariants[0].id,
   popcornFlavorId: 'salt',
+  drinkId: 'cola',
+  balloonColorId: 'red',
   brightness: PHOTO_STUDIO.lighting.exposureDefault,
   rotYaw: PHOTO_STUDIO.orbit.defaultYaw,
   capturing: false,
@@ -162,6 +171,8 @@ export const usePhotoStudioStore = create<PhotoStudioState>((set, get) => ({
   setCameraAngleId: (cameraAngleId) => set({ cameraAngleId }),
   setGmMugColorId: (gmMugColorId) => set({ gmMugColorId }),
   setPopcornFlavorId: (popcornFlavorId) => set({ popcornFlavorId }),
+  setDrinkId: (drinkId) => set({ drinkId }),
+  setBalloonColorId: (balloonColorId) => set({ balloonColorId }),
   setBrightness: (value) => set({ brightness: clampBrightness(value) }),
   nudgeYaw: (dYaw) => set({ rotYaw: wrapYaw(get().rotYaw + dYaw) }),
   resetRotation: () => set({ rotYaw: PHOTO_STUDIO.orbit.defaultYaw }),

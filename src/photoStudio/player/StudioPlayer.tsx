@@ -22,7 +22,14 @@ import { usePhotoStudioStore } from '../store'
 import { StudioFigurePedestal } from '../world/StudioFigurePedestal'
 import { StudioGmMug } from '../world/StudioGmMug'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
-import { placePopcornAtHand } from '../../world/popcorn/usePopcornCarry'
+import {
+  getLeftSideOfBody,
+  getLeftWristWorld,
+  placeDrinkAtHand,
+  placePopcornAtHand,
+} from '../../world/popcorn/usePopcornCarry'
+import { DrinkCan, HAND_CAN_SCALE } from '../../top/treats/TreatProps'
+import { TetheredBalloon } from '../../top/treats/TetheredBalloon'
 import { StudioSitChair } from '../world/StudioSitChair'
 import { StudioSleepSofa } from '../world/StudioSleepSofa'
 
@@ -100,16 +107,21 @@ export function StudioPlayer() {
   const pistolAnchorRef = useRef<Group>(null)
   const mugAnchorRef = useRef<Group>(null)
   const popcornAnchorRef = useRef<Group>(null)
+  const drinkAnchorRef = useRef<Group>(null)
   const meebitNumber = usePhotoStudioStore((state) => state.meebitNumber)
   const poseId = usePhotoStudioStore((state) => state.poseId)
   const rotYaw = usePhotoStudioStore((state) => state.rotYaw)
   const backgroundId = usePhotoStudioStore((state) => state.backgroundId)
   const gmMugColorId = usePhotoStudioStore((state) => state.gmMugColorId)
   const popcornFlavorId = usePhotoStudioStore((state) => state.popcornFlavorId)
+  const drinkId = usePhotoStudioStore((state) => state.drinkId)
+  const balloonColorId = usePhotoStudioStore((state) => state.balloonColorId)
   const { vrmRef, vrmScene, status, update } = useVRMModel(meebitNumber, true, 0, true, true)
   const isShoot = poseId === 'shoot'
   const isGm = poseId === 'gm'
   const isPopcorn = poseId === 'popcorn'
+  const isDrink = poseId === 'drink'
+  const isBalloon = poseId === 'balloon'
   const isJump = poseId === 'jump'
   const isFigure = poseId === 'figure'
   const isSleep = poseId === 'sleep'
@@ -159,6 +171,10 @@ export function StudioPlayer() {
       // カップはパークと同じく左手
       if (popcornAnchorRef.current) {
         placePopcornAtHand(vrmRef.current, rootRef.current, popcornAnchorRef.current)
+      }
+    } else if (isDrink) {
+      if (drinkAnchorRef.current) {
+        placeDrinkAtHand(vrmRef.current, rootRef.current, drinkAnchorRef.current)
       }
     }
     update(Math.min(delta, 0.05))
@@ -262,6 +278,20 @@ export function StudioPlayer() {
         <group ref={popcornAnchorRef}>
           <PopcornBucket flavor={popcornFlavorId} />
         </group>
+      ) : null}
+      {isDrink ? (
+        <group ref={drinkAnchorRef}>
+          <DrinkCan drink={drinkId} scale={HAND_CAN_SCALE} />
+        </group>
+      ) : null}
+      {isBalloon ? (
+        <TetheredBalloon
+          key={`${meebitNumber}-${balloonColorId}`}
+          colorId={balloonColorId}
+          getAnchor={(out) => getLeftWristWorld(vrmRef.current, out)}
+          getBody={(center, outward) => getLeftSideOfBody(rootRef.current, center, outward)}
+          length={0.95}
+        />
       ) : null}
     </group>
   )

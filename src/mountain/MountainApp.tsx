@@ -11,7 +11,7 @@ import {
   LANGUAGE_SWITCHER_ATTRACTION_CLASS,
   LanguageSwitcher,
 } from '../ui/LanguageSwitcher'
-import { ClearOverlay, ClimbHud, TitleScreen } from './ui/Screens'
+import { ClearOverlay, ClimbHud, FallBlackout, TitleScreen } from './ui/Screens'
 import { MountainAtmosphere, VoxelMountain } from './world/VoxelMountain'
 import { MountainTrailNpcs } from './world/MountainTrailNpcs'
 
@@ -74,6 +74,7 @@ export function MountainApp() {
       ) : null}
 
       <TitleScreen />
+      <FallBlackout />
       <ClimbHud />
       <ClearOverlay />
       <ParkReturnButton />

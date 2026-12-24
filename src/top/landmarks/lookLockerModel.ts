@@ -1,6 +1,7 @@
 /**
  * Look Locker — 紺の試着室ブティック（Culture 西）。
- * 正面左右のショーウィンドウに、帽子をかぶった立体のマネキン。
+ * 正面左右のショーウィンドウに、ブランドのポスター（文字なし、地の色 1 色に大きなマーク 1 つ）
+ * （Glyph・Zombie Punk・Snoutz・Stylized）。
  * 側面は試着室のカーテン窓。光はウィンドウの間接光だけ（点滅なし）。壁に絵柄は描かない。
  */
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
@@ -20,54 +21,114 @@ const COLORS = {
   frame: '#c8d4e4',
   windowBack: '#e8ecf2',
   softLight: '#f4e8d0',
-  mannequin: '#d8d2c8',
-  mannequinShade: '#b8b2a8',
-  hatA: '#2a2a34',
-  hatB: '#b84a3a',
-  hatBand: '#d4b46a',
-  scarf: '#4a78b8',
-  rail: '#a8b0bc',
   curtain: '#6a2a3a',
   curtainFold: '#55202e',
 } as const
 
 const BODY_TOP_Y = 4.3
 
-/** 立体のマネキン（台・脚・胴・首・頭・帽子）。足元の中心を (x, y, z) に置く */
-function addMannequin(b: VoxelBuilder, x: number, y: number, z: number, hat: string, accent: string) {
-  b.box([x, y + 0.03, z], [0.42, 0.06, 0.32], COLORS.mannequinShade)
-  b.box([x, y + 0.35, z], [0.06, 0.6, 0.06], COLORS.rail)
-  b.box([x, y + 0.85, z], [0.5, 0.42, 0.26], COLORS.mannequin)
-  b.box([x, y + 1.12, z], [0.58, 0.14, 0.28], COLORS.mannequin)
-  b.box([x, y + 1.12, z + 0.01], [0.6, 0.06, 0.29], accent)
-  b.box([x, y + 1.25, z], [0.1, 0.12, 0.1], COLORS.mannequinShade)
-  b.box([x, y + 1.43, z], [0.24, 0.26, 0.22], COLORS.mannequin)
-  // 帽子（つば＋山＋リボン）
-  b.box([x, y + 1.58, z], [0.44, 0.04, 0.38], hat)
-  b.box([x, y + 1.7, z], [0.26, 0.2, 0.24], hat)
-  b.box([x, y + 1.63, z], [0.27, 0.04, 0.25], COLORS.hatBand)
+type Paint = (x: number, y: number, w: number, h: number, color: string) => void
+
+/** Snoutz の鼻のロゴ（横長の四角に縦長の鼻の穴 2 つ） */
+function paintSnout(paint: Paint, cx: number, cy: number, h: number, ink: string, bg: string) {
+  const w = h * 1.2
+  paint(cx, cy, w, h, ink)
+  for (const side of [-1, 1]) paint(cx + side * w * 0.25, cy, w * 0.18, h * 0.56, bg)
 }
 
-/** 正面のショーウィンドウ（明るい背景＋マネキン） */
+/**
+ * ブランドのポスター（文字なし）。地の色 1 色に、大きなマークを 1 つだけ。
+ * 座標はポスターの中心が原点（幅 0.6 × 高さ 0.7 m。縦長にしすぎない）。
+ */
+const POSTER_W = 0.6
+const POSTER_H = 0.7
+const BRAND_POSTERS: { bg: string; paint: (p: Paint) => void }[] = [
+  // Glyph：紺に白いピクセルの紋様、下に細い白線
+  {
+    bg: '#24263c',
+    paint: (p) => {
+      const px = 0.026
+      const cells: [number, number][] = [
+        [0, 0], [1, 0], [0, 1], [13, 0], [14, 0], [14, 1],
+        [0, 13], [0, 14], [1, 14], [14, 13], [13, 14], [14, 14],
+        [7, 0], [7, 14], [0, 7], [14, 7], [5, 5], [9, 5], [5, 9], [9, 9],
+      ]
+      for (const [cx, cy] of [[7, 3], [3, 7], [11, 7], [7, 11]] as const) {
+        cells.push([cx, cy], [cx - 1, cy - 1], [cx + 1, cy - 1], [cx - 1, cy + 1], [cx + 1, cy + 1])
+      }
+      for (const [x, y] of cells) p((x - 7) * px, 0.04 + (7 - y) * px, px, px, '#f3f3f7')
+      p(0, -0.27, 0.2, 0.016, '#f3f3f7')
+    },
+  },
+  // Zombie Punk：薄い緑にゾンビの顔
+  {
+    bg: '#b7d3ae',
+    paint: (p) => {
+      const u = 0.044
+      const ox = -3.1 * u
+      const oy = 6.1 * u - 0.01
+      const rects: [string, number, number, number, number][] = [
+        ['#7a9e5c', 0, 0, 2, 1.4],
+        ['#e2453c', 0, 1.4, 1, 1.3],
+        ['#22222e', 1, 1.4, 1, 1.3],
+        ['#7a9e5c', 0, 2.7, 1, 1.7],
+        ['#7a9e5c', 4.2, 0.3, 2, 1.4],
+        ['#e2453c', 4.2, 1.7, 1.1, 1.2],
+        ['#22222e', 5.3, 1.7, 0.9, 1.2],
+        ['#7a9e5c', 4.2, 2.9, 1.1, 1.5],
+        ['#22222e', 2.15, 5.6, 2, 1.3],
+        ['#22222e', 1, 9.6, 3.2, 1.3],
+        ['#7a9e5c', 1, 10.9, 1, 1.3],
+      ]
+      for (const [c, x, y, w, h] of rects) p(ox + (x + w / 2) * u, oy - (y + h / 2) * u, w * u, h * u, c)
+    },
+  },
+  // Snoutz：オレンジに白い鼻、下に細い白線
+  {
+    bg: '#ee5a24',
+    paint: (p) => {
+      paintSnout(p, 0, 0.05, 0.2, '#f6f4ef', '#ee5a24')
+      p(0, -0.27, 0.2, 0.016, '#f6f4ef')
+    },
+  },
+  // Stylized：藍色に 4 色のストライプ、下に細いラベンダーの線
+  {
+    bg: '#3a2fb0',
+    paint: (p) => {
+      ;['#e8a25a', '#f0525a', '#f052e8', '#a334f0'].forEach((c, i) => p(-0.165 + i * 0.11, 0.05, 0.11, 0.09, c))
+      p(0, -0.27, 0.2, 0.016, '#c9cdf4')
+    },
+  },
+]
+
+/** ポスター 1 枚（細い黒の縁＋地＋マーク）。中心を (x, y, z) に置く */
+function addPoster(b: VoxelBuilder, x: number, y: number, z: number, poster: (typeof BRAND_POSTERS)[number]) {
+  b.box([x, y, z - 0.012], [POSTER_W + 0.03, POSTER_H + 0.03, 0.012], COLORS.trim)
+  b.box([x, y, z], [POSTER_W, POSTER_H, 0.012], poster.bg)
+  poster.paint((px, py, w, h, color) => {
+    b.box([x + px, y + py, z + 0.009], [w, h, 0.006], color)
+  })
+}
+
+/** 正面のショーウィンドウ（明るい背景に、ブランドのポスターを等間隔に） */
 function addShopWindows(b: VoxelBuilder, doorHalfWidth: number) {
   const { bodyHalfWidth, bodyFrontZ } = LANDMARK_LAYOUT
   const inner = doorHalfWidth + 0.4
   const outer = bodyHalfWidth - 0.18
   const cx = (inner + outer) / 2
   const width = outer - inner
+  // 左の窓に Glyph・Zombie Punk、右の窓に Snoutz・Stylized
+  const groups = [BRAND_POSTERS.slice(0, 2), BRAND_POSTERS.slice(2, 4)]
   for (const side of [-1, 1] as const) {
     const x = side * cx
     b.box([x, 2.0, bodyFrontZ + 0.04], [width + 0.12, 2.7, 0.08], COLORS.frame)
     b.box([x, 2.0, bodyFrontZ + 0.07], [width - 0.08, 2.5, 0.03], COLORS.windowBack)
     b.box([x, 3.15, bodyFrontZ + 0.1], [width - 0.2, 0.04, 0.04], COLORS.softLight, { glow: true })
-    addMannequin(
-      b,
-      x,
-      0.7,
-      bodyFrontZ + 0.3,
-      side < 0 ? COLORS.hatA : COLORS.hatB,
-      side < 0 ? COLORS.scarf : COLORS.hatBand,
-    )
+    const posters = groups[side < 0 ? 0 : 1]!
+    const spacing = width / posters.length
+    posters.forEach((poster, i) => {
+      addPoster(b, x - width / 2 + spacing * (i + 0.5), 2.0, bodyFrontZ + 0.1, poster)
+    })
     // 窓台
     b.box([x, 0.62, bodyFrontZ + 0.12], [width + 0.2, 0.08, 0.24], COLORS.frame)
   }

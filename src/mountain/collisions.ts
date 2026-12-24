@@ -73,7 +73,6 @@ export function resolveVertical(body: PlayerBody, dt: number, blocks: VoxelBlock
   body.onGround = false
 
   const r = MOUNTAIN.playerRadius
-  const runtime = getMountainRuntime()
 
   if (body.vy <= 0) {
     for (const block of blocks) {
@@ -100,15 +99,17 @@ export function resolveVertical(body: PlayerBody, dt: number, blocks: VoxelBlock
     }
   }
 
-  if (body.y < MOUNTAIN.fallY) {
-    body.x = runtime.start.x
-    body.y = runtime.start.y
-    body.z = runtime.start.z
-    body.vx = 0
-    body.vy = 0
-    body.vz = 0
-    body.onGround = true
+  // 奈落へ落ちたときのリスタートは ClimbController の落下演出が行う
+}
+
+/** 真下（足もとより下）に乗れる足場があるか。なければ奈落へ落ちている */
+export function hasSupportBelow(body: PlayerBody, blocks: VoxelBlock[] = activeBlocks()) {
+  const r = MOUNTAIN.playerRadius * 0.92
+  for (const block of blocks) {
+    if (blockTop(block) > body.y + 0.05) continue
+    if (overlapsXZ(body, block, r)) return true
   }
+  return false
 }
 
 export function isAtGoal(body: PlayerBody) {
