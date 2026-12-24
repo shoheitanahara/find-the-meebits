@@ -18,7 +18,7 @@ export function MountainMobileControls() {
   const t = copy[getLocale()]
 
   return (
-    <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}>
+    <div className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 px-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))_+_1.5rem)] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}>
       <p className="mb-2 text-center text-[0.65rem] text-white/55 phone-land:hidden">{t.dashHint}</p>
       <div className="flex items-end justify-between gap-3">
         <VirtualJoystick />

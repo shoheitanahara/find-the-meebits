@@ -100,7 +100,10 @@ export function StudioEnvironment() {
 export function StudioCamera() {
   const framingId = usePhotoStudioStore((state) => state.framingId)
   const cameraAngleId = usePhotoStudioStore((state) => state.cameraAngleId)
-  const setup = getCameraSetup(framingId, cameraAngleId)
+  const setup = getCameraSetup(framingId, cameraAngleId, {
+    zoom: usePhotoStudioStore.getState().customZoom,
+    height: usePhotoStudioStore.getState().customHeight,
+  })
   const [px, py, pz] = setup.cameraPosition
 
   return (
@@ -119,7 +122,10 @@ function StudioCameraRig() {
     if (!isPerspectiveCamera(cam)) return
 
     const studio = usePhotoStudioStore.getState()
-    const setup = getCameraSetup(studio.framingId, studio.cameraAngleId)
+    const setup = getCameraSetup(studio.framingId, studio.cameraAngleId, {
+      zoom: studio.customZoom,
+      height: studio.customHeight,
+    })
     const dt = Math.min(delta, 0.05)
     const t = 1 - Math.exp(-dt * 8)
     cameraPos.set(setup.cameraPosition[0], setup.cameraPosition[1], setup.cameraPosition[2])

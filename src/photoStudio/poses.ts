@@ -194,38 +194,6 @@ function applyStudioFigurePose(vrm: VRM) {
   applyVRMAttentionPose(vrm)
 }
 
-/**
- * ソファで横向きに寝る — 横倒しは StudioPlayer の group 回転。
- * ボーンは立位空間で胎児（膝を抱える）。胴の正 X は後傾なので使わない。
- * 右腕は脇にすると座面を突き抜けるので、少し前へ出して胸の上へ。
- */
-function applyStudioSleepPose(vrm: VRM) {
-  resetShoulders(vrm)
-  resetHands(vrm)
-  set(bone(vrm, VRMHumanBoneName.Hips), { x: 0, y: 0, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.Spine), { x: -0.14, y: -0.04, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.Chest), { x: -0.08, y: -0.02, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.Head), { x: 0.1, y: -0.18, z: -0.06 })
-  // 下側（左）は上腕を前へ水平に出し、肘を深く曲げて手を頬の横へ（座面の前縁からはみ出さない）。
-  // 上側（右）は胸の前へ。肘は Y で曲げる
-  setArm(vrm, 'left', {
-    upperX: 1.5,
-    upperZ: attentionArmZ.left * 0.96,
-    bend: 2.35,
-  })
-  setArm(vrm, 'right', {
-    upperX: 0.55,
-    upperZ: attentionArmZ.right * 0.96,
-    bend: 1.45,
-  })
-  set(bone(vrm, VRMHumanBoneName.LeftUpperLeg), { x: 1.05, y: 0.06, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.RightUpperLeg), { x: 1.18, y: -0.04, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.LeftLowerLeg), { x: -1.25, y: 0, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.RightLowerLeg), { x: -1.38, y: 0, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.LeftFoot), { x: -0.08, y: 0, z: 0 })
-  set(bone(vrm, VRMHumanBoneName.RightFoot), { x: -0.1, y: 0, z: 0 })
-}
-
 /** 右手を顔横へ上げる。 */
 function applyStudioWavePose(vrm: VRM) {
   resetTorso(vrm)
@@ -323,10 +291,6 @@ export function applyStudioPose(vrm: VRM | null, poseId: PhotoStudioPoseId) {
   if (poseId === 'sit') {
     // パーク共通の座り（少し脇を開いた腕）をそのまま使う
     applyVRMSitPose(vrm)
-    return
-  }
-  if (poseId === 'sleep') {
-    applyStudioSleepPose(vrm)
     return
   }
   if (poseId === 'bored') {

@@ -131,6 +131,8 @@ const BALLOON_ORDER: readonly BalloonColorId[] = ['red', 'blue', 'yellow', 'gree
 
 export type TreatSpots = {
   drink: DrinkId
+  /** 自販機で選べる味（先頭 = drink。1 種類だけの自販機は「買う？ はい／いいえ」） */
+  menu: readonly DrinkId[]
   /** 自販機の中心（正面 = +Z、カメラ側） */
   vending: [number, number, number]
   /** リサイクルボックス（自販機の右） */
@@ -139,9 +141,17 @@ export type TreatSpots = {
   balloon: [number, number, number]
 }
 
-function spots(drink: DrinkId, vx: number, vz: number, bx: number, bz: number): TreatSpots {
+function spots(
+  drink: DrinkId,
+  vx: number,
+  vz: number,
+  bx: number,
+  bz: number,
+  more: readonly DrinkId[] = [],
+): TreatSpots {
   return {
     drink,
+    menu: [drink, ...more],
     vending: [vx, 0, vz],
     recycle: [vx + 1.05, 0, vz + 0.1],
     balloon: [bx, 0, bz],
@@ -149,13 +159,13 @@ function spots(drink: DrinkId, vx: number, vz: number, bx: number, bz: number): 
 }
 
 export const TREAT_SPOTS: Record<ParkZoneId, TreatSpots> = {
-  plaza: spots('cola', 10.9, 11.7, -12.6, 11.6),
-  mountain: spots('cocoa', 10.9, 11.7, -12.6, 11.6),
+  plaza: spots('cola', 10.9, 11.7, -12.6, 11.6, ['ramune', 'peach']),
+  mountain: spots('cocoa', 10.9, 11.7, -12.6, 11.6, ['matcha', 'grape']),
   culture: spots('snoutzOrange', 10.9, 11.7, -12.6, 11.6),
   sea: spots('snoutzMonogram', 12.6, 7.8, -12.5, 6.5),
   astro: spots('glyphBlue', 10.9, 11.7, -12.6, 11.6),
   musicArt: spots('stylizedSunset', 10.9, 11.7, -12.6, 11.6),
-  jungle: spots('punkLime', -13.6, 11.8, 2.8, 12.6),
+  jungle: spots('punkLime', 10.9, 11.7, -12.6, 11.6),
 }
 
 export function getTreatSpots(zoneId: ParkZoneId): TreatSpots {

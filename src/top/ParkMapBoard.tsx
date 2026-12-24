@@ -19,7 +19,7 @@ export const PARK_MAP_BOARD_SPOTS: Record<ParkZoneId, [number, number, number]> 
   sea: [-7.6, 0, 10.0],
   astro: PARK_MAP_BOARD_POSITION,
   musicArt: PARK_MAP_BOARD_POSITION,
-  jungle: [7.6, 0, 12.2],
+  jungle: PARK_MAP_BOARD_POSITION,
 }
 export const PARK_MAP_BOARD_HALF_X = 2.5
 export const PARK_MAP_BOARD_HALF_Z = 0.55

@@ -52,6 +52,9 @@ type PhotoStudioState = {
   backgroundId: PhotoStudioBackgroundId
   poseId: PhotoStudioPoseId
   framingId: PhotoStudioFramingId
+  /** カスタム構図のズーム（1 = 全身）と上下（m） */
+  customZoom: number
+  customHeight: number
   cameraAngleId: PhotoStudioCameraAngleId
   gmMugColorId: PhotoStudioGmMugColorId
   /** ポップコーンポーズのカップの味（色） */
@@ -82,6 +85,8 @@ type PhotoStudioState = {
   setBackgroundId: (id: PhotoStudioBackgroundId) => void
   setPoseId: (id: PhotoStudioPoseId) => void
   setFramingId: (id: PhotoStudioFramingId) => void
+  setCustomZoom: (value: number) => void
+  setCustomHeight: (value: number) => void
   setCameraAngleId: (id: PhotoStudioCameraAngleId) => void
   setGmMugColorId: (id: PhotoStudioGmMugColorId) => void
   setPopcornFlavorId: (id: PopcornFlavorId) => void
@@ -124,6 +129,8 @@ export const usePhotoStudioStore = create<PhotoStudioState>((set, get) => ({
   backgroundId: PHOTO_STUDIO.backgrounds[0].id,
   poseId: PHOTO_STUDIO.poses[0].id,
   framingId: 'full',
+  customZoom: 1,
+  customHeight: 0,
   cameraAngleId: 'default',
   gmMugColorId: PHOTO_STUDIO.gmMug.colorVariants[0].id,
   popcornFlavorId: 'salt',
@@ -168,6 +175,17 @@ export const usePhotoStudioStore = create<PhotoStudioState>((set, get) => ({
     set({ poseId })
   },
   setFramingId: (framingId) => set({ framingId }),
+  setCustomZoom: (value) =>
+    set({
+      customZoom: Math.min(PHOTO_STUDIO.customFraming.zoomMax, Math.max(PHOTO_STUDIO.customFraming.zoomMin, value)),
+    }),
+  setCustomHeight: (value) =>
+    set({
+      customHeight: Math.min(
+        PHOTO_STUDIO.customFraming.heightMax,
+        Math.max(PHOTO_STUDIO.customFraming.heightMin, value),
+      ),
+    }),
   setCameraAngleId: (cameraAngleId) => set({ cameraAngleId }),
   setGmMugColorId: (gmMugColorId) => set({ gmMugColorId }),
   setPopcornFlavorId: (popcornFlavorId) => set({ popcornFlavorId }),

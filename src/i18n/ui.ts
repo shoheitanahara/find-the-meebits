@@ -34,7 +34,7 @@ type UiMessages = {
   pressETreat: { vending: string; recycle: string; balloon: string }
   treatAction: { vending: string; recycle: string; balloon: string }
   tossPopcornAction: string
-  pressEPetAnimal: Record<'pig' | 'cow' | 'sheep', string>
+  pressEPetAnimal: Record<'pig' | 'cow' | 'sheep' | 'meepet', string>
   petAction: string
   retry: string
   retryStage: string
@@ -185,6 +185,7 @@ const en: UiMessages = {
     pig: 'Press E to pet the pig',
     cow: 'Press E to pet the cow',
     sheep: 'Press E to pet the sheep',
+    meepet: 'Press E to pet the Meepet',
   },
   petAction: 'Pet',
   retry: 'Retry',
@@ -345,6 +346,7 @@ const ja: UiMessages = {
     pig: 'Eでブタをなでる',
     cow: 'Eでウシをなでる',
     sheep: 'Eでヒツジをなでる',
+    meepet: 'EでMeepetをなでる',
   },
   petAction: 'なでる',
   retry: 'リトライ',

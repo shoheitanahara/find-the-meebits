@@ -52,12 +52,16 @@ const HEAD_TOP: Record<AnimalSpecies, { y: number; forward: number; front: numbe
   pig: { y: 0.97, forward: 0.66, front: 0.9 },
   cow: { y: 1.25, forward: 0.88, front: 1.24 },
   sheep: { y: 0.98, forward: 0.64, front: 0.88 },
+  // 頭のてっぺん（耳は除く）。半分の大きさ
+  meepet: { y: 0.55, forward: 0.28, front: 0.44 },
 }
 /** なでられる動物の上に出す赤いマーカーの高さ（頭のてっぺんの少し上。来場者と同じくらいの間） */
 export const JUNGLE_PET_PIN_Y: Record<AnimalSpecies, number> = {
   pig: ANIMAL_GROUND_Y_FOR_PIN + 0.97 + 0.42,
   cow: ANIMAL_GROUND_Y_FOR_PIN + 1.25 + 0.42,
   sheep: ANIMAL_GROUND_Y_FOR_PIN + 0.98 + 0.42,
+  // とがった耳の上
+  meepet: ANIMAL_GROUND_Y_FOR_PIN + 0.68 + 0.3,
 }
 /** なでる手を、頭のてっぺんの中心からどれだけ前（おでこ寄り）に置くか */
 const HAND_ON_FOREHEAD = 0.1
@@ -78,7 +82,12 @@ export const parkPlayerRig = {
   shoulderY: 1.32,
   /** 肩から手首までの長さ */
   armLength: 0.58,
+  /** すねの長さ（膝をつくと腰がこのぶん下がる） */
+  shinLength: 0.4,
 }
+
+/** 膝をついてなでる小さな動物 */
+export const KNEEL_SPECIES: ReadonlySet<AnimalSpecies> = new Set(['meepet'])
 
 export const junglePetSession = {
   active: false,
@@ -105,6 +114,7 @@ const PET_SFX = {
   pig: 'petPig',
   cow: 'petCow',
   sheep: 'petSheep',
+  meepet: 'petMeepet',
 } as const
 
 /** E / タップ。近くの動物をなでる。なでたら（なでている最中も）true */
@@ -130,7 +140,9 @@ export function petNearestJungleAnimal(): boolean {
 
   // 肩から頭までが、腕を少し曲げて届く距離になる位置に立つ。ただし顔にはめり込まない
   // （届かないぶんは petGesture で前かがみになって補う）
-  const drop = parkPlayerRig.shoulderY - headY
+  // 小さい動物（Meepet）は膝をついてなでるので、肩はすねの長さぶん低い
+  const kneel = KNEEL_SPECIES.has(target.species)
+  const drop = parkPlayerRig.shoulderY - (kneel ? parkPlayerRig.shinLength : 0) - headY
   const reach = parkPlayerRig.armLength * 0.88
   const forward = Math.max(
     head.front + BODY_CLEARANCE - handForward,

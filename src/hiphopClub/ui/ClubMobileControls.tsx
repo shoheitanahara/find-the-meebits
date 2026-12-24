@@ -12,7 +12,7 @@ const KNOB_SIZE = 44
 export function ClubMobileControls() {
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}
+      className={`pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))_+_1.5rem)] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}
     >
       <div className="flex items-end justify-between gap-3">
         <VirtualJoystick />

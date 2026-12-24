@@ -48,18 +48,26 @@ function drawSnoutzMonogram(
   ink: string,
   bg: string,
   stretchY = 1,
+  /** 柄を置く縦の範囲（0〜1）。指定すると、その中に行を均等に収める（缶の縁にかけない） */
+  band?: readonly [number, number],
+  /** 貼ったときに横へ伸びる倍率（缶は 1 周が高さより長いぶん横に伸びる）。先に縮めて描き、縦横の向きで形を同じにする */
+  stretchX = 1,
 ) {
   g.fillStyle = bg
   g.fillRect(0, 0, w, h)
   const cellY = cell / stretchY
   const cols = Math.round(w / cell)
-  const rows = Math.ceil(h / cellY)
   const stepX = w / cols
+  const top = band ? band[0] * h : 0
+  const areaH = band ? (band[1] - band[0]) * h : h
+  const rows = band ? Math.max(1, Math.round(areaH / cellY)) : Math.ceil(h / cellY)
+  const stepY = band ? areaH / rows : cellY
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       g.save()
-      g.translate((i + 0.5) * stepX, (j + 0.5) * cellY)
-      g.scale(1, 1 / stretchY)
+      g.translate((i + 0.5) * stepX, top + (j + 0.5) * stepY)
+      // 伸びを打ち消してから回すので、横向きも縦向きも同じロゴ（向きだけ違う）
+      g.scale(1 / stretchX, 1 / stretchY)
       if ((i + j) % 2 === 1) g.rotate(Math.PI / 2)
       drawSnoutzMark(g, 0, 0, cell * 0.66, ink, bg)
       g.restore()
@@ -67,12 +75,19 @@ function drawSnoutzMonogram(
   }
 }
 
+/**
+ * 缶のラベル（512×256）を貼ったときの横の伸び:
+ * 1 周（2π × 半径 0.042）÷ 512px と、ラベルの高さ（0.86 × 0.13）÷ 256px の比 ≈ 1.18
+ */
+const CAN_LABEL_STRETCH_X = (2 * Math.PI * 0.042) / 512 / ((0.86 * 0.13) / 256)
+
 /** Snoutz モノグラムの缶（白地に紺の鼻のロゴを敷き詰め、上下に紺の帯） */
 export function getSnoutzMonogramCanTexture(bg: string, ink: string) {
   return cached(
     `can-snoutz-mono:${bg}:${ink}`,
     (g, w, h) => {
-      drawSnoutzMonogram(g, w, h, w / 6, ink, bg)
+      // 柄は上下の紺の帯のあいだだけ（帯と縁にかからないよう、少しすき間をあける）
+      drawSnoutzMonogram(g, w, h, w / 7, ink, bg, 1, [0.12, 0.88], CAN_LABEL_STRETCH_X)
       g.fillStyle = ink
       g.fillRect(0, 0, w, h * 0.07)
       g.fillRect(0, h * 0.93, w, h * 0.07)
@@ -96,10 +111,10 @@ function drawPunkFace(g: CanvasRenderingContext2D, cx: number, cy: number, size:
     [PUNK.red, 0, 1.4, 1, 1.3],
     [PUNK.black, 1, 1.4, 1, 1.3],
     [PUNK.green, 0, 2.7, 1, 1.7],
-    [PUNK.green, 4.2, 0.3, 2, 1.4],
-    [PUNK.red, 4.2, 1.7, 1.1, 1.2],
-    [PUNK.black, 5.3, 1.7, 0.9, 1.2],
-    [PUNK.green, 4.2, 2.9, 1.1, 1.5],
+    [PUNK.green, 4.2, 0, 2, 1.4],
+    [PUNK.red, 4.2, 1.4, 1, 1.3],
+    [PUNK.black, 5.2, 1.4, 1, 1.3],
+    [PUNK.green, 4.2, 2.7, 1, 1.7],
     [PUNK.black, 2.15, 5.6, 2, 1.3],
     [PUNK.black, 1, 9.6, 3.2, 1.3],
     [PUNK.green, 1, 10.9, 1, 1.3],

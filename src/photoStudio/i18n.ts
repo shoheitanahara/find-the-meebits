@@ -15,6 +15,8 @@ type PhotoStudioCopy = {
   mugColor: string
   popcornFlavor: string
   drinkDesign: string
+  customZoom: string
+  customHeight: string
   balloonDesign: string
   framing: string
   cameraAngle: string
@@ -53,6 +55,8 @@ const en: PhotoStudioCopy = {
   mugColor: 'Mug',
   popcornFlavor: 'Flavor',
   drinkDesign: 'Drink',
+  customZoom: 'Zoom',
+  customHeight: 'Up / Down',
   balloonDesign: 'Balloon',
   framing: 'Framing',
   cameraAngle: 'Camera',
@@ -91,6 +95,8 @@ const ja: PhotoStudioCopy = {
   mugColor: 'マグ',
   popcornFlavor: '味',
   drinkDesign: 'ドリンク',
+  customZoom: 'ズーム',
+  customHeight: '上下',
   balloonDesign: '風船',
   framing: '構図',
   cameraAngle: 'カメラ',

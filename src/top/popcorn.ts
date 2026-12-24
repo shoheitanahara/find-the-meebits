@@ -40,7 +40,6 @@ function stand(flavor: PopcornFlavorId, x: number, z: number, vendorRotationY = 
 /**
  * エリアごとのワゴン。基本はパークマップ看板（左手前）と左右対称の右手前。
  * - Sea: 手前は波打ち際とヤシなので、砂浜の中ほど
- * - Jungle: 右手前にマップ看板があるので左手前
  */
 export const POPCORN_STANDS: Record<ParkZoneId, PopcornStand> = {
   plaza: stand('salt', 7.4, 12.0),
@@ -49,7 +48,7 @@ export const POPCORN_STANDS: Record<ParkZoneId, PopcornStand> = {
   sea: stand('soda', 8.4, 8.0),
   astro: stand('cottonCandy', 7.4, 12.0),
   musicArt: stand('strawberry', 7.4, 12.0),
-  jungle: stand('curry', -9.4, 12.0, 0.35),
+  jungle: stand('curry', 7.4, 12.0),
 }
 
 export function getPopcornStand(zoneId: ParkZoneId): PopcornStand {

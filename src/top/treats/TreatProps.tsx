@@ -1,6 +1,16 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
-import { Vector3, type Group, type Mesh } from 'three'
+import {
+  CircleGeometry,
+  CylinderGeometry,
+  MeshStandardMaterial,
+  RingGeometry,
+  BoxGeometry,
+  TorusGeometry,
+  Vector3,
+  type Group,
+  type Mesh,
+} from 'three'
 import type { ParkZoneId } from '../parkZones'
 import { useTopStore } from '../topStore'
 import {
@@ -41,6 +51,66 @@ export const CAN_HEIGHT = 0.13
 export const HAND_CAN_SCALE = 1.9
 
 /** ドリンクの缶（ブランドごとのデザイン）。底が原点 */
+/**
+ * 缶の上（首のすぼまり・巻き締めの縁・へこんだ蓋・飲み口・プルタブ・リベット）と底。
+ * 缶はたくさん並ぶので、形と材質はすべての缶で共有する（原点 = 缶の底、正面 = +Z）。
+ */
+const R = CAN_RADIUS
+const H = CAN_HEIGHT
+const CAN_PARTS = {
+  neck: new CylinderGeometry(R * 0.84, R, H * 0.07, 20, 1, true),
+  rim: new TorusGeometry(R * 0.82, R * 0.055, 6, 24),
+  lid: new CircleGeometry(R * 0.8, 24),
+  /** 飲み口（押し込む部分）のまわりの刻み線 */
+  score: new RingGeometry(R * 0.21, R * 0.27, 20),
+  opening: new CircleGeometry(R * 0.21, 20),
+  rivet: new CylinderGeometry(R * 0.09, R * 0.1, R * 0.07, 12),
+  /** プルタブ：指をかける輪と、リベットから飲み口へのびる鼻先 */
+  tabRing: new TorusGeometry(R * 0.15, R * 0.05, 6, 18),
+  tabNose: new BoxGeometry(R * 0.24, R * 0.04, R * 0.34),
+  bottom: new CylinderGeometry(R, R * 0.8, H * 0.07, 20, 1, true),
+  /** 底の内側のくぼみ（下から見えたとき用） */
+  dome: new CircleGeometry(R * 0.8, 20),
+}
+CAN_PARTS.lid.rotateX(-Math.PI / 2)
+CAN_PARTS.score.rotateX(-Math.PI / 2)
+CAN_PARTS.opening.rotateX(-Math.PI / 2)
+CAN_PARTS.tabRing.rotateX(Math.PI / 2)
+CAN_PARTS.tabRing.scale(1, 1, 0.5)
+CAN_PARTS.rim.rotateX(Math.PI / 2)
+CAN_PARTS.dome.rotateX(Math.PI / 2)
+const CAN_MATS = {
+  aluminum: new MeshStandardMaterial({ color: '#cdd0d6', roughness: 0.26, metalness: 0.9 }),
+  lid: new MeshStandardMaterial({ color: '#b9bdc4', roughness: 0.34, metalness: 0.85 }),
+  score: new MeshStandardMaterial({ color: '#5d626b', roughness: 0.5, metalness: 0.6 }),
+  opening: new MeshStandardMaterial({ color: '#8a8f98', roughness: 0.42, metalness: 0.75 }),
+  tab: new MeshStandardMaterial({ color: '#eef0f3', roughness: 0.18, metalness: 0.75 }),
+  bottom: new MeshStandardMaterial({ color: '#aeb2ba', roughness: 0.3, metalness: 0.85 }),
+}
+
+function CanTopAndBottom() {
+  const lidY = H * 0.992
+  return (
+    <>
+      {/* 首のすぼまりと、巻き締めの縁 */}
+      <mesh geometry={CAN_PARTS.neck} material={CAN_MATS.aluminum} position={[0, H * 0.965, 0]} />
+      <mesh geometry={CAN_PARTS.rim} material={CAN_MATS.aluminum} position={[0, H * 1.0, 0]} />
+      {/* 縁より少しへこんだ蓋 */}
+      <mesh geometry={CAN_PARTS.lid} material={CAN_MATS.lid} position={[0, lidY, 0]} />
+      {/* 飲み口（正面寄り）と刻み線 */}
+      <mesh geometry={CAN_PARTS.opening} material={CAN_MATS.opening} position={[0, lidY + 0.0004, R * 0.42]} scale={[1.15, 1, 0.85]} />
+      <mesh geometry={CAN_PARTS.score} material={CAN_MATS.score} position={[0, lidY + 0.0006, R * 0.42]} scale={[1.15, 1, 0.85]} />
+      {/* リベットとプルタブ（輪は奥、鼻先は飲み口の上） */}
+      <mesh geometry={CAN_PARTS.rivet} material={CAN_MATS.tab} position={[0, lidY + R * 0.025, 0]} />
+      <mesh geometry={CAN_PARTS.tabNose} material={CAN_MATS.tab} position={[0, lidY + R * 0.06, R * 0.12]} />
+      <mesh geometry={CAN_PARTS.tabRing} material={CAN_MATS.tab} position={[0, lidY + R * 0.06, -R * 0.2]} scale={[1, 1, 1.3]} />
+      {/* 底のすぼまりと、くぼみ */}
+      <mesh geometry={CAN_PARTS.bottom} material={CAN_MATS.bottom} position={[0, H * 0.035, 0]} />
+      <mesh geometry={CAN_PARTS.dome} material={CAN_MATS.score} position={[0, H * 0.004, 0]} />
+    </>
+  )
+}
+
 export function DrinkCan({
   drink,
   scale = 1,
@@ -71,20 +141,7 @@ export function DrinkCan({
         <cylinderGeometry args={[CAN_RADIUS, CAN_RADIUS, CAN_HEIGHT * 0.86, 18, 1, true]} />
         <meshStandardMaterial map={label} roughness={0.32} metalness={0.35} />
       </mesh>
-      {/* 上下のアルミの縁と蓋 */}
-      <mesh position={[0, CAN_HEIGHT * 0.965, 0]}>
-        <cylinderGeometry args={[CAN_RADIUS * 0.82, CAN_RADIUS, CAN_HEIGHT * 0.07, 18]} />
-        <meshStandardMaterial color="#c9ccd2" roughness={0.28} metalness={0.85} />
-      </mesh>
-      <mesh position={[0, CAN_HEIGHT * 0.035, 0]}>
-        <cylinderGeometry args={[CAN_RADIUS, CAN_RADIUS * 0.84, CAN_HEIGHT * 0.07, 18]} />
-        <meshStandardMaterial color="#b8bcc4" roughness={0.3} metalness={0.85} />
-      </mesh>
-      {/* プルタブ */}
-      <mesh position={[CAN_RADIUS * 0.2, CAN_HEIGHT * 1.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[CAN_RADIUS * 0.7, CAN_RADIUS * 0.4]} />
-        <meshStandardMaterial color="#9ea3ab" roughness={0.35} metalness={0.8} />
-      </mesh>
+      <CanTopAndBottom />
     </group>
   )
 }
@@ -119,9 +176,20 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
         ? getStylizedSignTexture(info.accent, info.can)
         : getVendingSignTexture(info.can, info.accent)
   const ink = drinkInk(drink)
-  const flavorLabel = getVendingFlavorTexture(info.label[getLocale() === 'ja' ? 'ja' : 'en'], ink)
-  // 1 段目はそのエリアの味、2 段目は同じブランドのほかの味（1 種類だけのブランドは 2 段とも同じ）
+  const menu = getTreatSpots(zoneId).menu
+  const ja = getLocale() === 'ja'
+  // 選べる自販機は「3 種類から選べる」、1 種類の自販機は味の名前
+  const flavorLabel = getVendingFlavorTexture(
+    menu.length > 1 ? (ja ? `${menu.length} 種類から選べる` : `Pick from ${menu.length}`) : info.label[ja ? 'ja' : 'en'],
+    ink,
+  )
+  // 1 段目はそのエリアの味、2 段目は同じブランドのほかの味（1 種類だけのブランドは 2 段とも同じ）。
+  // 選べる自販機は、選べる味を順に並べる
   const display = useMemo(() => {
+    if (menu.length > 1) {
+      const row = (offset: number) => [0, 1, 2, 3].map((i) => menu[(i + offset) % menu.length]!)
+      return [row(0), row(1)] as DrinkId[][]
+    }
     const lineup = BRAND_LINEUP[info.brand]
     const others = lineup.filter((id) => id !== drink)
     const second =
@@ -131,7 +199,7 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
           ? [others[0]!, others[0]!, others[0]!, others[0]!]
           : [drink, drink, drink, drink]
     return [[drink, drink, drink, drink], second] as DrinkId[][]
-  }, [drink, info.brand])
+  }, [drink, info.brand, menu])
 
   return (
     <group position={vending}>

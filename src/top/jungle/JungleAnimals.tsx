@@ -53,6 +53,7 @@ const BODY_RADIUS: Record<AnimalSpecies, number> = {
   pig: 0.45,
   cow: 0.75,
   sheep: 0.55,
+  meepet: 0.3,
 }
 
 type AnimalSpawn = {

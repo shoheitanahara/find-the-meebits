@@ -1,5 +1,5 @@
 /**
- * Jungle の動物（豚・牛・羊）のボクセルモデル。
+ * Jungle の動物（豚・牛・羊・Meepet）のボクセルモデル。
  * 胴体・頭などの動かない部分は VoxelBuilder の1モデルにまとめ、
  * 脚だけは歩行で振るので別パーツ（腰を支点にした箱）として返す。
  *
@@ -251,6 +251,65 @@ function buildSheep(variant: number): AnimalModel {
   return { body: b.build(), legs, walkSpeed: 0.62, strideRate: 10.5 }
 }
 
+/** Meepet の大きさ（作りは豚くらいの寸法で書いて、全体を縮める） */
+export const MEEPET_SCALE = 0.5
+
+/**
+ * Meepet: Meebits の T シャツの犬の顔がモチーフ。白い顔にとがった耳（内側は薄いグレー）、
+ * 縦長の黒い目、白い口もとに小さな黒い鼻。くるっと上を向いた尻尾。
+ */
+function buildMeepet(variant: number): AnimalModel {
+  const b = new VoxelBuilder()
+  /** 豚の半分くらいの大きさ（なでるときは膝をつく） */
+  const S = MEEPET_SCALE
+  const v = (x: number, y: number, z: number) => [x * S, y * S, z * S] as const
+  const coat = variant % 3 === 2 ? '#c9cbd6' : '#eeeef4'
+  const coatShade = shade(coat, 0.9)
+  const muzzle = '#fbfbfe'
+  const earInner = '#c3c5d2'
+  const ink = '#24252f'
+  const paw = '#8e90a0'
+
+  // 胴（少し細長く）
+  paintedBox(b, v(0, 0.6, -0.04), v(0.5, 0.42, 0.86), 0.12 * S, (x, y, z) =>
+    hash3(x, y, z, variant) < 0.16 ? coatShade : coat,
+  )
+  // 胸の白
+  b.box(v(0, 0.56, 0.4), v(0.34, 0.3, 0.06), muzzle)
+  // 頭
+  paintedBox(b, v(0, 0.9, 0.56), v(0.46, 0.4, 0.38), 0.115 * S, (x, y, z) =>
+    hash3(x, y, z, variant + 5) < 0.12 ? coatShade : coat,
+  )
+  // 口もと（白く前へ出す）と小さな黒い鼻
+  b.box(v(0, 0.8, 0.8), v(0.26, 0.15, 0.12), muzzle)
+  b.box(v(0, 0.85, 0.865), v(0.08, 0.05, 0.02), ink)
+  // 縦長の黒い目（Meebits と同じ）
+  for (const side of [-1, 1] as const) {
+    b.box(v(side * 0.11, 0.95, 0.755), v(0.055, 0.1, 0.02), ink)
+  }
+  // とがった耳（下から細くして 3 段）。正面に内側の薄いグレー
+  for (const side of [-1, 1] as const) {
+    const x = side * 0.15
+    b.box(v(x, 1.15, 0.56), v(0.15, 0.1, 0.08), coat)
+    b.box(v(x + side * 0.01, 1.24, 0.56), v(0.11, 0.09, 0.07), coat)
+    b.box(v(x + side * 0.02, 1.32, 0.56), v(0.06, 0.08, 0.06), coat)
+    b.box(v(x, 1.17, 0.605), v(0.08, 0.09, 0.01), earInner)
+    b.box(v(x + side * 0.01, 1.245, 0.6), v(0.05, 0.06, 0.01), earInner)
+  }
+  // 尻尾（上へくるっと）
+  b.box(v(0, 0.76, -0.5), v(0.08, 0.08, 0.1), coat)
+  b.box(v(0, 0.86, -0.54), v(0.08, 0.1, 0.08), coat)
+  b.box(v(0, 0.94, -0.5), v(0.08, 0.07, 0.08), coatShade)
+
+  const legs: AnimalLeg[] = []
+  for (const x of [-0.16, 0.16]) {
+    for (const z of [-0.3, 0.28]) {
+      legs.push({ hip: v(x, 0.42, z), width: 0.12 * S, length: 0.42 * S, color: coat, hoofColor: paw })
+    }
+  }
+  return { body: b.build(), legs, walkSpeed: 0.6, strideRate: 15 }
+}
+
 export function buildAnimalModel(species: AnimalSpecies, variant: number): AnimalModel {
   switch (species) {
     case 'pig':
@@ -259,5 +318,7 @@ export function buildAnimalModel(species: AnimalSpecies, variant: number): Anima
       return buildCow(variant)
     case 'sheep':
       return buildSheep(variant)
+    case 'meepet':
+      return buildMeepet(variant)
   }
 }

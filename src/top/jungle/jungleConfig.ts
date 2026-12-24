@@ -5,7 +5,7 @@
  * 座標はワールド（このゾーン内）。groundZ = 1、外周の川の内縁は x ≈ ±22 / z ≈ -15。
  */
 
-export type AnimalSpecies = 'pig' | 'cow' | 'sheep'
+export type AnimalSpecies = 'pig' | 'cow' | 'sheep' | 'meepet'
 
 export type Herd = {
   id: string
@@ -36,7 +36,11 @@ export const JUNGLE_HERDS: readonly Herd[] = [
     maxX: 17,
     minZ: -13,
     maxZ: -4,
-    animals: [{ species: 'sheep', count: 6 }],
+    // Meepet（とがった耳の小さな犬）も羊の牧草で一緒に暮らす
+    animals: [
+      { species: 'sheep', count: 6 },
+      { species: 'meepet', count: 3 },
+    ],
     ground: 'pasture',
   },
   {
@@ -72,6 +76,17 @@ export const JUNGLE_LAMP_XZ: ReadonlyArray<readonly [number, number]> = [
   [9, -1.5],
   [-9, 3.5],
   [9, 3.5],
+]
+
+/**
+ * 手前の決まった場所（ほかのエリアと同じ並び）。木はここを避ける [中心 x, 中心 z, 半幅 x, 半幅 z]
+ * - 右手前: ポップコーンワゴン（x 7.4）・自販機（x 10.9）・リサイクルボックス
+ * - 左手前: マップ看板（x -7.6）・風船スタンド（x -12.6）
+ */
+const JUNGLE_FRONT_CLEAR: ReadonlyArray<readonly [number, number, number, number]> = [
+  [9.6, 11.9, 4.4, 2.0],
+  [-7.6, 12.2, 3.8, 1.9],
+  [-12.6, 11.6, 1.9, 1.9],
 ]
 
 function hash2(x: number, z: number) {
@@ -119,6 +134,7 @@ function buildJungleTrees(): Array<readonly [number, number]> {
       // 東門から入ってすぐの場所は空ける
       if (x > 15 && Math.abs(z - JUNGLE_PATHS.mainZ) < 5.5) continue
       if (JUNGLE_LAMP_XZ.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 1.8)) continue
+      if (JUNGLE_FRONT_CLEAR.some(([cx, cz, hx, hz]) => Math.abs(x - cx) < hx && Math.abs(z - cz) < hz)) continue
       // 外周寄りは密、中ほどは木立と草地のまだら
       const edge = Math.abs(x) > 16 || z < -9.5 || z > 11
       const noise = valueNoise(x * 0.14 + 3, z * 0.14 - 8)

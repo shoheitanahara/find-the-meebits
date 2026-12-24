@@ -19,6 +19,7 @@ type SfxKind =
   | 'petPig'
   | 'petCow'
   | 'petSheep'
+  | 'petMeepet'
   | 'starlightLaunch'
   | 'starlightDock'
   | 'vendingDrop'
@@ -428,7 +429,7 @@ function scheduleAnimalVoice(
 }
 
 /** 動物をなでたとき: 種類ごとの鳴き声 → 小さなうれしい音 */
-function playAnimalPet(ctx: AudioContext, kind: 'petPig' | 'petCow' | 'petSheep') {
+function playAnimalPet(ctx: AudioContext, kind: 'petPig' | 'petCow' | 'petSheep' | 'petMeepet') {
   const now = ctx.currentTime
   let voiceEnd = now
   if (kind === 'petPig') {
@@ -445,6 +446,20 @@ function playAnimalPet(ctx: AudioContext, kind: 'petPig' | 'petCow' | 'petSheep'
       })
     }
     voiceEnd = now + 0.28
+  } else if (kind === 'petMeepet') {
+    // ワンッワンッ（高めの短い 2 回）
+    for (const offset of [0, 0.17]) {
+      scheduleAnimalVoice(ctx, {
+        startTime: now + offset,
+        durationMs: 95,
+        fromHz: 760,
+        toHz: 520,
+        type: 'triangle',
+        gain: 0.05,
+        lowpassHz: 2200,
+      })
+    }
+    voiceEnd = now + 0.27
   } else if (kind === 'petCow') {
     // モ〜（低く長く）
     scheduleAnimalVoice(ctx, {
@@ -560,7 +575,7 @@ export function playSfx(kind: SfxKind) {
     return
   }
 
-  if (kind === 'petPig' || kind === 'petCow' || kind === 'petSheep') {
+  if (kind === 'petPig' || kind === 'petCow' || kind === 'petSheep' || kind === 'petMeepet') {
     playAnimalPet(ctx, kind)
     return
   }

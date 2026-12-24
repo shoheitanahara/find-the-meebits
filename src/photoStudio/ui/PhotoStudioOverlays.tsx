@@ -191,6 +191,10 @@ export function PhotoStudioControls() {
   const backgroundId = usePhotoStudioStore((state) => state.backgroundId)
   const poseId = usePhotoStudioStore((state) => state.poseId)
   const framingId = usePhotoStudioStore((state) => state.framingId)
+  const customZoom = usePhotoStudioStore((state) => state.customZoom)
+  const customHeight = usePhotoStudioStore((state) => state.customHeight)
+  const setCustomZoom = usePhotoStudioStore((state) => state.setCustomZoom)
+  const setCustomHeight = usePhotoStudioStore((state) => state.setCustomHeight)
   const cameraAngleId = usePhotoStudioStore((state) => state.cameraAngleId)
   const gmMugColorId = usePhotoStudioStore((state) => state.gmMugColorId)
   const brightness = usePhotoStudioStore((state) => state.brightness)
@@ -451,6 +455,38 @@ export function PhotoStudioControls() {
               </button>
             ))}
           </div>
+          {framingId === 'custom' ? (
+            <div className="mt-2.5 space-y-2">
+              <label className="block">
+                <span className="text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/45">
+                  {t.customZoom}
+                </span>
+                <input
+                  type="range"
+                  min={PHOTO_STUDIO.customFraming.zoomMin}
+                  max={PHOTO_STUDIO.customFraming.zoomMax}
+                  step={0.01}
+                  value={customZoom}
+                  onChange={(event) => setCustomZoom(Number(event.target.value))}
+                  className="mt-1 w-full accent-[#8eb4e8]"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[0.55rem] font-bold uppercase tracking-[0.2em] text-white/45">
+                  {t.customHeight}
+                </span>
+                <input
+                  type="range"
+                  min={PHOTO_STUDIO.customFraming.heightMin}
+                  max={PHOTO_STUDIO.customFraming.heightMax}
+                  step={0.01}
+                  value={customHeight}
+                  onChange={(event) => setCustomHeight(Number(event.target.value))}
+                  className="mt-1 w-full accent-[#8eb4e8]"
+                />
+              </label>
+            </div>
+          ) : null}
         </div>
 
         <div>

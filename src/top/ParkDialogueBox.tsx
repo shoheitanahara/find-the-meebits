@@ -9,6 +9,16 @@ import type { DialogueChoice } from '../npc/npcTypes'
 import { advanceParkDialogue, closeParkDialogue, selectParkDialogueChoice } from './interactWithParkNpc'
 import { getParkNpcById } from './parkNpcRegistry'
 import { useTopStore } from './topStore'
+import { BALLOON_STAND_SPEAKER_ID, VENDING_SPEAKER_ID } from './treats/interactWithTreats'
+import { DRINKS, getTreatSpots } from './treats/treatConfig'
+
+const BRAND_MACHINE_NAME = {
+  meebits: 'Meebits Drinks',
+  snoutz: 'Snoutz Soda',
+  stylized: 'Stylized',
+  punk: 'Zombie Punk',
+  glyph: 'Glyph',
+} as const
 
 /** パーク専用の会話ボックス（Hunt の DialogueBox と同型、NPC 解決だけパーク用）。 */
 export function ParkDialogueBox() {
@@ -23,6 +33,10 @@ export function ParkDialogueBox() {
   const t = ui()
 
   if (!isOpen || !activeNpcId) return null
+
+  if (activeNpcId === VENDING_SPEAKER_ID || activeNpcId === BALLOON_STAND_SPEAKER_ID) {
+    return <ParkMachineDialogueBox speakerId={activeNpcId} />
+  }
 
   const npc = getParkNpcById(activeNpcId)
   const currentLine = lines[currentIndex]
@@ -103,6 +117,51 @@ export function ParkDialogueBox() {
   )
 }
 
+/** 自販機・風船スタンドの会話（Meebit のプレビューなし、選択肢だけ） */
+function ParkMachineDialogueBox({ speakerId }: { speakerId: string }) {
+  const lines = useDialogueStore((state) => state.lines)
+  const currentIndex = useDialogueStore((state) => state.currentIndex)
+  const choiceIndex = useDialogueStore((state) => state.choiceIndex)
+  const zoneId = useTopStore((state) => state.activeZoneId)
+  const t = ui()
+  const currentLine = lines[currentIndex]
+  if (!currentLine) return null
+  const ja = getLocale() === 'ja'
+  const vending = speakerId === VENDING_SPEAKER_ID
+  const role = vending ? (ja ? '自販機' : 'Vending Machine') : ja ? '風船スタンド' : 'Balloon Stand'
+  const name = vending ? BRAND_MACHINE_NAME[DRINKS[getTreatSpots(zoneId).drink].brand] : 'Meebits Balloons'
+  const isLastLine = currentIndex >= lines.length - 1
+  return (
+    <div className={DIALOGUE_BOX_POSITION}>
+      <div className="rounded-3xl border border-[#d4b46a]/40 bg-[#0c0d18]/92 px-5 py-4 text-[#f4ead2] shadow-2xl backdrop-blur-md max-lg:px-3.5 max-lg:py-3 sm:px-6 sm:py-5">
+        {[false, true].map((compact) => (
+          <div key={String(compact)} className={compact ? 'lg:hidden' : 'hidden lg:block'}>
+            <ParkDialogueContent
+              role={role}
+              name={name}
+              meebitNumber={null}
+              isCurrentAvatar={false}
+              currentLine={currentLine.text}
+              currentIndex={currentIndex}
+              linesLength={lines.length}
+              onClose={closeParkDialogue}
+              onNext={advanceParkDialogue}
+              onUseAvatar={() => {}}
+              yourAvatarLabel={t.yourAvatar}
+              useAvatarLabel={t.useThisAvatar}
+              closeLabel={t.close}
+              nextLabel={isLastLine ? t.done : t.nextLine}
+              choices={currentLine.choices}
+              choiceIndex={choiceIndex}
+              compact={compact}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function getParkRoleLabel(isFeatured: boolean, matched: boolean) {
   const ja = getLocale() === 'ja'
   if (isFeatured) return ja ? '本日の主役' : "Today's Star"
@@ -131,7 +190,8 @@ function ParkDialogueContent({
 }: {
   role: string
   name: string
-  meebitNumber: number
+  /** null = Meebit ではない話し手（自販機など）。番号と「このアバターを使う」を出さない */
+  meebitNumber: number | null
   isCurrentAvatar: boolean
   currentLine: string
   currentIndex: number
@@ -183,9 +243,9 @@ function ParkDialogueContent({
             <h2 className={`font-black text-[#f4ead2] ${compact ? 'text-base' : 'text-xl sm:text-2xl'}`}>
               {name}
             </h2>
-            {name.includes(`#${meebitNumber}`) ? avatarAction : null}
+            {meebitNumber != null && name.includes(`#${meebitNumber}`) ? avatarAction : null}
           </div>
-          {name.includes(`#${meebitNumber}`) ? null : (
+          {meebitNumber == null || name.includes(`#${meebitNumber}`) ? null : (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <p className={`font-semibold text-[#b8b2a6] ${compact ? 'text-xs' : 'text-sm'}`}>
                 Meebit #{meebitNumber}
@@ -218,7 +278,7 @@ function ParkDialogueContent({
           {currentIndex + 1} / {linesLength}
         </p>
         {choices?.length ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {choices.map((choice, index) => (
               <button
                 key={choice.label}

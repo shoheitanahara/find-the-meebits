@@ -4,7 +4,7 @@
  */
 
 export const PHONE_LAND_MOBILE_BAR =
-  'phone-land:px-[max(0.4rem,env(safe-area-inset-left))] phone-land:pr-[max(0.4rem,env(safe-area-inset-right))] phone-land:pb-[max(0.35rem,env(safe-area-inset-bottom))]'
+  'phone-land:px-[max(0.4rem,env(safe-area-inset-left))] phone-land:pr-[max(0.4rem,env(safe-area-inset-right))] phone-land:pb-[calc(max(0.35rem,env(safe-area-inset-bottom))_+_0.6rem)]'
 
 /** パーク戻りヘッダー下のスタート／得点／リザルト */
 export const PHONE_LAND_OVERLAY_FRAME =
