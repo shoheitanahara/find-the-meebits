@@ -265,3 +265,4 @@ npm run build
 - **起動・読み込みの決まり**: `<Canvas>` の中身は必ず `<Suspense fallback={null}>` で包む（包まないとフォント・画像の待ちが App まで伝わり、画面全体が「読み込み中…」に戻る）。`WorldText` 側で受け止めるのは不可（開発時に drei `Html` の映像スクリーンが壊れる）。VRM の通信は `VRMLoader` が 8 秒無応答で打ち切り、計 3 回まで試す。NPC の「準備完了」の印は `NPC.tsx` だけが付け外しする
 - 橋の街灯の光は `ParkPerimeter` の `BridgeLampLights`: 点光源は 2 つだけで、いちばん近い橋へ移して使い回す。遠くの橋は誘導灯として常に光って見えるよう、加算合成の光だまり＋にじみ（光源なし）を全橋に置く
 - 美術館 / Trait Hunt の看板は `world/MuseumSigns.tsx`。立て看板は `SignStand`（台座・2 本の支柱・枠つきの板）で統一し、文字は必ず板や壁の面に載せる（面から 6mm）。位置と幅は `worldLandmarks.ts` にあり、当たり判定も同じ値を使う
+- 8th Street の街並みは `src/eightStreet/world/`。`streetLayout.ts`（壁・街灯・店先の配置）→ `streetModel.ts`（窓・ドア・店構えなどの形）→ `StreetDressing.tsx`（素材ごとに 1 メッシュ）。窓とドアは壁を実際に切り抜いて奥にはめる。窓明かりは光源を使わず、描いた絵を明るさのまま表示する。当たり判定は `config.ts` の `clampToAlley` のままで、見た目とは独立。切り替え部の霧は `FogVeil.tsx`（面ごとに次の面・壁・地面までの霧の量を計算。歩行者が消える z=10 が見えない濃さを保つこと）

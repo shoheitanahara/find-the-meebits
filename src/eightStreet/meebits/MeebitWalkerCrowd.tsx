@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group } from 'three'
+import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocomotion'
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { preloadVrm } from '../../avatar/vrmInstancePool'
@@ -105,10 +106,7 @@ function MeebitWalker({ spawn, roundKey }: { spawn: WalkerSpawn; roundKey: numbe
       {vrmScene ? (
         <primitive object={vrmScene} />
       ) : (
-        <mesh position={[0, 0.9, 0]}>
-          <capsuleGeometry args={[0.28, 1.1, 4, 8]} />
-          <meshStandardMaterial color="#94a3b8" />
-        </mesh>
+        <MeebitSilhouette />
       )}
     </group>
   )

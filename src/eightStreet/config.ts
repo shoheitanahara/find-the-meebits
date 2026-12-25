@@ -99,10 +99,6 @@ export const NIGHT_MOOD = {
 
   /** Warm street lamps (one pointLight each — spotlights were too costly). */
   lampColor: '#ffc078',
-  lampIntensity: 62,
-  lampDistance: 17,
-  lampAngle: 0.82,
-  lampPenumbra: 0.5,
   lampDecay: 1.55,
   lampHeight: 5.1,
   /** Wider spacing keeps the light count playable with several VRMs. */
@@ -114,10 +110,10 @@ export const NIGHT_MOOD = {
 
   /** Cold white at transition veils only */
   veilColor: '#ffffff',
+  /** 霧の薄い所・高い所の色 */
+  veilShade: '#7f93b8',
   veilLightIntensity: 5.8,
   veilLightDistance: 16,
-  veilPeakOpacity: 0.88,
-  veilVolumeOpacity: 0.5,
 } as const
 
 export type AlleyPoint = { x: number; z: number }
