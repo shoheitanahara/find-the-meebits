@@ -76,6 +76,23 @@ export function applySocialNod(vrm: VRM | null, t: number, weight: number, seed:
   head.rotation.z = MathUtils.lerp(head.rotation.z, Math.sin(t * 0.7 + seed) * 0.05, weight)
 }
 
+/** 立ち話の最初に手を振り合う秒数 */
+const CHAT_GREET_SECONDS = 1.3
+
+/** 立ち話の身振り: あいさつ → 2.8 秒ごとに話し手が交代し、聞き手はうなずく */
+export function applySocialChat(vrm: VRM | null, t: number, actTime: number, role: 0 | 1, seed: number) {
+  if (actTime < CHAT_GREET_SECONDS) {
+    const fadeIn = Math.min(1, actTime / 0.35)
+    const fadeOut = Math.min(1, Math.max(0, (CHAT_GREET_SECONDS - actTime) / 0.3))
+    applySocialWave(vrm, t, Math.min(fadeIn, fadeOut))
+    return
+  }
+  const turn = Math.floor((actTime - CHAT_GREET_SECONDS) / 2.8 + seed)
+  const weight = Math.min(1, (actTime - CHAT_GREET_SECONDS) / 0.4)
+  if (turn % 2 === role) applySocialTalk(vrm, t, weight, seed + role)
+  else applySocialNod(vrm, t, weight, seed + role * 1.3)
+}
+
 /**
  * 身振りで使った向きを戻す（交流していないフレームで毎回呼ぶ）。
  * 歩き・立ちのポーズは上腕・前腕の Y と手首の Z を触らないので、

@@ -1,5 +1,4 @@
-import type { VRM } from '@pixiv/three-vrm'
-import { LinearFilter, Mesh, MeshStandardMaterial, Texture } from 'three'
+import { LinearFilter, Mesh, MeshStandardMaterial, type Object3D, Texture } from 'three'
 import { isMobilePerfMode } from '../../game/perfConfig'
 
 /**
@@ -102,12 +101,12 @@ function downscaleMaterial(material: MeshStandardMaterial, scale: number, stripD
 
 /** 展示フィギュア向け — テクスチャ解像度を下げ、影を切る */
 export function applyWorkshopFigureVrmQuality(
-  vrm: VRM,
+  figure: Object3D,
   textureScale = getWorkshopFigureTextureScale(),
 ) {
   const stripDetailMaps = isMobilePerfMode()
 
-  vrm.scene.traverse((obj) => {
+  figure.traverse((obj) => {
     if (!(obj instanceof Mesh)) {
       return
     }

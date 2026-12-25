@@ -120,7 +120,7 @@ import {
   resetNpcSocial,
   tickNpcSocial,
 } from './npcSocial'
-import { applySocialNod, applySocialTalk, applySocialWave, relaxSocialGesture } from './npcSocialGestures'
+import { applySocialChat, applySocialWave, relaxSocialGesture } from './npcSocialGestures'
 
 const MOVE_SPEED = 7
 const ENTRANCE_HALF_WIDTH = 1.45
@@ -2200,21 +2200,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
           const fadeOut = Math.min(1, Math.max(0, (interaction.duration - actTime) / 0.35))
           applySocialWave(vrmRef.current, localTimeRef.current, Math.min(fadeIn, fadeOut))
         } else if (interaction.kind === 'chat') {
-          const GREET = 1.3
-          if (actTime < GREET) {
-            // まず手を振ってあいさつ
-            const fadeOut = Math.min(1, Math.max(0, (GREET - actTime) / 0.3))
-            applySocialWave(vrmRef.current, localTimeRef.current, Math.min(fadeIn, fadeOut))
-          } else {
-            // 2.8 秒ごとに話し手が交代。聞き手はうなずく
-            const turn = Math.floor((actTime - GREET) / 2.8 + interaction.seed)
-            const weight = Math.min(1, (actTime - GREET) / 0.4)
-            if (turn % 2 === role) {
-              applySocialTalk(vrmRef.current, localTimeRef.current, weight, interaction.seed + role)
-            } else {
-              applySocialNod(vrmRef.current, localTimeRef.current, weight, interaction.seed + role * 1.3)
-            }
-          }
+          applySocialChat(vrmRef.current, localTimeRef.current, actTime, role, interaction.seed)
         }
       }
       finishFrame(safeDelta)

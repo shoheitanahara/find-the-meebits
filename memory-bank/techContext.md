@@ -194,6 +194,9 @@ npm run build
 - `npc/NpcCrowdInstances.tsx`: シルエット全員・接地影全員をそれぞれ 1 描画
 - `npc/npcView.ts`: 画面外の NPC はポーズ計算と行列更新も止める（移動・当たり判定は続ける）
 - `world/vrmSculptureCache.ts`: グレー彫刻は骨なし 1 メッシュに焼き込み
+- `meetSergito/world/WorkshopFigures.tsx`: 棚のフィギュアも `freezePosedVrm` で骨なしにして置く（色・質感・法線はそのまま）
+- `world/vrmSculptureCache.ts` の `freezeVrmAsColorExhibit`（OpenSea Market の彫刻）: `freezePosedVrm(scene, 'root')` で骨なし。位置・向きは元のシーンのまま
+- `meetSergito/world/WorkshopWalkers.tsx`: 歩く 4 体がたまに立ち話する。`top/npcSocial.ts` を `chatOnly`・同時 1 組で使い、身振りはパークと共通の `applySocialChat`（セリフは出さない）
 - `world/staticGeometry.ts`: 床以外の動かない箱ものは `staticBox` + `mergeStatic` でまとめる
 - `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。`SCULPTURE_POSITIONS` の偶数番＝黒・奇数番＝白は会話ヒントと対応するので崩さない
 - `Lighting.tsx`: 影の範囲はプレイヤー周辺だけ（追従）。点光源は増やさず床の光だまりで見せる

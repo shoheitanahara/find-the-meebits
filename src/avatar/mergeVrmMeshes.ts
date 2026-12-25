@@ -11,8 +11,11 @@ import {
   Color,
   Mesh,
   MeshStandardMaterial,
+  Group,
+  Matrix4,
   type Object3D,
   SkinnedMesh,
+  Vector3,
 } from 'three'
 
 function isMergeable(mesh: SkinnedMesh) {
@@ -183,4 +186,70 @@ export function bakePosedMesh(root: Object3D, material: MeshStandardMaterial) {
   baked.computeBoundingSphere()
 
   return new Mesh(baked, material)
+}
+
+/**
+ * ポーズを固定した VRM を、骨のないメッシュだけの Group に写す（色・質感・法線はそのまま）。
+ * 素材は元の VRM のものを引き継ぐ。
+ * - feet: 足裏（いちばん低い頂点）が y=0 になる
+ * - root: 元のシーンの位置・向きをそのまま持つ（元のシーンと差し替えられる）
+ */
+export function freezePosedVrm(root: Object3D, origin: 'feet' | 'root' = 'feet'): Group {
+  root.updateMatrixWorld(true)
+  const figure = new Group()
+  const toFigure = new Matrix4()
+  if (origin === 'root') {
+    figure.position.copy(root.position)
+    figure.quaternion.copy(root.quaternion)
+    figure.scale.copy(root.scale)
+    toFigure.copy(root.matrixWorld).invert()
+  }
+  const vertex = new Vector3()
+  const tip = new Vector3()
+  let minY = Infinity
+
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return
+    const source = object.geometry as BufferGeometry
+    const sourcePosition = source.getAttribute('position')
+    const sourceNormal = source.getAttribute('normal')
+    const count = sourcePosition.count
+    const position = new Float32Array(count * 3)
+    const normal = new Float32Array(count * 3)
+
+    for (let i = 0; i < count; i += 1) {
+      vertex.fromBufferAttribute(sourcePosition, i)
+      tip.fromBufferAttribute(sourceNormal, i).add(vertex)
+      if (object instanceof SkinnedMesh) {
+        object.applyBoneTransform(i, vertex)
+        object.applyBoneTransform(i, tip)
+      }
+      vertex.applyMatrix4(object.matrixWorld).applyMatrix4(toFigure)
+      tip.applyMatrix4(object.matrixWorld).applyMatrix4(toFigure).sub(vertex).normalize()
+      vertex.toArray(position, i * 3)
+      tip.toArray(normal, i * 3)
+      minY = Math.min(minY, vertex.y)
+    }
+
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(position, 3))
+    geometry.setAttribute('normal', new BufferAttribute(normal, 3))
+    for (const name of ['color', 'uv'] as const) {
+      const attribute = source.getAttribute(name)
+      if (attribute) geometry.setAttribute(name, attribute)
+    }
+    geometry.setIndex(source.index)
+    const mesh = new Mesh(geometry, object.material)
+    mesh.castShadow = object.castShadow
+    mesh.receiveShadow = object.receiveShadow
+    figure.add(mesh)
+  })
+
+  for (const child of figure.children) {
+    const { geometry } = child as Mesh
+    if (origin === 'feet' && Number.isFinite(minY)) geometry.translate(0, -minY, 0)
+    geometry.computeBoundingSphere()
+    child.matrixAutoUpdate = false
+  }
+  return figure
 }

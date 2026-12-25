@@ -3,7 +3,7 @@ import { VRMUtils } from '@pixiv/three-vrm'
 import { Group, MeshStandardMaterial } from 'three'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { applyVRMAttentionPose } from '../avatar/VRMLocomotion'
-import { bakePosedMesh } from '../avatar/mergeVrmMeshes'
+import { bakePosedMesh, freezePosedVrm } from '../avatar/mergeVrmMeshes'
 import { getMeebitVrmUrl, loadVRM } from '../avatar/VRMLoader'
 import { enqueueVrmLoad } from '../avatar/vrmLoadQueue'
 import {
@@ -45,7 +45,8 @@ function freezeVrmAsSculpture(vrm: VRM): Group {
 function freezeVrmAsColorExhibit(vrm: VRM): Group {
   applyVRMAttentionPose(vrm)
   vrm.update(0)
-  return vrm.scene as Group
+  // 動かないので骨を外す。まだ一度も描画していないので、GPU 側に解放するものはない
+  return freezePosedVrm(vrm.scene, 'root')
 }
 
 async function ensureMasterScene(

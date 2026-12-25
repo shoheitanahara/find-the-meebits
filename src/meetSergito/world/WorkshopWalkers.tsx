@@ -7,11 +7,35 @@ import { useVRMModel } from '../../avatar/useVRMModel'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { distanceToSergito, isWorkshopPositionWalkable, isWorkshopWalkerPositionWalkable } from '../collisions'
 import { MEET_SERGITO } from '../config'
+import {
+  endNpcSocial,
+  getNpcSocial,
+  markNpcSocialArrived,
+  reportSocialAgent,
+  resetNpcSocial,
+  tickNpcSocial,
+} from '../../top/npcSocial'
+import { applySocialChat, relaxSocialGesture } from '../../top/npcSocialGestures'
 import { useMeetSergitoStore } from '../store'
 import { getWorkshopWalkerMeebitIds } from './workshopFigureLayout'
 
 const WALKER_WALK_SPEED = 1.15
 const WALKER_RADIUS = 0.36
+
+/** 立ち話は同時に 1 組まで、たまに起きるくらいの頻度にする */
+const WALKER_SOCIAL_OPTIONS = { chatOnly: true, maxConcurrent: 1, startChance: 0.4 } as const
+
+function turnToward(current: number, target: number, delta: number, speed: number) {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current))
+  return current + diff * (1 - Math.exp(-delta * speed))
+}
+
+/** Sergito の会話スペースへは入らない（すでに中にいるときは、離れる向きだけ許す） */
+function canWalkerStep(fromX: number, fromZ: number, toX: number, toZ: number) {
+  if (!isWorkshopPositionWalkable(toX, toZ, WALKER_RADIUS)) return false
+  const nextDist = distanceToSergito(toX, toZ)
+  return nextDist >= MEET_SERGITO.sergitoKeepAwayRadius || nextDist >= distanceToSergito(fromX, fromZ)
+}
 
 /** パーク TopNpc と同じ歩行パターン */
 const WALKER_PATTERNS = [
@@ -87,6 +111,9 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
   const rotationYRef = useRef(spawn.rotationY)
   const targetRotationYRef = useRef(spawn.rotationY)
   const localTimeRef = useRef(index * 0.37)
+  const socialId = `workshop-walker-${index}`
+  /** 前のフレームで立ち話をしていたか（終わったら歩き出す） */
+  const wasSocialRef = useRef(false)
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
   const groundY = MEET_SERGITO.playerGroundY
   const { vrmRef, vrmScene, status, update } = useVRMModel(spawn.meebitNumber, true, 80 + index, true, true)
@@ -98,10 +125,78 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
     }
   }, [index, setWalkerVrmReady, status, vrmScene])
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const safeDelta = Math.min(Math.max(delta, 0), 0.05)
     const group = groupRef.current
     localTimeRef.current += safeDelta
+
+    // 本人の見た目が出ている人だけ、立ち話の候補にする
+    const now = state.clock.elapsedTime
+    if (group && vrmScene) {
+      reportSocialAgent(socialId, group.position.x, group.position.z, rotationYRef.current, true, now)
+    }
+
+    const social = getNpcSocial(socialId)
+    if (social && group) {
+      wasSocialRef.current = true
+      const { interaction, role } = social
+      let moving = false
+
+      if (interaction.phase === 'approach' && !interaction.arrived[role]) {
+        // 立ち位置へ歩いて向かう
+        const slot = interaction.slots[role]
+        const tx = slot.x - group.position.x
+        const tz = slot.z - group.position.z
+        const distance = Math.hypot(tx, tz)
+        if (distance < 0.12) {
+          markNpcSocialArrived(socialId)
+        } else {
+          rotationYRef.current = turnToward(rotationYRef.current, Math.atan2(tx, tz), safeDelta, 5)
+          const step = Math.min(distance, WALKER_WALK_SPEED * safeDelta)
+          const nextX = group.position.x + (tx / distance) * step
+          const nextZ = group.position.z + (tz / distance) * step
+          if (canWalkerStep(group.position.x, group.position.z, nextX, nextZ)) {
+            group.position.x = nextX
+            group.position.z = nextZ
+            moving = true
+          } else {
+            endNpcSocial(socialId, now)
+          }
+        }
+      } else {
+        // 相手のほうを向いて立つ
+        const other = interaction.slots[role === 0 ? 1 : 0]
+        const faceYaw = Math.atan2(other.x - group.position.x, other.z - group.position.z)
+        rotationYRef.current = turnToward(rotationYRef.current, faceYaw, safeDelta, 4)
+      }
+      targetRotationYRef.current = rotationYRef.current
+      group.rotation.y = rotationYRef.current
+      group.position.y =
+        groundY + (moving ? Math.abs(Math.sin(localTimeRef.current * 10.5 + walkPhaseOffset)) * 0.02 : 0)
+
+      applyVRMLocomotion(vrmRef.current, {
+        elapsedTime: localTimeRef.current,
+        isMoving: moving,
+        isRunning: false,
+        idleOffset: index * 0.61,
+        walkPhaseOffset,
+      })
+      if (interaction.phase === 'act') {
+        applySocialChat(vrmRef.current, localTimeRef.current, now - interaction.startedAt, role, interaction.seed)
+      } else {
+        relaxSocialGesture(vrmRef.current, safeDelta)
+      }
+      update(safeDelta)
+      return
+    }
+    relaxSocialGesture(vrmRef.current, safeDelta)
+    if (wasSocialRef.current) {
+      // 話し終わったら、相手からそれた向きへ歩き出す
+      wasSocialRef.current = false
+      isWalkingRef.current = true
+      behaviorTimerRef.current = MathUtils.randFloat(3, 5)
+      targetRotationYRef.current = rotationYRef.current + MathUtils.randFloatSpread(Math.PI * 0.9) + Math.PI * 0.5
+    }
 
     behaviorTimerRef.current -= safeDelta
 
@@ -125,14 +220,8 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
 
       const nextX = group.position.x + Math.sin(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta
       const nextZ = group.position.z + Math.cos(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta
-      const keepAway = MEET_SERGITO.sergitoKeepAwayRadius
-      const nextDist = distanceToSergito(nextX, nextZ)
-      const currentDist = distanceToSergito(group.position.x, group.position.z)
-      const canStep =
-        isWorkshopPositionWalkable(nextX, nextZ, WALKER_RADIUS) &&
-        (nextDist >= keepAway || nextDist >= currentDist)
 
-      if (canStep) {
+      if (canWalkerStep(group.position.x, group.position.z, nextX, nextZ)) {
         group.position.x = nextX
         group.position.z = nextZ
       } else {
@@ -171,10 +260,24 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
   )
 }
 
-/** 棚に並ぶフィギュアと同じ ID から 4 体が部屋を歩き回る（会話なし） */
+/** 棚に並ぶフィギュアと同じ ID から 4 体が部屋を歩き回り、たまに 2 人で立ち話をする（動きだけ） */
 export function WorkshopWalkers() {
   const meebitIds = useMemo(() => getWorkshopWalkerMeebitIds(), [])
   const spawns = useMemo(() => createWalkerSpawns(meebitIds), [meebitIds])
+
+  useEffect(() => {
+    resetNpcSocial()
+    return () => resetNpcSocial()
+  }, [])
+
+  useFrame((state, delta) => {
+    tickNpcSocial(
+      Math.min(Math.max(delta, 0), 0.05),
+      state.clock.elapsedTime,
+      (x, z) => isWorkshopWalkerPositionWalkable(x, z, WALKER_RADIUS),
+      WALKER_SOCIAL_OPTIONS,
+    )
+  })
 
   return (
     <group>

@@ -8,6 +8,7 @@
  * 歩き回っている来場者（role: walk）だけが参加する。
  * 各 NPC は毎フレーム reportSocialAgent で位置を知らせ、
  * ParkNpcSocialSystem が tickNpcSocial で組み合わせを決める。
+ * Meet Sergito の工房（WorkshopWalkers）も、立ち話だけに絞って使う。
  */
 
 export type NpcSocialKind = 'chat' | 'wave' | 'jog'
@@ -123,11 +124,25 @@ function rand(min: number, max: number) {
 
 let scanTimer = 0
 
+export type NpcSocialOptions = {
+  /** 立ち話だけにする（狭い屋内用） */
+  chatOnly?: boolean
+  /** 同時に起きる交流の上限 */
+  maxConcurrent?: number
+  /** 1 回の探索で交流を始める確率 */
+  startChance?: number
+}
+
 /**
  * 1 フレームに 1 回だけ呼ぶ。進行（歩み寄り → 本番 → 終わり）と新しい組み合わせ。
  * isWalkable は立ち位置・走る先が歩ける場所かの判定。
  */
-export function tickNpcSocial(dt: number, now: number, isWalkable: (x: number, z: number) => boolean) {
+export function tickNpcSocial(
+  dt: number,
+  now: number,
+  isWalkable: (x: number, z: number) => boolean,
+  options: NpcSocialOptions = {},
+) {
   // 見えなくなった NPC（ゾーン移動・アンマウント）を消す
   for (const [id, agent] of agents) {
     if (now - agent.lastSeen > 1.5) {
@@ -152,8 +167,8 @@ export function tickNpcSocial(dt: number, now: number, isWalkable: (x: number, z
   scanTimer -= dt
   if (scanTimer > 0) return
   scanTimer = CONFIG.scanInterval * rand(0.7, 1.3)
-  if (interactions.size >= CONFIG.maxConcurrent) return
-  if (Math.random() > CONFIG.startChance) return
+  if (interactions.size >= (options.maxConcurrent ?? CONFIG.maxConcurrent)) return
+  if (Math.random() > (options.startChance ?? CONFIG.startChance)) return
 
   const free = [...agents.entries()].filter(
     ([id, agent]) => agent.free && !assignments.has(id) && agent.cooldownUntil <= now,
@@ -166,7 +181,7 @@ export function tickNpcSocial(dt: number, now: number, isWalkable: (x: number, z
     for (let j = i + 1; j < free.length; j += 1) {
       const [idA, a] = free[i]
       const [idB, b] = free[j]
-      const interaction = tryCreate(idA, a, idB, b, now, isWalkable)
+      const interaction = tryCreate(idA, a, idB, b, now, isWalkable, options.chatOnly ?? false)
       if (interaction) {
         interactions.add(interaction)
         assignments.set(idA, { interaction, role: 0 })
@@ -184,6 +199,7 @@ function tryCreate(
   b: Agent,
   now: number,
   isWalkable: (x: number, z: number) => boolean,
+  chatOnly: boolean,
 ): NpcSocialInteraction | null {
   const dx = b.x - a.x
   const dz = b.z - a.z
@@ -200,10 +216,10 @@ function tryCreate(
 
   const near = distance >= CONFIG.nearRange[0] && distance <= CONFIG.nearRange[1]
   const waveOk = distance >= CONFIG.waveRange[0] && distance <= CONFIG.waveRange[1]
-  if (!near && !waveOk) return null
+  if (!near && (chatOnly || !waveOk)) return null
 
   const roll = Math.random()
-  const kind: NpcSocialKind = near ? (roll < 0.5 ? 'chat' : roll < 0.75 ? 'jog' : 'wave') : 'wave'
+  const kind: NpcSocialKind = near ? (chatOnly || roll < 0.5 ? 'chat' : roll < 0.75 ? 'jog' : 'wave') : 'wave'
 
   if (kind === 'wave') {
     return {
