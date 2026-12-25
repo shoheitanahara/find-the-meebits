@@ -1,6 +1,9 @@
 import { Text } from '../world/WorldText'
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { InstancedMesh, Object3D } from 'three'
+import { BoxGeometry, InstancedMesh, Object3D } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { getBlockTexture } from '../mountain/blockTextures'
+import { applyWorldBoxUv } from '../world/staticGeometry'
 import type { ParkLook } from './parkLook'
 import type { ParkGateDef, ParkZoneLayout } from './parkZones'
 import { TiledVoxelMat, VoxelBlockMat } from './VoxelBlockMat'
@@ -551,6 +554,36 @@ function RiverSegment({
   )
 }
 
+/** 付け柱の間隔の目安と、壁面からの出 */
+const PILASTER_SPACING = 6
+const PILASTER_WIDTH = 0.7
+const PILASTER_DEPTH = 0.075
+/** 石積み・金属パネルのテクスチャ 1 枚ぶんの長さ（m） */
+const WALL_TILE = 2
+
+/** 壁の本体＋足元の段＋付け柱を 1 メッシュにまとめる（テクスチャは実寸で繰り返す） */
+function buildClassicWallGeometry([sx, sy, sz]: [number, number, number], axis: 'x' | 'z') {
+  const length = axis === 'z' ? sz : sx
+  const thick = axis === 'z' ? sx : sz
+  const box = (along: number, y: number, len: number, h: number, depth: number) => {
+    const size: [number, number, number] = axis === 'z' ? [depth, h, len] : [len, h, depth]
+    const geometry = applyWorldBoxUv(new BoxGeometry(...size), size, WALL_TILE)
+    return geometry.translate(axis === 'z' ? 0 : along, y, axis === 'z' ? along : 0)
+  }
+  const parts = [box(0, 0, length, sy, thick)]
+  // 端はゲートの角柱と面が重ならないよう、少し手前で止める
+  if (length > 1) parts.push(box(0, -sy / 2 + 0.28, length - 0.16, 0.6, thick + 0.12))
+  const bays = Math.floor(length / PILASTER_SPACING)
+  for (let i = 1; i < bays; i += 1) {
+    parts.push(
+      box(-length / 2 + (length / bays) * i, 0.01, PILASTER_WIDTH, sy - 0.02, thick + PILASTER_DEPTH * 2),
+    )
+  }
+  const merged = mergeGeometries(parts)
+  parts.forEach((part) => part.dispose())
+  return merged
+}
+
 function ClassicWall({
   position,
   size,
@@ -567,26 +600,28 @@ function ClassicWall({
   musicArt?: boolean
 }) {
   const [sx, sy, sz] = size
-  const body = musicArt ? MA_STONE : astro ? AS_STONE : culture ? CU_STONE : STONE
+  // テクスチャの明るさのぶん暗くなるので、本体は一段明るい石の色を使う
+  const body = musicArt ? MA_STONE_LIGHT : astro ? AS_STONE_LIGHT : culture ? CU_STONE_LIGHT : STONE_LIGHT
   const top = musicArt ? MA_STONE_DARK : astro ? AS_STONE_DARK : culture ? CU_STONE_DARK : STONE_DARK
-  const cap = musicArt ? MA_ACCENT : astro ? AS_ACCENT : culture ? CU_ACCENT : GOLD
+  const cap = musicArt ? MA_ACCENT_DIM : astro ? AS_ACCENT : culture ? CU_ACCENT_DIM : GOLD_DIM
+  const bodyGeometry = useMemo(() => buildClassicWallGeometry([sx, sy, sz], axis), [sx, sy, sz, axis])
   return (
     <group position={position}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[sx, sy, sz]} />
+      <mesh castShadow receiveShadow geometry={bodyGeometry}>
         <meshStandardMaterial
           color={body}
+          map={getBlockTexture(astro ? 'metalWall' : 'masonry')}
           roughness={astro ? 0.55 : 0.92}
-          metalness={astro ? 0.55 : 0}
+          metalness={astro ? 0.35 : 0}
         />
       </mesh>
-      {/* 控えめな上層バンド（門を隠すほどの崖にはしない） */}
+      {/* 控えめな上層バンド（門を隠すほどの崖にはしない）。付け柱より厚くして柱頭を受ける */}
       <mesh position={[0, sy * 0.5 + 0.35, 0]} castShadow receiveShadow>
         <boxGeometry
           args={[
-            axis === 'z' ? sx * 1.08 : sx,
+            axis === 'z' ? sx * 1.15 : sx,
             0.7,
-            axis === 'z' ? sz : sz * 1.08,
+            axis === 'z' ? sz : sz * 1.15,
           ]}
         />
         <meshStandardMaterial
@@ -599,9 +634,9 @@ function ClassicWall({
         <boxGeometry
           args={[
             // 長さ方向は伸ばさない（伸ばすと端がゲート側へはみ出して角柱と重なる）
-            axis === 'z' ? sx * 1.18 : sx,
+            axis === 'z' ? sx * 1.24 : sx,
             0.16,
-            axis === 'z' ? sz : sz * 1.18,
+            axis === 'z' ? sz : sz * 1.24,
           ]}
         />
         <meshStandardMaterial
@@ -609,11 +644,18 @@ function ClassicWall({
           emissive={cap}
           emissiveIntensity={astro ? 0.35 : 0}
           metalness={astro ? 0.7 : 0.42}
-          roughness={0.4}
+          roughness={0.5}
         />
       </mesh>
     </group>
   )
+}
+
+/** 実寸でタイルが並ぶ箱（1m = 1 ブロック） */
+function WorldUvBox({ size }: { size: [number, number, number] }) {
+  const [w, h, d] = size
+  const geometry = useMemo(() => applyWorldBoxUv(new BoxGeometry(w, h, d), [w, h, d]), [w, h, d])
+  return <primitive object={geometry} attach="geometry" />
 }
 
 /** 砂丘バンパー（壁の代わり） */
@@ -684,7 +726,7 @@ function VoxelCliff({
             castShadow
             receiveShadow
           >
-            <boxGeometry args={[Math.max(tw, 0.4), h * 0.96, Math.max(td, 0.4)]} />
+            <WorldUvBox size={[Math.max(tw, 0.4), h * 0.96, Math.max(td, 0.4)]} />
             <VoxelBlockMat
               kind={tier === tiers - 1 ? 'stone' : tier === 0 ? 'darkStone' : 'stone'}
             />
@@ -693,8 +735,8 @@ function VoxelCliff({
       })}
       {/* 草ブロック天面 */}
       <mesh position={[0, sy * 0.5 + 0.12, 0]} castShadow receiveShadow>
-        <boxGeometry
-          args={[
+        <WorldUvBox
+          size={[
             axis === 'z' ? sx * 1.05 : sx * 0.92,
             0.28,
             axis === 'z' ? sz * 0.92 : sz * 1.05,
@@ -703,8 +745,8 @@ function VoxelCliff({
         <VoxelBlockMat kind="grass" face="top" />
       </mesh>
       <mesh position={[0, sy * 0.5 - 0.05, 0]} receiveShadow>
-        <boxGeometry
-          args={[
+        <WorldUvBox
+          size={[
             axis === 'z' ? sx * 0.98 : sx * 0.88,
             0.2,
             axis === 'z' ? sz * 0.88 : sz * 0.98,
@@ -740,10 +782,10 @@ function GateWallEnds({
   const astro = isAstroTheme(spec)
   const musicArt = isMusicArtTheme(spec)
   // 壁のいちばん高い所・厚い所より、ひと回り大きくする（面が重なるとちらつく）
-  //  classic: 上層バンド 0.7 + 笠石 0.16、笠石の厚み ×1.18
+  //  classic: 上層バンド 0.7 + 笠石 0.16、笠石の厚み ×1.24
   //  mountain: 草ブロック +0.26、段の張り出し +0.36
   const wallTop = mountain ? spec.wallHeight + 0.26 : spec.wallHeight + 0.86
-  const wallMaxThick = mountain ? spec.wallThickness + 0.36 : spec.wallThickness * 1.18
+  const wallMaxThick = mountain ? spec.wallThickness + 0.36 : spec.wallThickness * 1.24
   const h = wallTop + 0.24
   const along = 0.62
   const depth = wallMaxThick + 0.14
@@ -761,11 +803,11 @@ function GateWallEnds({
         return (
           <group key={`${side}-end-${dir}`} position={position}>
             <mesh castShadow receiveShadow>
-              <boxGeometry args={size} />
+              <WorldUvBox size={size} />
               {mountain ? <VoxelBlockMat kind="stone" /> : <meshStandardMaterial color={bodyColor} roughness={0.88} />}
             </mesh>
             <mesh position={[0, h / 2 + 0.08, 0]} castShadow>
-              <boxGeometry args={cap} />
+              <WorldUvBox size={cap} />
               {mountain ? (
                 <VoxelBlockMat kind="grass" face="top" />
               ) : (
@@ -841,7 +883,7 @@ function GateWallReveal({
         return (
           <group key={`${side}-wing-${dir}`} position={position}>
             <mesh castShadow receiveShadow>
-              <boxGeometry args={size} />
+              <WorldUvBox size={size} />
               {mountain ? (
                 <VoxelBlockMat kind="stone" />
               ) : (
@@ -861,8 +903,8 @@ function GateWallReveal({
                   <VoxelBlockMat kind="darkStone" />
                 </mesh>
                 <mesh position={[0, h * 0.5 + 0.14, 0]} castShadow>
-                  <boxGeometry
-                    args={
+                  <WorldUvBox
+                    size={
                       axis === 'z'
                         ? [t * 1.2, 0.32, wing * 1.1]
                         : [wing * 1.1, 0.32, t * 1.2]
@@ -873,8 +915,8 @@ function GateWallReveal({
               </>
             ) : (
               <mesh position={[0, h * 0.5 + 0.08, 0]} castShadow>
-                <boxGeometry
-                  args={
+                <WorldUvBox
+                  size={
                     axis === 'z'
                       ? [t * 1.15, 0.14, wing * 1.05]
                       : [wing * 1.05, 0.14, t * 1.15]

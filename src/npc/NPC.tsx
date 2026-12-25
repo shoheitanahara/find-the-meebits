@@ -22,6 +22,8 @@ import { useGameStore } from '../stores/gameStore'
 import { useNpcStore } from '../stores/npcStore'
 import { clampFrameDeltaAfterTabResume, getTabResumeGeneration } from '../systems/tabPause'
 import type { NPCProfile } from './npcTypes'
+import { registerCrowdMember } from './NpcCrowdInstances'
+import { isNpcInView, setNpcRendered } from './npcView'
 import { TargetAnswerGlow } from './TargetAnswerGlow'
 
 const WALK_SPEED = 1.15
@@ -37,6 +39,8 @@ const MIN_PLAYER_PAUSE_SECONDS = 2.2
 const MAX_PLAYER_PAUSE_SECONDS = 4.2
 const CLUB_DJ_SIDE_STEP_AMPLITUDE = 0.13
 const CLUB_DJ_SIDE_STEP_SPEED = 1.35
+/** 読み込み直後はこの回数だけ画面外でもポーズを当て、T ポーズのまま映り込むのを防ぐ */
+const INITIAL_POSE_FRAMES = 40
 
 type NPCProps = {
   profile: NPCProfile
@@ -122,6 +126,23 @@ export function NPC({ profile }: NPCProps) {
     return () => setNpcVrmReady(profile.id, false)
   }, [profile.id, shouldLoadVRM, status, vrmScene, npcResetVersion])
 
+  const posedFramesRef = useRef(0)
+  useLayoutEffect(() => {
+    posedFramesRef.current = 0
+  }, [vrmScene])
+
+  // シルエット・接地影は全 NPC まとめて描く（DJ のシルエットだけ色が違うので個別）
+  const usesCrowdSilhouette = !vrmScene && !isClubDjNpc
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    return registerCrowdMember(profile.id, {
+      root,
+      silhouette: usesCrowdSilhouette,
+      contactShadow: !isClubDjNpc && (!vrmScene || !shouldNpcCastShadow()),
+    })
+  }, [profile.id, usesCrowdSilhouette, isClubDjNpc, vrmScene])
+
   useFrame((state, delta) => {
     const root = rootRef.current
     if (!root) return
@@ -141,6 +162,8 @@ export function NPC({ profile }: NPCProps) {
     const dx = playerPosition[0] - currentPosition.x
     const dz = playerPosition[2] - currentPosition.z
     const distance = Math.hypot(dx, dz)
+    const inView = isAnswerRevealed || isNpcInView(currentPosition.x, currentPosition.z)
+    setNpcRendered(root, inView)
     const isPaused = state.clock.elapsedTime < pauseUntilRef.current
     const isStoppedForPlayer = getIsStoppedForPlayer({
       distance,
@@ -228,7 +251,8 @@ export function NPC({ profile }: NPCProps) {
       }
     }
 
-    if (shouldLoadVRMRef.current) {
+    if (vrmRef.current && (inView || posedFramesRef.current < INITIAL_POSE_FRAMES)) {
+      posedFramesRef.current += 1
       if (isClubDj) {
         applyVRMDjPose(vrmRef.current, {
           elapsedTime: state.clock.elapsedTime,
@@ -270,9 +294,9 @@ export function NPC({ profile }: NPCProps) {
     <group ref={rootRef} rotation={[0, profile.rotation[1], 0]}>
       {vrmScene ? (
         <primitive object={vrmScene} scale={VRM_WORLD_SCALE} />
-      ) : (
-        <MeebitSilhouette tone={isClubDjNpc ? 'club' : 'default'} />
-      )}
+      ) : isClubDjNpc ? (
+        <MeebitSilhouette tone="club" />
+      ) : null}
       {isNearest ? <InteractionPin /> : null}
       {isAnswerRevealed ? <TargetAnswerGlow /> : null}
     </group>

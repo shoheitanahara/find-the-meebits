@@ -28,6 +28,7 @@ export type MuseumSurfaceLook = {
   oceanMetalness: number
   groundOuterColor: string
   groundInnerColor: string
+  groundJointColor: string
   plazaBaseColor: string
   plazaTileA: string
   plazaTileB: string
@@ -86,11 +87,12 @@ const MUSEUM_SURFACE: MuseumSurfaceLook = {
   oceanColor: '#0a0a0a',
   oceanRoughness: 0.82,
   oceanMetalness: 0.05,
-  groundOuterColor: '#d6d3d1',
-  groundInnerColor: '#a8a29e',
-  plazaBaseColor: '#f5f5f4',
-  plazaTileA: '#fafaf9',
-  plazaTileB: '#e7e5e4',
+  groundOuterColor: '#b4ada4',
+  groundInnerColor: '#a29b92',
+  groundJointColor: '#817a72',
+  plazaBaseColor: '#a59e94',
+  plazaTileA: '#d6d0c6',
+  plazaTileB: '#c6bfb4',
   plazaFrameColor: '#a8a29e',
 }
 
@@ -100,9 +102,10 @@ const MATCH_HALL_SURFACE: MuseumSurfaceLook = {
   oceanMetalness: 0.18,
   groundOuterColor: '#1c3a4c',
   groundInnerColor: '#254858',
-  plazaBaseColor: '#1e3340',
+  groundJointColor: '#14303f',
+  plazaBaseColor: '#12222c',
   plazaTileA: '#2a4554',
-  plazaTileB: '#1a2e3a',
+  plazaTileB: '#20394a',
   plazaFrameColor: '#5ee0ff',
 }
 

@@ -12,28 +12,38 @@ type NpcState = {
   retainNpcPositions: (npcIds: Iterable<string>) => void
 }
 
-export const useNpcStore = create<NpcState>((set) => ({
+/** 座標の変更を購読側へまとめて知らせる間隔 */
+const POSITION_NOTIFY_INTERVAL_MS = 100
+let positionNotifyTimer: ReturnType<typeof setTimeout> | null = null
+
+/**
+ * 座標は数百体ぶんが絶えず変わる。1 体ごとに全体をコピーして全購読者へ知らせると重いので、
+ * 値はその場で書き換え（getState() では常に最新）、通知は 100ms ごとに 1 回へまとめる。
+ */
+export const useNpcStore = create<NpcState>((set, get) => ({
   nearestNpcId: null,
   npcPositions: {},
-  setNearestNpcId: (nearestNpcId) => set({ nearestNpcId }),
-  setNpcPosition: (npcId, position) =>
-    set((state) => {
-      const current = state.npcPositions[npcId]
-      if (
-        current &&
-        Math.abs(current[0] - position[0]) < NPC_POSITION_EPSILON &&
-        Math.abs(current[2] - position[2]) < NPC_POSITION_EPSILON
-      ) {
-        return state
-      }
+  setNearestNpcId: (nearestNpcId) => {
+    if (get().nearestNpcId !== nearestNpcId) set({ nearestNpcId })
+  },
+  setNpcPosition: (npcId, position) => {
+    const positions = get().npcPositions
+    const current = positions[npcId]
+    if (
+      current &&
+      Math.abs(current[0] - position[0]) < NPC_POSITION_EPSILON &&
+      Math.abs(current[2] - position[2]) < NPC_POSITION_EPSILON
+    ) {
+      return
+    }
 
-      return {
-        npcPositions: {
-          ...state.npcPositions,
-          [npcId]: position,
-        },
-      }
-    }),
+    positions[npcId] = position
+    if (positionNotifyTimer !== null) return
+    positionNotifyTimer = setTimeout(() => {
+      positionNotifyTimer = null
+      set((state) => ({ npcPositions: { ...state.npcPositions } }))
+    }, POSITION_NOTIFY_INTERVAL_MS)
+  },
   retainNpcPositions: (npcIds) =>
     set((state) => {
       const keep = new Set(npcIds)

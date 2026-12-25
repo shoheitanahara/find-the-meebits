@@ -1,9 +1,9 @@
 import type { VRM } from '@pixiv/three-vrm'
 import { VRMUtils } from '@pixiv/three-vrm'
-import { Group, Mesh, MeshStandardMaterial } from 'three'
-import type { Object3D } from 'three'
+import { Group, MeshStandardMaterial } from 'three'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { applyVRMAttentionPose } from '../avatar/VRMLocomotion'
+import { bakePosedMesh } from '../avatar/mergeVrmMeshes'
 import { getMeebitVrmUrl, loadVRM } from '../avatar/VRMLoader'
 import { enqueueVrmLoad } from '../avatar/vrmLoadQueue'
 import {
@@ -26,19 +26,19 @@ const inflight = new Map<number, Promise<Group>>()
 /** 同一 ID を複数配置するときだけ clone を使う */
 const masterRefCounts = new Map<number, number>()
 
-function applyGraySculptureMaterials(root: Object3D) {
-  root.traverse((object) => {
-    if (object instanceof Mesh) {
-      object.material = SCULPTURE_GRAY_MATERIAL
-    }
-  })
-}
-
 function freezeVrmAsSculpture(vrm: VRM): Group {
   applyVRMAttentionPose(vrm)
   vrm.update(0)
-  applyGraySculptureMaterials(vrm.scene)
-  return vrm.scene as Group
+
+  // 動かないので骨のない 1 メッシュに焼き込む（位置・向きは元のシーンに合わせる）
+  const mesh = bakePosedMesh(vrm.scene, SCULPTURE_GRAY_MATERIAL)
+  mesh.castShadow = true
+  const sculpture = new Group()
+  sculpture.position.copy(vrm.scene.position)
+  sculpture.quaternion.copy(vrm.scene.quaternion)
+  sculpture.add(mesh)
+  VRMUtils.deepDispose(vrm.scene)
+  return sculpture
 }
 
 /** グレー化せずポーズのみ固定（OpenSea Market 等） */

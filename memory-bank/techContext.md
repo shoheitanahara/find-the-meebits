@@ -188,6 +188,17 @@ npm run build
 - ステージ準備完了の最小 ready 数: **18**
 - ウォームアップ先読み距離: **50m**
 
+### 描画回数を抑える仕組み（Museum / Trait Hunt / After Hours）
+
+- `avatar/mergeVrmMeshes.ts`: Meebit VRM は色ごとに約 10 メッシュ。`loadVRM` で頂点カラーの 1 メッシュに統合（全アトラクション共通）
+- `npc/NpcCrowdInstances.tsx`: シルエット全員・接地影全員をそれぞれ 1 描画
+- `npc/npcView.ts`: 画面外の NPC はポーズ計算と行列更新も止める（移動・当たり判定は続ける）
+- `world/vrmSculptureCache.ts`: グレー彫刻は骨なし 1 メッシュに焼き込み
+- `world/staticGeometry.ts`: 床以外の動かない箱ものは `staticBox` + `mergeStatic` でまとめる
+- `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。`SCULPTURE_POSITIONS` の偶数番＝黒・奇数番＝白は会話ヒントと対応するので崩さない
+- `Lighting.tsx`: 影の範囲はプレイヤー周辺だけ（追従）。点光源は増やさず床の光だまりで見せる
+- `npcStore.setNpcPosition` は値を直接書き換え、購読側への通知は 100ms ごと
+
 ### タブ非表示（`systems/tabPause.ts`）
 
 - `GameCanvas`: `frameloop="never"` — useFrame 全停止

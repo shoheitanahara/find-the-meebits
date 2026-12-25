@@ -156,9 +156,17 @@ function buildMuseumObstacles(): ObstacleBox[] {
   ]
 }
 
+const obstacleCache = new Map<VenueId, ObstacleBox[]>()
+
+/** 配置は固定なので会場ごとに 1 回だけ組み立てる（毎フレーム・全 NPC から呼ばれる） */
 export function getWorldObstacles(venueId: VenueId = 'museum'): ObstacleBox[] {
-  return venueId === 'club' ? buildClubObstacles() : buildMuseumObstacles()
+  let obstacles = obstacleCache.get(venueId)
+  if (!obstacles) {
+    obstacles = venueId === 'club' ? buildClubObstacles() : buildMuseumObstacles()
+    obstacleCache.set(venueId, obstacles)
+  }
+  return obstacles
 }
 
 /** @deprecated Use getWorldObstacles(venueId) */
-export const WORLD_OBSTACLES = buildMuseumObstacles()
+export const WORLD_OBSTACLES = getWorldObstacles('museum')

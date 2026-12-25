@@ -2,6 +2,7 @@ import { VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm'
 import { Box3, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Object3D } from 'three'
+import { mergeVrmMeshes } from './mergeVrmMeshes'
 import { DEFAULT_PLAYER_MEEBIT_ID, VRM_FEET_Y_OFFSET, VRM_WORLD_SCALE } from '../game/gameConfig'
 
 export const DEFAULT_MEEBIT_ID = DEFAULT_PLAYER_MEEBIT_ID
@@ -35,6 +36,7 @@ export function loadVRM(url: string): Promise<VRM> {
         }
 
         VRMUtils.removeUnnecessaryVertices(vrm.scene)
+        mergeVrmMeshes(vrm.scene)
         VRMUtils.rotateVRM0(vrm)
         alignVrmFeetToGround(vrm.scene)
         enableShadows(vrm.scene)

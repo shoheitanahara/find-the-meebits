@@ -1,47 +1,30 @@
+import { useMemo } from 'react'
 import { getMuseumSurfaceLook, isMatchHallVenue } from '../game/venueConfig'
+import { getRepeatedSlabFloor, getSlabFloorTexture } from './museumTextures'
 import { PlazaGlassWalls } from './PlazaGlassWalls'
 import { PLAZA_HALF } from './plazaGlassWallConfig'
 
 const PLAZA_SIZE = PLAZA_HALF * 2
-const TILE_COUNT = 13
-/** ガラス壁より内側に収める */
-const TILE_INSET = 0.4
-const TILE_GAP = 0.4
-
-const tileStep = (PLAZA_SIZE - TILE_INSET * 2) / TILE_COUNT
-const tileSize = tileStep - TILE_GAP
-const firstTileCenter = -PLAZA_HALF + TILE_INSET + tileStep / 2
-const tilePositions = Array.from(
-  { length: TILE_COUNT },
-  (_, index) => firstTileCenter + index * tileStep,
-)
+const SLAB_SIZE = 2.5
 
 export function Plaza() {
   const look = getMuseumSurfaceLook()
+  const floor = useMemo(
+    () =>
+      getRepeatedSlabFloor(
+        getSlabFloorTexture(look.plazaBaseColor, look.plazaTileA, look.plazaTileB),
+        PLAZA_SIZE,
+        SLAB_SIZE,
+      ),
+    [look],
+  )
 
   return (
     <group>
-      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+      <mesh receiveShadow rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <planeGeometry args={[PLAZA_SIZE, PLAZA_SIZE]} />
-        <meshStandardMaterial color={look.plazaBaseColor} roughness={0.88} />
+        <meshStandardMaterial map={floor} roughness={0.82} />
       </mesh>
-
-      {tilePositions.map((x) =>
-        tilePositions.map((z) => (
-          <mesh
-            key={`${x}-${z}`}
-            receiveShadow
-            rotation={[-Math.PI / 2, 0, 0]}
-            position={[x, 0.025, z]}
-          >
-            <planeGeometry args={[tileSize, tileSize]} />
-            <meshStandardMaterial
-              color={(x + z) % 16 === 0 ? look.plazaTileA : look.plazaTileB}
-              roughness={0.9}
-            />
-          </mesh>
-        )),
-      )}
 
       <GalleryFrame color={look.plazaFrameColor} neon={isMatchHallVenue()} />
       <PlazaGlassWalls />

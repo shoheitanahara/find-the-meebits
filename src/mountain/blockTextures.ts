@@ -5,6 +5,7 @@ import {
   CanvasTexture,
   LinearMipmapLinearFilter,
   NearestFilter,
+  RepeatWrapping,
   SRGBColorSpace,
   type Texture,
 } from 'three'
@@ -22,6 +23,8 @@ export type BlockKind =
   | 'pierWood'
   | 'gallery'
   | 'panel'
+  | 'masonry'
+  | 'metalWall'
 
 const cache = new Map<string, Texture>()
 
@@ -188,8 +191,9 @@ function paintGallery(ctx: CanvasRenderingContext2D, size: number) {
       ctx.fillRect(x + 1, y + 1, tile - 1, tile - 1)
     }
   }
-  ctx.fillStyle = 'rgba(110,150,210,0.3)'
-  for (let i = 0; i <= size; i += tile) {
+  // 目地は石より少し暗く（明るい線を重ねるとチェック柄の布に見える）
+  ctx.fillStyle = 'rgb(20,34,60)'
+  for (let i = 0; i < size; i += tile) {
     ctx.fillRect(0, i, size, 1)
     ctx.fillRect(i, 0, 1, size)
   }
@@ -208,22 +212,70 @@ function paintPanel(ctx: CanvasRenderingContext2D, size: number) {
       ctx.fillRect(x + 1, y + 1, 1, 1)
     }
   }
-  ctx.fillStyle = 'rgba(70,200,240,0.4)'
-  for (let i = 0; i <= size; i += tile) {
+  ctx.fillStyle = 'rgb(16,22,34)'
+  for (let i = 0; i < size; i += tile) {
     ctx.fillRect(0, i, size, 1)
     ctx.fillRect(i, 0, 1, size)
   }
+  // シアンの継ぎ目は 1 タイルに 1 本だけ
+  ctx.fillStyle = 'rgba(70,200,240,0.38)'
+  ctx.fillRect(0, 0, size, 1)
+}
+
+/** 壁用の切石積み。色は素材側で掛けるので無彩色 */
+function paintMasonry(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.fillStyle = 'rgb(164,164,164)'
+  ctx.fillRect(0, 0, size, size)
+  const rowH = size / 4
+  const blockW = size / 2
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = -1; col < 2; col += 1) {
+      const x = col * blockW + (row % 2) * (blockW / 2)
+      const y = row * rowH
+      // 右端で折り返す石は、左端のかけらと同じ明るさにする
+      const v = 196 + hash(row, (col + 2) % 2, 5) * 44
+      for (let py = 0; py < rowH - 1; py += 1) {
+        for (let px = 0; px < blockW - 1; px += 1) {
+          const edge = py === 0 ? 14 : py === rowH - 2 ? -16 : 0
+          const c = clampByte(v + edge + (hash(x + px, y + py, 13) - 0.5) * 16)
+          ctx.fillStyle = `rgb(${c},${c},${c})`
+          ctx.fillRect(x + px, y + py, 1, 1)
+        }
+      }
+    }
+  }
+}
+
+/** 壁用の金属パネル。無彩色 */
+function paintMetalWall(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.fillStyle = 'rgb(214,214,214)'
+  ctx.fillRect(0, 0, size, size)
+  for (let y = 0; y < size; y += 1) {
+    const c = clampByte(208 + hash(3, y, 6) * 16)
+    ctx.fillStyle = `rgb(${c},${c},${c})`
+    ctx.fillRect(0, y, size, 1)
+  }
+  ctx.fillStyle = 'rgb(120,120,120)'
+  ctx.fillRect(0, 0, size, 1)
+  ctx.fillRect(0, 0, 1, size)
+  ctx.fillStyle = 'rgb(242,242,242)'
+  ctx.fillRect(1, 1, size - 1, 1)
+  ctx.fillStyle = 'rgb(150,150,150)'
+  for (const [x, y] of [[3, 4], [size - 3, 4], [3, size - 4], [size - 3, size - 4]]) ctx.fillRect(x, y, 1, 1)
 }
 
 function paintGravel(ctx: CanvasRenderingContext2D, size: number) {
   paintNoise(ctx, size, [120, 118, 112], 36, 51)
 }
 
-function makeTexture(key: string, paint: (ctx: CanvasRenderingContext2D, size: number) => void): Texture {
+function makeTexture(
+  key: string,
+  paint: (ctx: CanvasRenderingContext2D, size: number) => void,
+  size = 16,
+): Texture {
   const hit = cache.get(key)
   if (hit) return hit
 
-  const size = 16
   const canvas = document.createElement('canvas')
   canvas.width = size
   canvas.height = size
@@ -235,6 +287,9 @@ function makeTexture(key: string, paint: (ctx: CanvasRenderingContext2D, size: n
   tex.magFilter = NearestFilter
   tex.minFilter = LinearMipmapLinearFilter
   tex.colorSpace = SRGBColorSpace
+  // 長い壁などは実寸の UV で繰り返して使う（引き伸ばさない）
+  tex.wrapS = RepeatWrapping
+  tex.wrapT = RepeatWrapping
   tex.needsUpdate = true
   cache.set(key, tex)
   return tex
@@ -253,6 +308,8 @@ export function getBlockTexture(kind: BlockKind, face: 'top' | 'side' | 'all' = 
   if (kind === 'brick') return makeTexture('brick', paintBrick)
   if (kind === 'pierWood') return makeTexture('pierWood', paintPierWood)
   if (kind === 'gallery') return makeTexture('gallery', paintGallery)
+  if (kind === 'masonry') return makeTexture('masonry', paintMasonry, 32)
+  if (kind === 'metalWall') return makeTexture('metalWall', paintMetalWall, 32)
   if (kind === 'panel') return makeTexture('panel', paintPanel)
   return makeTexture('dirt', paintDirt)
 }

@@ -1,3 +1,5 @@
+import { AdditiveBlending } from 'three'
+import { getGlowPoolTexture } from '../top/treats/treatTextures'
 import { isMatchHallVenue } from '../game/venueConfig'
 
 const NEON = ['#5ee0ff', '#ff6b9d', '#ffe066', '#a78bfa'] as const
@@ -74,7 +76,18 @@ function NeonPylon({
         <torusGeometry args={[0.55, 0.06, 8, 24]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.0} />
       </mesh>
-      <pointLight position={[0, 4.5, 0]} color={color} intensity={16} distance={18} />
+      {/* 点光源は数だけ全ピクセルの計算が増えるので、床の光だまりで明るさを見せる */}
+      <mesh position={[0, 0.075, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[13, 13]} />
+        <meshBasicMaterial
+          map={getGlowPoolTexture()}
+          color={color}
+          transparent
+          opacity={0.4}
+          blending={AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   )
 }

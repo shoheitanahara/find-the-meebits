@@ -1,4 +1,5 @@
 import { useFrame } from '@react-three/fiber'
+import { useRef } from 'react'
 import {
   CREATOR_NPC_ID,
   INTERACTION_DISTANCE,
@@ -11,17 +12,12 @@ import { useGameStore } from '../stores/gameStore'
 import { useNpcStore } from '../stores/npcStore'
 import { getActiveVrmNpcIdsSnapshot, setActiveVrmNpcIds } from './vrmLodState'
 import { isNpcWithinVrmRange } from './vrmLodUtils'
+import { updateNpcView } from './npcView'
 import type { Vector3Tuple } from '../types/game'
 
 type LodCandidate = {
   id: string
   distance: number
-}
-
-type NpcDistanceEntry = {
-  id: string
-  distance: number
-  position: Vector3Tuple
 }
 
 function isForcedVrmNpc(
@@ -74,75 +70,70 @@ function selectActiveVrmNpcIds(
   return activeIds
 }
 
+/** 表示する NPC の選び直しは数フレームおきで十分（近い相手・会話相手が変わったときは即時） */
+const LOD_EVERY_FRAMES = 4
+
 export function NPCVrmLodSystem() {
-  useFrame(() => {
-    const gamePhase = useGameStore.getState().gamePhase
-    const isDialogueOpen = useDialogueStore.getState().isOpen
+  const frameRef = useRef(0)
+  const lastSelectionKeyRef = useRef('')
+
+  useFrame(({ camera }) => {
+    updateNpcView(camera)
+    const { gamePhase, npcProfiles, npcLayoutVersion, npcResetVersion } = useGameStore.getState()
+    const { isOpen: isDialogueOpen, activeNpcId: dialogueNpcId } = useDialogueStore.getState()
 
     if (gamePhase !== 'intro' && gamePhase !== 'preparing' && gamePhase !== 'playing' && gamePhase !== 'timedOut') {
+      lastSelectionKeyRef.current = ''
       setActiveVrmNpcIds([])
       useNpcStore.getState().setNearestNpcId(null)
       return
     }
 
-    const playerPosition =
-      gamePhase === 'intro' || gamePhase === 'preparing'
-        ? ([
-            PLAYER_START_POSITION[0],
-            PLAYER_START_POSITION[1],
-            PLAYER_START_POSITION[2],
-          ] as [number, number, number])
-        : getPlayerWorldPosition()
-    const npcProfiles = useGameStore.getState().npcProfiles
-    const dialogueNpcId = useDialogueStore.getState().activeNpcId
-    const npcPositions = useNpcStore.getState().npcPositions
-    const previousActiveIds = getActiveVrmNpcIdsSnapshot()
     const isWarmupPhase = gamePhase === 'intro' || gamePhase === 'preparing'
+    const playerPosition: Vector3Tuple = isWarmupPhase
+      ? [PLAYER_START_POSITION[0], PLAYER_START_POSITION[1], PLAYER_START_POSITION[2]]
+      : getPlayerWorldPosition()
+    const npcPositions = useNpcStore.getState().npcPositions
     const canDetectInteraction = gamePhase === 'playing' && !isDialogueOpen
-    const distanceEntries: NpcDistanceEntry[] = []
-
-    for (const npc of npcProfiles) {
-      const npcPosition = npcPositions[npc.id] ?? npc.position
-      const dx = playerPosition[0] - npcPosition[0]
-      const dz = playerPosition[2] - npcPosition[2]
-
-      distanceEntries.push({
-        id: npc.id,
-        distance: Math.hypot(dx, dz),
-        position: npcPosition,
-      })
-    }
 
     let nearestNpcId: string | null = null
-    let nearestDistance = Infinity
-
     if (canDetectInteraction) {
-      for (const entry of distanceEntries) {
-        if (entry.distance <= INTERACTION_DISTANCE && entry.distance < nearestDistance) {
-          nearestDistance = entry.distance
-          nearestNpcId = entry.id
+      let nearestDistance = Infinity
+      for (const npc of npcProfiles) {
+        const npcPosition = npcPositions[npc.id] ?? npc.position
+        const distance = Math.hypot(playerPosition[0] - npcPosition[0], playerPosition[2] - npcPosition[2])
+        if (distance <= INTERACTION_DISTANCE && distance < nearestDistance) {
+          nearestDistance = distance
+          nearestNpcId = npc.id
         }
       }
     }
-
     useNpcStore.getState().setNearestNpcId(nearestNpcId)
 
+    frameRef.current += 1
+    const selectionKey = `${gamePhase}|${npcLayoutVersion}|${npcResetVersion}|${dialogueNpcId}|${nearestNpcId}`
+    if (selectionKey === lastSelectionKeyRef.current && frameRef.current % LOD_EVERY_FRAMES !== 0) return
+    lastSelectionKeyRef.current = selectionKey
+
+    const previousActiveIds = getActiveVrmNpcIdsSnapshot()
     const eligibleCandidates: LodCandidate[] = []
 
-    for (const entry of distanceEntries) {
-      const wasActive = previousActiveIds.has(entry.id)
-      const isForced = isForcedVrmNpc(entry.id, dialogueNpcId, nearestNpcId)
-      const inRange = isNpcWithinVrmRange(entry.distance, playerPosition, entry.position, wasActive)
+    for (const npc of npcProfiles) {
+      const position = npcPositions[npc.id] ?? npc.position
+      const distance = Math.hypot(playerPosition[0] - position[0], playerPosition[2] - position[2])
+      const wasActive = previousActiveIds.has(npc.id)
+      const isForced = isForcedVrmNpc(npc.id, dialogueNpcId, nearestNpcId)
+      const inRange = isNpcWithinVrmRange(distance, playerPosition, position, wasActive)
 
       if (!inRange && !isForced) {
         continue
       }
 
-      if (isWarmupPhase && !isForced && entry.distance > getWarmupLoadDistance()) {
+      if (isWarmupPhase && !isForced && distance > getWarmupLoadDistance()) {
         continue
       }
 
-      eligibleCandidates.push({ id: entry.id, distance: entry.distance })
+      eligibleCandidates.push({ id: npc.id, distance })
     }
 
     const hasCreator = npcProfiles.some((npc) => npc.id === CREATOR_NPC_ID)

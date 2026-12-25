@@ -1,247 +1,25 @@
 import type { ReactNode } from 'react'
+import { MeshStandardMaterial } from 'three'
+import { MuseumSculptures } from './MuseumSculptures'
+import { mergeStatic, staticBox } from './staticGeometry'
 import { Text } from './WorldText'
 import {
   BENCH_POSITIONS,
-  SCULPTURE_POSITIONS,
   VRM_SCULPTURE_PLACEMENTS,
 } from './worldLandmarks'
 import { VrmSculpture } from './VrmSculpture'
 
-const benchPositions = BENCH_POSITIONS
-const sculpturePositions = SCULPTURE_POSITIONS
-
-function Bench({ position }: { position: [number, number, number] }) {
-  const seatMaterial = <meshStandardMaterial color="#4a3f35" roughness={0.86} />
-  const legMaterial = <meshStandardMaterial color="#141414" roughness={0.72} metalness={0.12} />
-
-  const seatW = 3.2
-  const seatD = 0.82
-  const seatH = 0.14
-  const legH = 3.6
-  const legSize = 0.18
-  const legInsetX = seatW / 2 - 0.26
-  const legInsetZ = seatD / 2 - 0.14
-  const legY = -seatH / 2 - legH / 2
-
-  const legPositions: Array<[number, number]> = [
-    [-legInsetX, legInsetZ],
-    [legInsetX, legInsetZ],
-    [-legInsetX, -legInsetZ],
-    [legInsetX, -legInsetZ],
-  ]
-
-  return (
-    <group position={position}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[seatW, seatH, seatD]} />
-        {seatMaterial}
-      </mesh>
-
-      {legPositions.map(([lx, lz]) => (
-        <mesh key={`${lx}-${lz}`} castShadow position={[lx, legY, lz]}>
-          <boxGeometry args={[legSize, legH, legSize]} />
-          {legMaterial}
-        </mesh>
-      ))}
-
-      <mesh castShadow position={[0, legY + legH * 0.32, legInsetZ - 0.02]}>
-        <boxGeometry args={[seatW - 0.55, 0.1, 0.1]} />
-        {legMaterial}
-      </mesh>
-      <mesh castShadow position={[0, legY + legH * 0.32, -legInsetZ + 0.02]}>
-        <boxGeometry args={[seatW - 0.55, 0.1, 0.1]} />
-        {legMaterial}
-      </mesh>
-    </group>
-  )
-}
-
-function getSculptureFacing(position: [number, number, number]) {
-  const [x, , z] = position
-  return Math.atan2(-x, -z)
-}
-
-function MonochromeSculpture({
-  position,
-  index,
-}: {
-  position: [number, number, number]
-  index: number
-}) {
-  const isDark = index % 2 === 0
-  const variant = index % 3
-
-  const pedestalMaterial = (
-    <meshStandardMaterial
-      color={isDark ? '#1c1917' : '#ffffff'}
-      roughness={isDark ? 0.72 : 0.48}
-    />
-  )
-  const plinthMaterial = (
-    <meshStandardMaterial
-      color={isDark ? '#292524' : '#ffffff'}
-      roughness={isDark ? 0.68 : 0.44}
-    />
-  )
-  const statueMaterial = (
-    <meshStandardMaterial
-      color={isDark ? '#0a0a0a' : '#ffffff'}
-      roughness={isDark ? 0.42 : 0.42}
-      metalness={0}
-    />
-  )
-  const statueAccentMaterial = (
-    <meshStandardMaterial
-      color={isDark ? '#000000' : '#ffffff'}
-      roughness={isDark ? 0.38 : 0.38}
-      metalness={0}
-    />
-  )
-
-  return (
-    <group position={position} rotation={[0, getSculptureFacing(position), 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.09, 0]}>
-        <boxGeometry args={[2.6, 0.18, 2.6]} />
-        {pedestalMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.24, 0]}>
-        <boxGeometry args={[1.85, 0.16, 1.85]} />
-        {plinthMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.38, 0]}>
-        <boxGeometry args={[1.15, 0.12, 1.15]} />
-        {plinthMaterial}
-      </mesh>
-
-      {variant === 0 ? (
-        <StandingFigureSculpture
-          statueMaterial={statueMaterial}
-          statueAccentMaterial={statueAccentMaterial}
-        />
-      ) : null}
-      {variant === 1 ? (
-        <SpiralColumnSculpture
-          statueMaterial={statueMaterial}
-          statueAccentMaterial={statueAccentMaterial}
-        />
-      ) : null}
-      {variant === 2 ? (
-        <ArchSculpture statueMaterial={statueMaterial} statueAccentMaterial={statueAccentMaterial} />
-      ) : null}
-    </group>
-  )
-}
-
-function StandingFigureSculpture({
-  statueMaterial,
-  statueAccentMaterial,
-}: {
-  statueMaterial: ReactNode
-  statueAccentMaterial: ReactNode
-}) {
-  return (
-    <group position={[0, 0.44, 0]}>
-      <mesh castShadow receiveShadow position={[-0.22, 0.18, 0]}>
-        <boxGeometry args={[0.28, 0.42, 0.32]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0.22, 0.18, 0]}>
-        <boxGeometry args={[0.28, 0.42, 0.32]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.62, 0]}>
-        <boxGeometry args={[0.62, 0.58, 0.38]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 1.08, 0]}>
-        <boxGeometry args={[0.48, 0.52, 0.34]} />
-        {statueAccentMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 1.48, 0]}>
-        <boxGeometry args={[0.38, 0.36, 0.32]} />
-        {statueAccentMaterial}
-      </mesh>
-      <mesh castShadow position={[0.46, 0.78, 0]}>
-        <boxGeometry args={[0.72, 0.14, 0.22]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow position={[-0.42, 1.02, 0.08]}>
-        <boxGeometry args={[0.18, 0.14, 0.18]} />
-        {statueAccentMaterial}
-      </mesh>
-    </group>
-  )
-}
-
-function SpiralColumnSculpture({
-  statueMaterial,
-  statueAccentMaterial,
-}: {
-  statueMaterial: ReactNode
-  statueAccentMaterial: ReactNode
-}) {
-  return (
-    <group position={[0, 0.48, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.16, 0]}>
-        <boxGeometry args={[0.72, 0.32, 0.72]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0.18, 0.48, 0.12]}>
-        <boxGeometry args={[0.58, 0.28, 0.58]} />
-        {statueAccentMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[-0.14, 0.76, -0.1]}>
-        <boxGeometry args={[0.5, 0.26, 0.5]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0.1, 1.02, 0.14]}>
-        <boxGeometry args={[0.42, 0.24, 0.42]} />
-        {statueAccentMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[-0.08, 1.26, -0.08]}>
-        <boxGeometry args={[0.34, 0.22, 0.34]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 1.48, 0]}>
-        <boxGeometry args={[0.24, 0.18, 0.24]} />
-        {statueAccentMaterial}
-      </mesh>
-    </group>
-  )
-}
-
-function ArchSculpture({
-  statueMaterial,
-  statueAccentMaterial,
-}: {
-  statueMaterial: ReactNode
-  statueAccentMaterial: ReactNode
-}) {
-  return (
-    <group position={[0, 0.44, 0]}>
-      <mesh castShadow receiveShadow position={[-0.52, 0.42, 0]}>
-        <boxGeometry args={[0.34, 0.88, 0.34]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0.52, 0.42, 0]}>
-        <boxGeometry args={[0.34, 0.88, 0.34]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.92, 0]}>
-        <boxGeometry args={[1.55, 0.22, 0.38]} />
-        {statueAccentMaterial}
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
-        <boxGeometry args={[1.35, 0.18, 0.42]} />
-        {statueMaterial}
-      </mesh>
-      <mesh castShadow position={[0, 1.12, 0]}>
-        <boxGeometry args={[0.28, 0.28, 0.28]} />
-        {statueAccentMaterial}
-      </mesh>
-    </group>
-  )
-}
+/** 革張りの座面＋板脚の、美術館らしい背のないベンチ。全台で 1 つの形を共有する */
+const BENCH_GEOMETRY = mergeStatic([
+  staticBox([3.2, 0.13, 0.82], [0, 0.435, 0], '#3b2f28'),
+  staticBox([3.06, 0.05, 0.7], [0, 0.35, 0], '#8c6a4a'),
+  staticBox([0.09, 0.33, 0.66], [-1.2, 0.165, 0], '#8c6a4a'),
+  staticBox([0.09, 0.33, 0.66], [1.2, 0.165, 0], '#8c6a4a'),
+  // 座面のクッションの縫い目
+  staticBox([0.02, 0.012, 0.8], [-0.53, 0.504, 0], '#231b16'),
+  staticBox([0.02, 0.012, 0.8], [0.53, 0.504, 0], '#231b16'),
+])
+const BENCH_MATERIAL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.66 })
 
 const CENTER_CORRIDOR_GAP = 6
 
@@ -390,12 +168,18 @@ export function Props() {
       <Stage />
       <Signboard />
       <RuleBoard />
-      {benchPositions.map((position) => (
-        <Bench key={position.join('-')} position={position} />
+      {BENCH_POSITIONS.map(([x, , z]) => (
+        <mesh
+          key={`${x}-${z}`}
+          castShadow
+          receiveShadow
+          dispose={null}
+          position={[x, 0, z]}
+          geometry={BENCH_GEOMETRY}
+          material={BENCH_MATERIAL}
+        />
       ))}
-      {sculpturePositions.map((position, index) => (
-        <MonochromeSculpture key={position.join('-')} index={index} position={position} />
-      ))}
+      <MuseumSculptures />
       {VRM_SCULPTURE_PLACEMENTS.map((placement) => (
         <VrmSculpture
           key={`vrm-${placement.meebitId}-${placement.position.join('-')}`}

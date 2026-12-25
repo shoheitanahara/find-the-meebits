@@ -1,4 +1,5 @@
 import { BoxGeometry, MeshStandardMaterial } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { VRM_FEET_Y_OFFSET, VRM_WORLD_SCALE } from '../game/gameConfig'
 
 type MeebitSilhouetteProps = {
@@ -30,10 +31,12 @@ const SILHOUETTE_BOXES: ReadonlyArray<readonly [number, number, number, number, 
   [0.2, 0.875, -0.025, 0.1, 0.6, 0.1],
 ]
 
-// 観客など大量に並ぶので geometry / material は全インスタンスで共有
-const SHARED_GEOMETRIES = SILHOUETTE_BOXES.map(([, , , w, h, d]) => new BoxGeometry(w, h, d))
+// 観客など大量に並ぶので 1 メッシュにまとめ、geometry / material は全インスタンスで共有
+export const SILHOUETTE_GEOMETRY = mergeGeometries(
+  SILHOUETTE_BOXES.map(([x, y, z, w, h, d]) => new BoxGeometry(w, h, d).translate(x, y, z)),
+)
 
-const SHARED_MATERIALS = {
+export const SILHOUETTE_MATERIALS = {
   default: new MeshStandardMaterial({ color: '#050505', roughness: 0.72 }),
   club: new MeshStandardMaterial({
     color: '#52525b',
@@ -44,21 +47,13 @@ const SHARED_MATERIALS = {
 } as const
 
 export function MeebitSilhouette({ scale = VRM_WORLD_SCALE, tone = 'default' }: MeebitSilhouetteProps) {
-  const material = SHARED_MATERIALS[tone]
+  const material = SILHOUETTE_MATERIALS[tone]
   // VRM ロード時と同じく足元を VRM_FEET_Y_OFFSET（VRM_WORLD_SCALE 基準）だけ浮かせる
   const feetY = (VRM_FEET_Y_OFFSET / VRM_WORLD_SCALE) * scale
 
   return (
     <group position={[0, feetY, 0]} scale={scale} dispose={null}>
-      {SILHOUETTE_BOXES.map(([x, y, z], index) => (
-        <mesh
-          key={index}
-          receiveShadow
-          position={[x, y, z]}
-          geometry={SHARED_GEOMETRIES[index]}
-          material={material}
-        />
-      ))}
+      <mesh receiveShadow geometry={SILHOUETTE_GEOMETRY} material={material} />
     </group>
   )
 }
