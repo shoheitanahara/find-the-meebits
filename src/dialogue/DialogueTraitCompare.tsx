@@ -16,7 +16,7 @@ type DialogueTraitCompareProps = {
 
 type TraitLookup =
   | { status: 'loading' }
-  | { status: 'ready'; value: string | null }
+  | { status: 'ready'; value: string | null; color?: string | null }
 
 /** In /v2, show the NPC's trait inline next to the Meebit ID row. */
 export function DialogueTraitCompare({ meebitNumber, compact = false }: DialogueTraitCompareProps) {
@@ -29,7 +29,10 @@ export function DialogueTraitCompare({ meebitNumber, compact = false }: Dialogue
     if (!quest) return { status: 'ready', value: null }
     const cached = getCachedMeebitTraitValue(meebitNumber, quest.traitType)
     // Cache miss can mean "dataset not loaded" OR "trait absent" — resolve async.
-    if (cached !== null) return { status: 'ready', value: cached }
+    if (cached !== null) {
+      const color = quest.colorType ? getCachedMeebitTraitValue(meebitNumber, quest.colorType) : null
+      return { status: 'ready', value: cached, color }
+    }
     return { status: 'loading' }
   })
 
@@ -41,8 +44,8 @@ export function DialogueTraitCompare({ meebitNumber, compact = false }: Dialogue
 
     let cancelled = false
 
-    const apply = (value: string | null) => {
-      if (!cancelled) setLookup({ status: 'ready', value })
+    const apply = (value: string | null, color: string | null = null) => {
+      if (!cancelled) setLookup({ status: 'ready', value, color })
     }
 
     void (async () => {
@@ -50,11 +53,11 @@ export function DialogueTraitCompare({ meebitNumber, compact = false }: Dialogue
       if (cancelled) return
       const value = getCachedMeebitTraitValue(meebitNumber, quest.traitType)
       if (value !== null) {
-        apply(value)
+        apply(value, quest.colorType ? getCachedMeebitTraitValue(meebitNumber, quest.colorType) : null)
         return
       }
       const traits = await getMeebitTraits(meebitNumber)
-      apply(traits?.[quest.traitType] ?? null)
+      apply(traits?.[quest.traitType] ?? null, quest.colorType ? (traits?.[quest.colorType] ?? null) : null)
     })()
 
     return () => {
@@ -70,7 +73,7 @@ export function DialogueTraitCompare({ meebitNumber, compact = false }: Dialogue
     lookup.status === 'loading'
       ? '…'
       : lookup.value
-        ? formatTraitDisplayName(quest.traitType, lookup.value)
+        ? formatTraitDisplayName(quest.traitType, lookup.value, quest.colorType ? lookup.color : null)
         : 'none'
 
   return (
@@ -79,6 +82,8 @@ export function DialogueTraitCompare({ meebitNumber, compact = false }: Dialogue
         <TraitQuestVisual
           traitType={quest.traitType}
           traitValue={lookup.value}
+          colorType={quest.colorType}
+          colorValue={lookup.color}
           sizeClassName={compact ? 'h-12 w-12 rounded-lg' : 'h-14 w-14 rounded-xl'}
         />
       ) : (

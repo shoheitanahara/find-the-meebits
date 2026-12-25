@@ -3,10 +3,14 @@ import {
   resolveMeebitTraitVisual,
   type MeebitTraitVisual,
 } from '../data/meebitTraitRenders'
+import { getTintedTraitIcon, type TraitTint } from './traitIconTint'
 
 type TraitQuestVisualProps = {
   traitType: string
   traitValue: string
+  /** 色つきお題（例: Shirt Color / Red）。アイコンをその色・柄に塗り替える */
+  colorType?: string | null
+  colorValue?: string | null
   sizeClassName?: string
   className?: string
 }
@@ -15,6 +19,8 @@ type TraitQuestVisualProps = {
 export function TraitQuestVisual({
   traitType,
   traitValue,
+  colorType,
+  colorValue,
   sizeClassName = 'h-28 w-28',
   className = '',
 }: TraitQuestVisualProps) {
@@ -22,13 +28,30 @@ export function TraitQuestVisual({
 
   useEffect(() => {
     let cancelled = false
-    resolveMeebitTraitVisual(traitType, traitValue).then((next) => {
-      if (!cancelled) setVisual(next)
-    })
+    void (async () => {
+      const base = await resolveMeebitTraitVisual(traitType, traitValue)
+      if (cancelled) return
+      if (base?.kind !== 'image' || !colorType || !colorValue) {
+        setVisual(base)
+        return
+      }
+      // 色や柄のアイコンを先に出さず、塗り替え後をそのまま出す
+      const colorVisual = await resolveMeebitTraitVisual(colorType, colorValue)
+      const tint: TraitTint | null =
+        colorVisual?.kind === 'color'
+          ? { kind: 'color', hex: colorVisual.hex }
+          : colorVisual?.kind === 'image'
+            ? { kind: 'pattern', path: colorVisual.path }
+            : null
+      const tinted = tint
+        ? await getTintedTraitIcon(base.path, tint, colorType === 'Hair Color' ? 'hair' : 'part')
+        : null
+      if (!cancelled) setVisual(tinted ? { kind: 'image', path: tinted } : base)
+    })()
     return () => {
       cancelled = true
     }
-  }, [traitType, traitValue])
+  }, [traitType, traitValue, colorType, colorValue])
 
   return (
     <div

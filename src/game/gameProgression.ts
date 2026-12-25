@@ -3,7 +3,7 @@ import type { VenueId } from './venueConfig'
 import { ui } from '../i18n/ui'
 import { getCachedAppEdition } from './appEdition'
 import {
-  formatTraitDisplayName,
+  formatQuestDisplayName,
   getTraitHuntProgressionSteps,
   getTraitHuntStep,
   type TraitQuest,
@@ -184,7 +184,7 @@ export function getStageDescription(step: ProgressionStep) {
   if (step.quest) {
     return t.findTraitAmong(
       step.quest.findCount,
-      formatTraitDisplayName(step.quest.traitType, step.quest.traitValue),
+      formatQuestDisplayName(step.quest),
       step.npcCount,
     )
   }

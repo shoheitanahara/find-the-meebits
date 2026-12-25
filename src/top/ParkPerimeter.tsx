@@ -598,9 +598,10 @@ function ClassicWall({
       <mesh position={[0, sy * 0.5 + 0.78, 0]} castShadow>
         <boxGeometry
           args={[
-            axis === 'z' ? sx * 1.18 : sx * 1.02,
+            // 長さ方向は伸ばさない（伸ばすと端がゲート側へはみ出して角柱と重なる）
+            axis === 'z' ? sx * 1.18 : sx,
             0.16,
-            axis === 'z' ? sz * 1.02 : sz * 1.18,
+            axis === 'z' ? sz : sz * 1.18,
           ]}
         />
         <meshStandardMaterial
@@ -738,15 +739,22 @@ function GateWallEnds({
   const culture = isCultureTheme(spec)
   const astro = isAstroTheme(spec)
   const musicArt = isMusicArtTheme(spec)
-  const h = spec.wallHeight + 0.22
+  // 壁のいちばん高い所・厚い所より、ひと回り大きくする（面が重なるとちらつく）
+  //  classic: 上層バンド 0.7 + 笠石 0.16、笠石の厚み ×1.18
+  //  mountain: 草ブロック +0.26、段の張り出し +0.36
+  const wallTop = mountain ? spec.wallHeight + 0.26 : spec.wallHeight + 0.86
+  const wallMaxThick = mountain ? spec.wallThickness + 0.36 : spec.wallThickness * 1.18
+  const h = wallTop + 0.24
   const along = 0.62
-  const depth = spec.wallThickness + 0.16
+  const depth = wallMaxThick + 0.14
+  // 内側の面は壁の切り口・門の柱の外側の面（gapHalf）と重ねず、少しだけ門側へ入れる
+  const innerInset = 0.03
   const bodyColor = musicArt ? MA_STONE_LIGHT : culture ? CU_STONE_LIGHT : astro ? AS_STONE_LIGHT : STONE_LIGHT
   const capColor = musicArt ? MA_ACCENT : culture ? CU_ACCENT : astro ? AS_ACCENT : GOLD
   return (
     <group>
       {([-1, 1] as const).map((dir) => {
-        const a = openCenter + dir * (gapHalf + along / 2)
+        const a = openCenter + dir * (gapHalf - innerInset + along / 2)
         const position: [number, number, number] = axis === 'z' ? [wallMid, h / 2, a] : [a, h / 2, wallMid]
         const size: [number, number, number] = axis === 'z' ? [depth, h, along] : [along, h, depth]
         const cap: [number, number, number] = axis === 'z' ? [depth + 0.1, 0.16, along + 0.1] : [along + 0.1, 0.16, depth + 0.1]

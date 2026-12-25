@@ -1,5 +1,7 @@
 import { isMobilePerfMode } from './perfConfig'
+import { getLocale, type Locale } from '../i18n/locale'
 import traitHuntPools from '../data/trait-hunt-pools.json'
+import traitHuntColorPools from '../data/trait-hunt-color-pools.json'
 import { CREATOR_MEEBIT_ID, CREATOR_NPC_ID } from './gameConfig'
 import type { VenueId } from './venueConfig'
 
@@ -7,8 +9,11 @@ export type TraitQuest = {
   traitType: string
   traitValue: string
   findCount: number
-  /** Look up key in trait-hunt-pools.json */
+  /** Look up key in trait-hunt-pools.json (or trait-hunt-color-pools.json for color quests) */
   poolKey: string
+  /** 色つきお題（例: Shirt Color / Red）。色違いがあるパーツは必ず色つき */
+  colorType?: string
+  colorValue?: string
 }
 
 export type TraitHuntStep = {
@@ -44,6 +49,15 @@ const EXCLUDED_TRAIT_VALUES = new Set([
   'Leopard Print',
 ])
 const poolsFile = traitHuntPools as TraitHuntPoolsFile
+type TraitHuntColorPoolsFile = {
+  version: number
+  /** 色違いがあるパーツ（Type::Value）。色なしのお題は出さない */
+  coloredBase: string[]
+  /** Type::Value::ColorType::Color → Meebit 番号 */
+  pools: Record<string, number[]>
+}
+const colorPoolsFile = traitHuntColorPools as TraitHuntColorPoolsFile
+const coloredBaseSet = new Set(colorPoolsFile.coloredBase)
 const poolSetCache = new Map<string, Set<number>>()
 
 function isExcludedTraitQuest(quest: TraitQuest) {
@@ -51,7 +65,7 @@ function isExcludedTraitQuest(quest: TraitQuest) {
 }
 
 export function getTraitPool(poolKey: string): number[] {
-  return poolsFile.pools[poolKey] ?? []
+  return poolsFile.pools[poolKey] ?? colorPoolsFile.pools[poolKey] ?? []
 }
 
 function getTraitPoolSet(poolKey: string): Set<number> {
@@ -68,23 +82,30 @@ export function meebitMatchesQuest(meebitId: number, quest: TraitQuest) {
 }
 
 function questFromPoolKey(poolKey: string): TraitQuest | null {
-  const sep = poolKey.indexOf('::')
-  if (sep <= 0) return null
+  const parts = poolKey.split('::')
+  if (parts.length !== 2 && parts.length !== 4) return null
 
-  const traitType = poolKey.slice(0, sep)
-  const traitValue = poolKey.slice(sep + 2)
+  const [traitType, traitValue, colorType, colorValue] = parts
   const poolSize = getTraitPool(poolKey).length
   const findCount = 3
   if (poolSize < findCount) return null
 
-  return { traitType, traitValue, findCount, poolKey }
+  return colorType
+    ? { traitType, traitValue, findCount, poolKey, colorType, colorValue }
+    : { traitType, traitValue, findCount, poolKey }
+}
+
+/** お題の候補になるプールのキー（色違いがあるパーツは色つきのものだけ） */
+function listQuestPoolKeys(): string[] {
+  const plain = Object.keys(poolsFile.pools).filter((key) => !coloredBaseSet.has(key))
+  return [...plain, ...Object.keys(colorPoolsFile.pools)]
 }
 
 /** Pick N quests from the full pool, preferring different trait categories. */
 function pickRandomTraitQuests(count: number, avoidPoolKeys: Set<string> = new Set()): TraitQuest[] {
   const byType = new Map<string, TraitQuest[]>()
 
-  for (const poolKey of Object.keys(poolsFile.pools)) {
+  for (const poolKey of listQuestPoolKeys()) {
     if (avoidPoolKeys.has(poolKey)) continue
     const quest = questFromPoolKey(poolKey)
     if (!quest || isExcludedTraitQuest(quest)) continue
@@ -105,8 +126,7 @@ function pickRandomTraitQuests(count: number, avoidPoolKeys: Set<string> = new S
 
   for (const type of types) {
     if (selected.length >= count) break
-    const options = shuffle(byType.get(type) ?? [])
-    const pick = options[0]
+    const pick = pickBalanced(byType.get(type) ?? [])
     if (!pick) continue
     selected.push(pick)
     usedKeys.add(pick.poolKey)
@@ -156,18 +176,75 @@ export function getTraitHuntProgressionSteps(): TraitHuntStep[] {
   return cachedTraitHuntSteps
 }
 
-/** True when the quest is about a part/type, not a color trait. */
-export function questIgnoresColorAndPattern(quest: TraitQuest) {
-  return !/color/i.test(quest.traitType)
+/**
+ * 同じ種類の中から 1 つ選ぶ。色つきはパーツごとに色が何種類もあるので、
+ * 先にパーツを選んでから色を選ぶ（色の多いパーツばかり出ないように）。
+ */
+function pickBalanced(options: TraitQuest[]): TraitQuest | undefined {
+  const byValue = new Map<string, TraitQuest[]>()
+  for (const quest of options) {
+    const list = byValue.get(quest.traitValue) ?? []
+    list.push(quest)
+    byValue.set(quest.traitValue, list)
+  }
+  const values = [...byValue.keys()]
+  if (values.length === 0) return undefined
+  const group = byValue.get(values[Math.floor(Math.random() * values.length)]) ?? []
+  return group[Math.floor(Math.random() * group.length)]
 }
 
-/** Display label for a trait (e.g. Tattoo Yes instead of bare Yes). */
-export function formatTraitDisplayName(traitType: string, traitValue: string) {
+/** True when color/pattern doesn't matter for the quest (only for parts that never come in colors). */
+export function questIgnoresColorAndPattern(quest: TraitQuest) {
+  if (quest.colorValue) return false
+  if (/color/i.test(quest.traitType)) return false
+  return coloredBaseSet.has(`${quest.traitType}::${quest.traitValue}`)
+}
+
+const COLOR_NAME_JA: Record<string, string> = {
+  Black: '黒',
+  Gray: 'グレー',
+  White: '白',
+  Red: '赤',
+  Yellow: '黄',
+  Green: '緑',
+  Purple: '紫',
+  Magenta: 'マゼンタ',
+  Camo: '迷彩',
+  'Blue Camo': '青迷彩',
+  'Green Plaid': '緑チェック',
+  'Red Plaid': '赤チェック',
+  Argyle: 'アーガイル',
+  Dark: '黒',
+  Brown: '茶',
+  'Light Blue': '水色',
+  Blue: '青',
+}
+
+/** 色の表示名（日本語は短い色名、英語はそのまま） */
+export function formatTraitColorName(colorValue: string, lang: Locale = getLocale()) {
+  return lang === 'ja' ? (COLOR_NAME_JA[colorValue] ?? colorValue) : colorValue
+}
+
+/**
+ * Display label for a trait (e.g. Tattoo Yes instead of bare Yes).
+ * 色つき: 英語 "Red Hoodie" / 日本語 "Hoodie（赤）"。髪は "Simple (Brown)" / "Simple（茶）"。
+ */
+export function formatTraitDisplayName(traitType: string, traitValue: string, colorValue?: string | null) {
   if (traitType === 'Tattoo') {
     return `Tattoo ${traitValue}`
   }
+  if (!colorValue) return traitValue
 
-  return traitValue
+  const lang = getLocale()
+  const color = formatTraitColorName(colorValue, lang)
+  if (lang === 'ja') return `${traitValue}（${color}）`
+  if (traitType === 'Hair Style') return `${traitValue} (${color})`
+  return `${color} ${traitValue}`
+}
+
+/** お題の表示名 */
+export function formatQuestDisplayName(quest: TraitQuest) {
+  return formatTraitDisplayName(quest.traitType, quest.traitValue, quest.colorValue)
 }
 
 export function getTraitHuntStep(index: number): TraitHuntStep | null {

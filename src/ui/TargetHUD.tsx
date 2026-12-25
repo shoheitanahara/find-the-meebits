@@ -8,7 +8,7 @@ import { TARGET_HUD_PREVIEW_PRIORITY } from './targetPreviewCache'
 import { TargetPreview } from './TargetPreview'
 import { TraitQuestVisual } from './TraitQuestVisual'
 import { getProgressionStep } from '../game/gameProgression'
-import { questIgnoresColorAndPattern, formatTraitDisplayName } from '../game/traitHunt'
+import { questIgnoresColorAndPattern, formatQuestDisplayName } from '../game/traitHunt'
 
 function getTargetPreviewSize(targetCount: number) {
   if (targetCount >= 3) {
@@ -64,13 +64,15 @@ export function TargetHUD() {
         <p className="mt-1 text-lg font-black leading-tight">
           {t.findTraitLabel(
             quest.findCount,
-            formatTraitDisplayName(quest.traitType, quest.traitValue),
+            formatQuestDisplayName(quest),
           )}
         </p>
         <TraitQuestVisual
           className="mt-2"
           traitType={quest.traitType}
           traitValue={quest.traitValue}
+          colorType={quest.colorType}
+          colorValue={quest.colorValue}
           sizeClassName="h-28 w-28"
         />
         {quest.traitType !== 'Tattoo' ? (

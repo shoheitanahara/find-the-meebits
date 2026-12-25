@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ui } from '../../i18n/ui'
 import { getStageLabel, getProgressionStep } from '../../game/gameProgression'
-import { formatTraitDisplayName } from '../../game/traitHunt'
+import { formatQuestDisplayName } from '../../game/traitHunt'
 import { getNpcById } from '../../npc/npcData'
 import { useGameStore } from '../../stores/gameStore'
 import { useDialogueStore } from '../../dialogue/dialogueStore'
@@ -164,12 +164,14 @@ export function MobileTopBar() {
             <TraitQuestVisual
               traitType={quest.traitType}
               traitValue={quest.traitValue}
+              colorType={quest.colorType}
+              colorValue={quest.colorValue}
               sizeClassName="h-12 w-12"
             />
             <p className="mt-1 max-w-[5.5rem] text-center text-[0.55rem] font-black leading-tight text-white">
               {t.findTraitLabel(
                 quest.findCount,
-                formatTraitDisplayName(quest.traitType, quest.traitValue),
+                formatQuestDisplayName(quest),
               )}
             </p>
             <p className="mt-0.5 text-center text-[0.5rem] font-semibold text-emerald-300">

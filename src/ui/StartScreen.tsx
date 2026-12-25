@@ -17,7 +17,7 @@ import { isAfterHoursUnlocked } from '../systems/save/unlockProgress'
 import { useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { getCachedAppEdition } from '../game/appEdition'
-import { questIgnoresColorAndPattern, formatTraitDisplayName } from '../game/traitHunt'
+import { questIgnoresColorAndPattern, formatQuestDisplayName } from '../game/traitHunt'
 import { START_SCREEN_TARGET_PREVIEW_PRIORITY } from './targetPreviewCache'
 import { TargetPreview } from './TargetPreview'
 import { TraitQuestVisual } from './TraitQuestVisual'
@@ -96,6 +96,8 @@ export function StartScreen() {
             <TraitQuestVisual
               traitType={quest.traitType}
               traitValue={quest.traitValue}
+              colorType={quest.colorType}
+              colorValue={quest.colorValue}
               sizeClassName="h-40 w-40 phone-land:!h-[4.5rem] phone-land:!w-[4.5rem]"
             />
           ) : (
@@ -196,6 +198,8 @@ export function StartScreen() {
                 <TraitQuestVisual
                   traitType={quest.traitType}
                   traitValue={quest.traitValue}
+                  colorType={quest.colorType}
+                  colorValue={quest.colorValue}
                   sizeClassName="h-20 w-20 shrink-0 lg:hidden phone-land:hidden"
                 />
               ) : (
@@ -216,7 +220,7 @@ export function StartScreen() {
                   {quest
                     ? t.findTraitLabel(
                         quest.findCount,
-                        formatTraitDisplayName(quest.traitType, quest.traitValue),
+                        formatQuestDisplayName(quest),
                       )
                     : `Meebit #${firstTargetNpc.meebitNumber}`}
                 </p>
