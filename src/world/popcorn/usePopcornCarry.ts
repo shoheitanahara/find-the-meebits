@@ -27,24 +27,40 @@ export const POPCORN_HAND_PROP = {
 
 const handWorld = new Vector3()
 
+/** 風船のひもを握る左腕。ひじを軽く曲げ、腕の振りは小さく残す */
+const BALLOON_ARM = { elbowBend: 1.05, upperArmForward: 0.1, upperArmZ: 1.36, steady: 0.7 } as const
+
 /**
- * 左腕をバケツを持つ構えへ寄せる（歩行・座りポーズの上から）。weight 0..1。
- * プレイヤー・NPC 共通。
+ * 左腕を持ち物の構えへ寄せる（歩行・座りポーズの上から）。重みは 0..1。
+ * cup = ポップコーン・缶、balloon = 風船のひも。プレイヤー・NPC・Photo Booth 共通。
  */
-export function applyPopcornArmPose(vrm: VRM | null, weight: number) {
+export function applyCarryArmPose(vrm: VRM | null, cup: number, balloon: number) {
   // 下ろしきったら触らない（座りポーズなど他の腕ポーズに任せる）
-  if (!vrm || weight < 0.001) return
+  if (!vrm || (cup < 0.001 && balloon < 0.001)) return
   const upper = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftUpperArm)
   const lower = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.LeftLowerArm)
   if (upper) {
-    upper.rotation.x = MathUtils.lerp(upper.rotation.x, POPCORN_HAND_PROP.upperArmForward, weight)
+    const hold = balloon * BALLOON_ARM.steady
+    upper.rotation.x = MathUtils.lerp(upper.rotation.x, BALLOON_ARM.upperArmForward, hold)
+    upper.rotation.z = MathUtils.lerp(upper.rotation.z, BALLOON_ARM.upperArmZ, balloon)
+    upper.rotation.x = MathUtils.lerp(upper.rotation.x, POPCORN_HAND_PROP.upperArmForward, cup)
     // 左腕は Z が右腕の符号反転
-    upper.rotation.z = MathUtils.lerp(upper.rotation.z, -POPCORN_HAND_PROP.upperArmZ, weight)
+    upper.rotation.z = MathUtils.lerp(upper.rotation.z, -POPCORN_HAND_PROP.upperArmZ, cup)
   }
   if (lower) {
     // 左の LowerArm は Y 負で肘が前へ曲がる（Photo Booth の setArm と同じ向き）
-    lower.rotation.y = -POPCORN_HAND_PROP.elbowBend * weight
+    lower.rotation.y = -(POPCORN_HAND_PROP.elbowBend * cup + BALLOON_ARM.elbowBend * balloon)
   }
+}
+
+/** ポップコーン・缶を持つ左腕 */
+export function applyPopcornArmPose(vrm: VRM | null, weight: number) {
+  applyCarryArmPose(vrm, weight, 0)
+}
+
+/** 風船のひもを握る左腕 */
+export function applyBalloonArmPose(vrm: VRM | null, weight: number) {
+  applyCarryArmPose(vrm, 0, weight)
 }
 
 /**
@@ -98,6 +114,8 @@ const elbowWorld = new Vector3()
 
 /** 女性の体は、こぶしが前腕のメッシュの先で終わる（手のボーンより少し手前）。結び目を前腕側へ戻す量 */
 const FEMALE_KNOT_BACK = 0.07
+/** ほかの体は、手のボーン（手首）からこぶしの中ほどまで出す量 */
+const KNOT_FORWARD = 0.07
 
 /** 風船のひもの結び目（左手のこぶしの中）のワールド位置。VRM がなければ false */
 export function getLeftWristWorld(vrm: VRM | null, out: Vector3): boolean {
@@ -106,15 +124,14 @@ export function getLeftWristWorld(vrm: VRM | null, out: Vector3): boolean {
   const hand = vrm.humanoid.getRawBoneNode(VRMHumanBoneName.LeftHand)
   if (!hand) return false
   hand.getWorldPosition(out)
-  const lower = isFemaleBody(vrm) ? vrm.humanoid.getRawBoneNode(VRMHumanBoneName.LeftLowerArm) : null
+  const lower = vrm.humanoid.getRawBoneNode(VRMHumanBoneName.LeftLowerArm)
   if (lower) {
-    // 手のボーン → ひじの向きへ戻して、短いこぶしの中に結ぶ
+    // 前腕の向きに沿って、こぶしの中へ（女性の体はひじ側へ戻し、ほかは指先側へ出す）
     lower.getWorldPosition(elbowWorld)
     elbowWorld.sub(out)
     const len = elbowWorld.length()
-    if (len > 1e-4) out.addScaledVector(elbowWorld, Math.min(FEMALE_KNOT_BACK, len * 0.5) / len)
-  } else {
-    out.y -= 0.03
+    const shift = isFemaleBody(vrm) ? Math.min(FEMALE_KNOT_BACK, len * 0.5) : -KNOT_FORWARD
+    if (len > 1e-4) out.addScaledVector(elbowWorld, shift / len)
   }
   return true
 }
@@ -147,6 +164,7 @@ export function getLeftSideOfBody(root: Object3D | null, center: Vector3, outwar
 export function usePopcornCarry() {
   const propRef = useRef<Group>(null)
   const weightRef = useRef(0)
+  const balloonWeightRef = useRef(0)
   const holding = usePopcornCarryStore((state) => state.holding)
   const flavor = usePopcornCarryStore((state) => state.flavor)
   const drink = useTreatCarryStore((state) => state.drink)
@@ -167,7 +185,9 @@ export function usePopcornCarry() {
       active && (usePopcornCarryStore.getState().holding || useTreatCarryStore.getState().drink != null)
     const k = 1 - Math.exp(-Math.min(delta, 0.05) * POPCORN_HAND_PROP.blendRate)
     weightRef.current = MathUtils.lerp(weightRef.current, show ? 1 : 0, k)
-    applyPopcornArmPose(vrm, weightRef.current)
+    const showBalloon = active && useTreatCarryStore.getState().balloon != null
+    balloonWeightRef.current = MathUtils.lerp(balloonWeightRef.current, showBalloon ? 1 : 0, k)
+    applyCarryArmPose(vrm, weightRef.current, balloonWeightRef.current)
   }
 
   const follow = (vrm: VRM | null, root: Group | null, active = true) => {

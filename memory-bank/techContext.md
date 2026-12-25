@@ -266,3 +266,5 @@ npm run build
 - 橋の街灯の光は `ParkPerimeter` の `BridgeLampLights`: 点光源は 2 つだけで、いちばん近い橋へ移して使い回す。遠くの橋は誘導灯として常に光って見えるよう、加算合成の光だまり＋にじみ（光源なし）を全橋に置く
 - 美術館 / Trait Hunt の看板は `world/MuseumSigns.tsx`。立て看板は `SignStand`（台座・2 本の支柱・枠つきの板）で統一し、文字は必ず板や壁の面に載せる（面から 6mm）。位置と幅は `worldLandmarks.ts` にあり、当たり判定も同じ値を使う
 - 8th Street の街並みは `src/eightStreet/world/`。`streetLayout.ts`（壁・街灯・店先の配置）→ `streetModel.ts`（窓・ドア・店構えなどの形）→ `StreetDressing.tsx`（素材ごとに 1 メッシュ）。窓とドアは壁を実際に切り抜いて奥にはめる。窓明かりは光源を使わず、描いた絵を明るさのまま表示する。当たり判定は `config.ts` の `clampToAlley` のままで、見た目とは独立。切り替え部の霧は `FogVeil.tsx`（面ごとに次の面・壁・地面までの霧の量を計算。歩行者が消える z=10 が見えない濃さを保つこと）
+
+- 風船: 動きは `src/top/treats/balloonPhysics.ts`（浮力・空気抵抗・ひもの張り・体を避ける。固定刻み）、ひもは `balloonString.ts`（カメラを向く帯・1 描画）。左腕の構えは `usePopcornCarry.ts` の `applyCarryArmPose` をプレイヤー・NPC・Photo Booth で共用。`TetheredBalloon` は持ち主のポーズ更新より後に動くよう 1 回遅れて取り付ける

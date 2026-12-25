@@ -7,7 +7,7 @@ import {
   applyVRMShootingPose,
 } from '../avatar/VRMLocomotion'
 import type { PhotoStudioPoseId } from './config'
-import { applyPopcornArmPose } from '../world/popcorn/usePopcornCarry'
+import { applyBalloonArmPose, applyPopcornArmPose } from '../world/popcorn/usePopcornCarry'
 
 /**
  * Meebit VRM（normalized）腕 — Photo Booth。
@@ -259,11 +259,12 @@ function applyStudioPopcornPose(vrm: VRM) {
 }
 
 /**
- * 風船 — 直立のまま左手首に風船。少し見上げて風船のほうを見る。
+ * 風船 — 左手はパークで持つときと同じ構えでひもを握る。少し見上げて風船のほうを見る。
  */
 function applyStudioBalloonPose(vrm: VRM) {
   applyStudioAttentionPose(vrm)
   set(bone(vrm, VRMHumanBoneName.Head), { x: 0.12, y: 0.18, z: 0 })
+  applyBalloonArmPose(vrm, 1)
 }
 
 /** Runway と同じ歩行モーションを、左手前・右足前の瞬間で固定。 */

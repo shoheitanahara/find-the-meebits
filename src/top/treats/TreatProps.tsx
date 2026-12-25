@@ -10,7 +10,11 @@ import {
   Vector3,
   type Group,
   type Mesh,
+  type BufferGeometry,
+  Quaternion,
+  SphereGeometry,
 } from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { ParkZoneId } from '../parkZones'
 import { useTopStore } from '../topStore'
 import {
@@ -333,6 +337,47 @@ export function RecycleBin({ zoneId }: { zoneId: ParkZoneId }) {
 
 const UP = new Vector3(0, 1, 0)
 const stringDir = new Vector3()
+const standSpin = new Quaternion()
+
+let balloonGeometry: BufferGeometry | null = null
+
+/**
+ * 風船の形（全色で共用）: 上は丸く、下は結び目へすぼまるしずく型。結び目と口も同じ形に含める。
+ * ロゴの貼り方は球のまま（結び目は絵の無地の所を使う）。
+ */
+function getBalloonGeometry() {
+  if (balloonGeometry) return balloonGeometry
+  const r = 0.21
+  const skin = new SphereGeometry(r, 24, 18)
+  const pos = skin.getAttribute('position')
+  for (let i = 0; i < pos.count; i += 1) {
+    const h = pos.getY(i) / r
+    // 赤道より下だけ、下へ行くほど細く・長く
+    const low = Math.max(0, -h)
+    const slim = 1 - 0.2 * low * low
+    pos.setXYZ(i, pos.getX(i) * slim, pos.getY(i) * (1.12 + 0.14 * low * low), pos.getZ(i) * slim)
+  }
+  skin.translate(0, r * 1.3, 0)
+  skin.computeVertexNormals()
+  // 絵の継ぎ目（同じ位置に 2 点ある列）で陰影が割れないよう、法線をそろえる
+  const normal = skin.getAttribute('normal')
+  for (let row = 0; row <= 18; row += 1) {
+    const a = row * 25
+    const b = a + 24
+    const n = new Vector3(normal.getX(a) + normal.getX(b), normal.getY(a) + normal.getY(b), normal.getZ(a) + normal.getZ(b)).normalize()
+    normal.setXYZ(a, n.x, n.y, n.z)
+    normal.setXYZ(b, n.x, n.y, n.z)
+  }
+  const knot = new CylinderGeometry(r * 0.05, r * 0.1, r * 0.14, 8).translate(0, r * 0.02, 0)
+  const lip = new CylinderGeometry(r * 0.13, r * 0.15, r * 0.05, 10).translate(0, -r * 0.06, 0)
+  for (const part of [knot, lip]) {
+    const uv = part.getAttribute('uv')
+    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, 0.5, 0.02)
+  }
+  const merged = mergeGeometries([skin, knot, lip])
+  balloonGeometry = merged
+  return merged
+}
 
 /** 風船 1 個（底の結び目が原点、上へふくらむ） */
 export function BalloonMesh({ colorId, size = 1 }: { colorId: BalloonColorId; size?: number }) {
@@ -347,25 +392,16 @@ export function BalloonMesh({ colorId, size = 1 }: { colorId: BalloonColorId; si
     colorId === 'glyph'
       ? getBrandBalloonTexture(colorId, color)
       : getBalloonLogoTexture(color, light ? '#26282d' : '#fbf8f2')
-  const r = 0.21 * size
   return (
-    <group>
-      <mesh position={[0, r * 1.12, 0]} scale={[1, 1.16, 1]} castShadow>
-        <sphereGeometry args={[r, 20, 16]} />
-        <meshStandardMaterial
-          color="#ffffff"
-          map={map}
-          roughness={0.28}
-          metalness={0.05}
-          emissive={color}
-          emissiveIntensity={0.06}
-        />
-      </mesh>
-      <mesh position={[0, r * 0.02, 0]}>
-        <coneGeometry args={[r * 0.14, r * 0.2, 8]} />
-        <meshStandardMaterial color={color} roughness={0.4} />
-      </mesh>
-    </group>
+    <mesh geometry={getBalloonGeometry()} scale={size} castShadow>
+      <meshStandardMaterial
+        map={map}
+        roughness={0.3}
+        metalness={0}
+        emissive={color}
+        emissiveIntensity={0.07}
+      />
+    </mesh>
   )
 }
 
@@ -394,7 +430,6 @@ export function BalloonStand({ zoneId }: { zoneId: ParkZoneId }) {
       const sz = top.z + Math.cos(t * 0.65 + i * 2.3) * 0.05
       const sy = top.y + Math.sin(t * 1.1 + i) * 0.03
       g.position.set(sx, sy, sz)
-      g.rotation.set(sz * 0.4, t * 0.15 + i, -sx * 0.4)
       // 台の結び目（高さ 1.0）から風船まで
       const dx = sx
       const dy = sy - 1.0
@@ -403,6 +438,8 @@ export function BalloonStand({ zoneId }: { zoneId: ParkZoneId }) {
       s.position.set(dx / 2, 1.0 + dy / 2, dz / 2)
       s.scale.set(1, len, 1)
       s.quaternion.setFromUnitVectors(UP, stringDir.set(dx, dy, dz).normalize())
+      // 風船はひもの向きに傾き、ねじれてゆっくり行き来する
+      g.quaternion.copy(s.quaternion).multiply(standSpin.setFromAxisAngle(UP, i * 1.6 + Math.sin(t * 0.35 + i * 2) * 0.7))
     })
   })
 

@@ -1,82 +1,28 @@
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BufferAttribute, BufferGeometry, Line, LineBasicMaterial, Quaternion, Vector3, type Group } from 'three'
+import { MathUtils, Quaternion, Vector3, type Group } from 'three'
 import { BalloonMesh } from './TreatProps'
+import { balloonQuaternion, createBalloonSim, stepBalloon } from './balloonPhysics'
+import { useBalloonString, writeBalloonString } from './balloonString'
 import type { BalloonColorId } from './treatConfig'
 import { useTreatCarryStore } from './treatCarryStore'
 
-/**
- * 手に結んだ風船。ひもを 1 本ずつ物理計算せず、
- *  - 風船は「手の真上（ひもの長さ）＋風」へバネで引かれ、減衰でゆっくり落ち着く
- *  - 手からひもの長さ以上は離れない（距離だけ拘束）
- *  - ひもは手 → 風船の 2 次ベジェ（たるみは余りの長さぶん）
- * 歩くと後ろへたなびき、止まるとふわっと戻る。
- * 揺れは体の外側（風船を持つ左手の側）だけ。体の中心から一定より内側には入らない。
- */
-const SPRING = 11
-const DAMPING = 2.6
-const STRING_POINTS = 12
-
-const UP = new Vector3(0, 1, 0)
 const anchor = new Vector3()
-const target = new Vector3()
-const offset = new Vector3()
-const dir = new Vector3()
-const control = new Vector3()
-const point = new Vector3()
-const spin = new Quaternion()
-const ORIGIN = new Vector3()
 const bodyCenter = new Vector3()
 const outward = new Vector3()
-const along = new Vector3()
+const tail = new Vector3()
 
-/** 風船の中心を、体の中心からこの距離（外向き）より内側に入れない */
-const MIN_OUTWARD = 0.5
-
-/** プレイヤーの風船の今の位置（手放したときに、そこから昇らせる） */
-export const playerBalloonWorld = { position: new Vector3(), valid: false }
-
-const stringMaterial = new LineBasicMaterial({ color: '#f2efe8', transparent: true, opacity: 0.85 })
-
-/** ひも（点を毎フレーム書き換える折れ線） */
-function useStringLine() {
-  return useMemo(() => {
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(STRING_POINTS * 3), 3))
-    const line = new Line(geometry, stringMaterial)
-    line.frustumCulled = false
-    return line
-  }, [])
+/** プレイヤーの風船の今の状態（手放したときに、その位置・勢い・傾きのまま昇らせる） */
+export const playerBalloonWorld = {
+  position: new Vector3(),
+  velocity: new Vector3(),
+  quaternion: new Quaternion(),
+  /** 手の中の結び目 */
+  hand: new Vector3(),
+  valid: false,
 }
 
-function writeString(geometry: BufferGeometry, from: Vector3, to: Vector3, sag: number) {
-  control.copy(from).lerp(to, 0.5)
-  control.y -= sag
-  const attr = geometry.getAttribute('position') as BufferAttribute
-  for (let i = 0; i < STRING_POINTS; i += 1) {
-    const t = i / (STRING_POINTS - 1)
-    const a = (1 - t) * (1 - t)
-    const b = 2 * (1 - t) * t
-    const c = t * t
-    point.set(
-      from.x * a + control.x * b + to.x * c,
-      from.y * a + control.y * b + to.y * c,
-      from.z * a + control.z * b + to.z * c,
-    )
-    attr.setXYZ(i, point.x, point.y, point.z)
-  }
-  attr.needsUpdate = true
-  geometry.computeBoundingSphere()
-}
-
-export function TetheredBalloon({
-  colorId,
-  getAnchor,
-  getBody,
-  length = 1.05,
-  seed = 0,
-  trackPlayer = false,
-}: {
+type TetheredBalloonProps = {
   colorId: BalloonColorId
   /** 結び目（手首）のワールド位置を out に書く。書けなければ false（非表示） */
   getAnchor: (out: Vector3) => boolean
@@ -84,21 +30,40 @@ export function TetheredBalloon({
   getBody: (center: Vector3, outward: Vector3) => void
   length?: number
   seed?: number
-  /** プレイヤーの風船なら位置を playerBalloonWorld に共有する */
+  /** プレイヤーの風船なら状態を playerBalloonWorld に共有する */
   trackPlayer?: boolean
-}) {
+}
+
+/**
+ * 手に結んだ風船（動きは balloonPhysics、ひもは balloonString）。
+ * useFrame は登録順に動くので、持ち主のポーズ更新より後に回るよう 1 回遅らせて取り付ける
+ * （先に回ると、ひもの端が 1 フレーム前の手の位置に残って手から離れて見える）。
+ */
+export function TetheredBalloon(props: TetheredBalloonProps) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  return mounted ? <TetheredBalloonBody {...props} /> : null
+}
+
+function TetheredBalloonBody({
+  colorId,
+  getAnchor,
+  getBody,
+  length = 1.05,
+  seed = 0,
+  trackPlayer = false,
+}: TetheredBalloonProps) {
   const ballRef = useRef<Group>(null)
-  const line = useStringLine()
-  const geometry = line.geometry
+  const line = useBalloonString()
   // ワールド座標で動かすので、どこに置かれてもシーン直下に描く
   const scene = useThree((state) => state.scene)
-  const sim = useRef({ p: new Vector3(), v: new Vector3(), ready: false })
+  const sim = useMemo(createBalloonSim, [])
 
   useEffect(() => () => {
     if (trackPlayer) playerBalloonWorld.valid = false
   }, [trackPlayer])
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera, size }, delta) => {
     const ball = ballRef.current
     if (!ball) return
     const ok = getAnchor(anchor)
@@ -106,66 +71,28 @@ export function TetheredBalloon({
     line.visible = ok
     if (trackPlayer) playerBalloonWorld.valid = ok
     if (!ok) {
-      sim.current.ready = false
+      sim.ready = false
       return
     }
-    const dt = Math.min(delta, 0.05)
-    const { p, v } = sim.current
-    if (!sim.current.ready) {
-      p.copy(anchor).add(offset.set(0.1, length, -0.1))
-      v.set(0, 0, 0)
-      sim.current.ready = true
-    }
-    const t = clock.elapsedTime + seed
     getBody(bodyCenter, outward)
-    // 前後の向き（外向きに直交する水平方向）
-    along.set(-outward.z, 0, outward.x)
-    // 外へ 0.3〜0.55m（内側へは振れない）＋前後に少し
-    const out = 0.3 + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.7)) + 0.05 * (0.5 + 0.5 * Math.sin(t * 1.9))
-    const fore = Math.cos(t * 0.55) * 0.12
-    target.set(
-      anchor.x + outward.x * out + along.x * fore,
-      anchor.y + length * 0.96,
-      anchor.z + outward.z * out + along.z * fore,
+    stepBalloon(sim, anchor, bodyCenter, outward, length, clock.elapsedTime + seed * 3, delta)
+
+    ball.position.copy(sim.p)
+    balloonQuaternion(sim, ball.quaternion)
+    // こぶしの下に余ったひもが、動きと逆へ少し流れる
+    tail.set(
+      MathUtils.clamp(-sim.v.x * 0.02, -0.08, 0.08),
+      -0.15,
+      MathUtils.clamp(-sim.v.z * 0.02, -0.08, 0.08),
     )
-    // バネ＋減衰（半陰的オイラー）
-    v.addScaledVector(offset.copy(target).sub(p), SPRING * dt)
-    v.multiplyScalar(Math.exp(-DAMPING * dt))
-    p.addScaledVector(v, dt)
+    writeBalloonString(line, camera, size.height, anchor, sim.slack, sim.p, tail)
 
-    // ひもの長さで拘束（外向きの速度は消す）
-    offset.copy(p).sub(anchor)
-    const dist = offset.length()
-    if (dist > length) {
-      offset.multiplyScalar(1 / dist)
-      p.copy(anchor).addScaledVector(offset, length)
-      const outward = v.dot(offset)
-      if (outward > 0) v.addScaledVector(offset, -outward)
+    if (trackPlayer) {
+      playerBalloonWorld.position.copy(sim.p)
+      playerBalloonWorld.velocity.copy(sim.v)
+      playerBalloonWorld.quaternion.copy(ball.quaternion)
+      playerBalloonWorld.hand.copy(anchor)
     }
-
-    // 体の外側に保つ（水平方向で、体の中心から外向きに MIN_OUTWARD 以上）
-    const side = (p.x - bodyCenter.x) * outward.x + (p.z - bodyCenter.z) * outward.z
-    if (side < MIN_OUTWARD) {
-      const push = MIN_OUTWARD - side
-      p.x += outward.x * push
-      p.z += outward.z * push
-      const inward = v.x * outward.x + v.z * outward.z
-      if (inward < 0) {
-        v.x -= outward.x * inward
-        v.z -= outward.z * inward
-      }
-    }
-
-    // 風船はひもの向きへ傾き、ゆっくり回る
-    dir.copy(p).sub(anchor).normalize()
-    ball.position.copy(p)
-    ball.quaternion.setFromUnitVectors(UP, dir)
-    spin.setFromAxisAngle(UP, Math.sin(t * 0.4) * 0.9)
-    ball.quaternion.multiply(spin)
-
-    const slack = Math.max(0, length - Math.min(dist, length))
-    writeString(geometry, anchor, p, 0.04 + slack * 0.6)
-    if (trackPlayer) playerBalloonWorld.position.copy(p)
   })
 
   return createPortal(
@@ -179,27 +106,36 @@ export function TetheredBalloon({
   )
 }
 
-type Released = { id: number; colorId: BalloonColorId; start: Vector3; born: number }
+type Released = {
+  id: number
+  colorId: BalloonColorId
+  start: Vector3
+  velocity: Vector3
+  quaternion: Quaternion
+  hand: Vector3
+}
 
 const RELEASE_LIFE = 9
 
 /** 手放した風船: 空へ昇りながら風に流され、遠くで小さくなって消える */
 export function ReleasedBalloons() {
-  const releasedCount = useTreatCarryStore((state) => state.releasedCount)
   const [items, setItems] = useState<Released[]>([])
-  const clockRef = useRef(0)
 
-  useEffect(() => {
-    if (releasedCount === 0) return
-    const colorId = useTreatCarryStore.getState().releasedColor
+  // store の変化をその場で受け取る（描画を待つと、手の風船が先に外れて位置が分からなくなる）
+  useEffect(() => useTreatCarryStore.subscribe((state, prev) => {
+    if (state.releasedCount === prev.releasedCount) return
+    const colorId = state.releasedColor
     if (!colorId || !playerBalloonWorld.valid) return
-    const start = playerBalloonWorld.position.clone()
-    setItems((list) => [...list.slice(-3), { id: releasedCount, colorId, start, born: clockRef.current }])
-  }, [releasedCount])
-
-  useFrame(({ clock }) => {
-    clockRef.current = clock.elapsedTime
-  })
+    const item: Released = {
+      id: state.releasedCount,
+      colorId,
+      start: playerBalloonWorld.position.clone(),
+      velocity: playerBalloonWorld.velocity.clone(),
+      quaternion: playerBalloonWorld.quaternion.clone(),
+      hand: playerBalloonWorld.hand.clone(),
+    }
+    setItems((list) => [...list.slice(-3), item])
+  }), [])
 
   return (
     <>
@@ -214,42 +150,68 @@ export function ReleasedBalloons() {
   )
 }
 
+const sway = new Quaternion()
+const swayAxis = new Vector3()
+const down = new Vector3()
+const stringEnd = new Vector3()
+const stringMid = new Vector3()
+const NO_TAIL = new Vector3()
+
 function FlyingBalloon({ item, onDone }: { item: Released; onDone: () => void }) {
   const groupRef = useRef<Group>(null)
-  const line = useStringLine()
-  const geometry = line.geometry
+  const line = useBalloonString()
+  const ageRef = useRef(0)
   const doneRef = useRef(false)
-  const tail = useMemo(() => new Vector3(), [])
 
-  useFrame(({ clock }) => {
+  useFrame(({ camera, size }, delta) => {
     const group = groupRef.current
     if (!group) return
-    const age = clock.elapsedTime - item.born
+    ageRef.current += Math.min(delta, 0.1)
+    const age = ageRef.current
     if (age > RELEASE_LIFE) {
       if (!doneRef.current) {
         doneRef.current = true
         onDone()
       }
       group.visible = false
+      line.visible = false
       return
     }
-    // 上昇はだんだん速く（0.7 → 2.2 m/s）、横は風でゆらゆら
-    const rise = 0.7 * age + 0.08 * age * age
-    const swayX = Math.sin(age * 1.3 + item.id) * 0.35 + age * 0.35
-    const swayZ = Math.cos(age * 0.9 + item.id) * 0.25 - age * 0.25
-    group.position.set(item.start.x + swayX, item.start.y + rise, item.start.z + swayZ)
-    group.rotation.set(Math.sin(age * 1.6) * 0.18, age * 0.6, Math.cos(age * 1.4) * 0.18)
+    // 手を離れた勢いは空気で抜け、そのあとは一定に近い速さで昇りながら風に流される
+    const ease = MathUtils.smoothstep(age, 0, 1.6)
+    const glide = (1 - Math.exp(-1.5 * age)) / 1.5
+    const rise = 1.35 * (age - (1 - Math.exp(-1.8 * age)) / 1.8) + 0.04 * age * age
+    group.position.set(
+      item.start.x + item.velocity.x * glide + (Math.sin(age * 1.3 + item.id) * 0.3 + age * 0.35) * ease,
+      item.start.y + item.velocity.y * glide + rise,
+      item.start.z + item.velocity.z * glide + (Math.cos(age * 0.9 + item.id) * 0.22 - age * 0.25) * ease,
+    )
+    swayAxis.set(Math.sin(age * 1.6) * 0.16, 0, Math.cos(age * 1.4) * 0.16)
+    const tilt = swayAxis.length()
+    sway.setFromAxisAngle(swayAxis.multiplyScalar(1 / Math.max(tilt, 1e-4)), tilt)
+    group.quaternion.copy(item.quaternion).slerp(sway, ease)
     const fade = age > RELEASE_LIFE - 2 ? Math.max(0.01, (RELEASE_LIFE - age) / 2) : 1
     group.scale.setScalar(fade)
-    // ひもは真下へ少し揺れながら垂れる
-    tail.set(Math.sin(age * 2.2) * 0.12, -0.95, Math.cos(age * 1.8) * 0.1)
-    writeString(geometry, tail, ORIGIN, -0.05)
+
+    // ひもは手を離れた形から、真下へゆれながら垂れる形へ
+    const hang = 1 - Math.exp(-3 * age)
+    down.copy(item.hand).sub(item.start)
+    stringEnd.set(Math.sin(age * 2.2) * 0.14, -1.05, Math.cos(age * 1.8) * 0.12)
+    stringEnd.lerpVectors(down, stringEnd, hang).multiplyScalar(fade)
+    stringMid.copy(stringEnd).multiplyScalar(0.5)
+    stringMid.x += Math.sin(age * 2.2 + 1.4) * 0.06 * hang * fade
+    stringMid.z += Math.cos(age * 1.8 + 1.4) * 0.05 * hang * fade
+    stringEnd.add(group.position)
+    stringMid.add(group.position)
+    writeBalloonString(line, camera, size.height, stringEnd, stringMid, group.position, NO_TAIL)
   })
 
   return (
-    <group ref={groupRef} position={item.start}>
-      <BalloonMesh colorId={item.colorId} />
+    <>
+      <group ref={groupRef} position={item.start} quaternion={item.quaternion}>
+        <BalloonMesh colorId={item.colorId} />
+      </group>
       <primitive object={line} />
-    </group>
+    </>
   )
 }

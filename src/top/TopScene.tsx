@@ -96,7 +96,9 @@ import {
 } from './popcorn'
 import { PopcornBucket } from '../world/popcorn/PopcornBucket'
 import {
+  applyBalloonArmPose,
   applyPopcornArmPose,
+  getLeftWristWorld,
   PARK_NPC_POPCORN_RATE,
   npcHoldsPopcorn,
   placeDrinkAtHand,
@@ -1996,13 +1998,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   const drinkRef = useRef<Group>(null)
   const zoneDrink = getTreatSpots(useTopStore((state) => state.activeZoneId)).drink
   const getBalloonAnchor = useCallback(
-    (out: Vector3) => {
-      const hand = vrmRef.current?.humanoid.getNormalizedBoneNode('leftHand')
-      if (!hand) return false
-      hand.getWorldPosition(out)
-      out.y -= 0.03
-      return true
-    },
+    (out: Vector3) => getLeftWristWorld(vrmRef.current, out),
     [vrmRef],
   )
   const getNpcBalloonBody = useCallback((center: Vector3, outward: Vector3) => {
@@ -2017,6 +2013,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   const finishFrame = (dt: number) => {
     if (holdsPopcorn) applyPopcornArmPose(vrmRef.current, 1)
     if (holdsDrink) applyPopcornArmPose(vrmRef.current, 1)
+    if (balloonColor) applyBalloonArmPose(vrmRef.current, 1)
     update(dt)
     if (holdsPopcorn && popcornRef.current) {
       placePopcornAtHand(vrmRef.current, groupRef.current, popcornRef.current)

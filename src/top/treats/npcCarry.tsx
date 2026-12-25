@@ -4,6 +4,7 @@ import type { VRM } from '@pixiv/three-vrm'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
 import { POPCORN_FLAVOR_IDS, type PopcornFlavorId } from '../../world/popcorn/popcornFlavors'
 import {
+  applyBalloonArmPose,
   applyPopcornArmPose,
   getLeftSideOfBody,
   getLeftWristWorld,
@@ -65,6 +66,7 @@ export function useNpcCarry(meebitNumber: number, rates: NpcCarryRates, salt = 1
 
   const apply = (vrm: VRM | null) => {
     if (picked.kind === 'popcorn' || picked.kind === 'drink') applyPopcornArmPose(vrm, 1)
+    if (picked.kind === 'balloon') applyBalloonArmPose(vrm, 1)
   }
   const place = (vrm: VRM | null, root: Group | null) => {
     latest.current = { vrm, root }
