@@ -198,6 +198,7 @@ npm run build
 - `world/vrmSculptureCache.ts` の `freezeVrmAsColorExhibit`（OpenSea Market の彫刻）: `freezePosedVrm(scene, 'root')` で骨なし。位置・向きは元のシーンのまま
 - `meetSergito/world/WorkshopWalkers.tsx`: 歩く 4 体がたまに立ち話する。`top/npcSocial.ts` を `chatOnly`・同時 1 組で使い、身振りはパークと共通の `applySocialChat`（セリフは出さない）
 - `hiphopClub/show/ClubAudience.tsx`: 踊る（14〜28 秒）→ 歩いて場所を変える、の繰り返し＋ときどき立ち話（`npcSocial` を `chatOnly`・同時 2 組）。振り付けは `clubDance.ts` の 6 種で全員共通の拍（YouTube の曲とは同期しない）。画面外の人は骨の計算を止める（`npcView`）
+- プレイヤーの踊り: `ClubDanceButton`（F キー / 丸ボタン）→ `store.dance()` → `ClubPlayer` が `applySoloDance`。押すたびにランダムで別の踊り、16 拍で自動でも変わる。歩く・売店で話すとやめる。拍は NPC と共通
 - `world/staticGeometry.ts`: 床以外の動かない箱ものは `staticBox` + `mergeStatic` でまとめる
 - `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。`SCULPTURE_POSITIONS` の偶数番＝黒・奇数番＝白は会話ヒントと対応するので崩さない
 - `Lighting.tsx`: 影の範囲はプレイヤー周辺だけ（追従）。点光源は増やさず床の光だまりで見せる

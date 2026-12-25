@@ -1,5 +1,5 @@
 /**
- * クラブ NPC の踊り（ヒップホップ系の 6 種）。
+ * クラブの踊り（ヒップホップ系の 6 種）。NPC は applyClubDance、プレイヤーは applySoloDance。
  * applyVRMLocomotion（立ち）のあと、vrm.update の前に重ねる。
  *
  * 音は YouTube の埋め込みで波形が取れないため、曲とは同期しない。
@@ -185,7 +185,6 @@ function legLength(vrm: VRM) {
 export function applyClubDance(vrm: VRM | null, options: ClubDanceOptions, offset: ClubDanceOffset) {
   offset.x = 0
   offset.y = 0
-  const { weight: w } = options
   if (!vrm) return
 
   // 人ごとにほんの少しだけ拍をずらす（機械的にそろいすぎないように）
@@ -204,7 +203,55 @@ export function applyClubDance(vrm: VRM | null, options: ClubDanceOptions, offse
     p.crouch *= 0.75
     p.shift *= 0.7
   }
+  applyDancePose(vrm, p, options.weight, options.leftArmBusy, offset)
+}
 
+/** プレイヤーが同じ踊りを続ける拍数（過ぎたら自動で次の踊りへ） */
+const SOLO_BEATS_PER_MOVE = 16
+const SOLO_BLEND_SECONDS = 0.45
+
+/** プレイヤー 1 人ぶんの踊りの状態 */
+export type SoloDance = {
+  move: number
+  startedAt: number
+  /** 切り替えた瞬間の姿勢。ここから新しい踊りへなじませる */
+  from: DancePose
+  pose: DancePose
+}
+
+export function createSoloDance(): SoloDance {
+  return { move: -1, startedAt: 0, from: createPose(), pose: createPose() }
+}
+
+/** 今と違う踊りをランダムに選ぶ */
+export function pickSoloDance(dance: SoloDance, time: number) {
+  const count = ALL_MOVES.length
+  dance.move =
+    dance.move < 0
+      ? Math.floor(Math.random() * count)
+      : (dance.move + 1 + Math.floor(Math.random() * (count - 1))) % count
+  dance.startedAt = time
+  Object.assign(dance.from, dance.pose)
+}
+
+/** プレイヤーの踊り。拍は NPC と共通なので、フロアの人たちとそろう */
+export function applySoloDance(
+  vrm: VRM | null,
+  dance: SoloDance,
+  options: { time: number; weight: number; leftArmBusy: boolean },
+  offset: ClubDanceOffset,
+) {
+  offset.x = 0
+  offset.y = 0
+  if (!vrm || dance.move < 0) return
+  if ((options.time - dance.startedAt) * BEATS_PER_SECOND > SOLO_BEATS_PER_MOVE) pickSoloDance(dance, options.time)
+  sample(ALL_MOVES[dance.move], dance.pose, options.time * BEATS_PER_SECOND)
+  const k = MathUtils.smoothstep(options.time - dance.startedAt, 0, SOLO_BLEND_SECONDS)
+  if (k < 1) for (const key of POSE_KEYS) dance.pose[key] = MathUtils.lerp(dance.from[key], dance.pose[key], k)
+  applyDancePose(vrm, dance.pose, options.weight, options.leftArmBusy, offset)
+}
+
+function applyDancePose(vrm: VRM, p: DancePose, w: number, leftArmBusy: boolean, offset: ClubDanceOffset) {
   const leg = legLength(vrm)
   offset.x = p.shift * w
   offset.y = -leg * (1 - Math.cos(p.crouch * w))
@@ -236,7 +283,7 @@ export function applyClubDance(vrm: VRM | null, options: ClubDanceOptions, offse
 
   mixLimb(VRMHumanBoneName.RightUpperArm, p.armFwdR, 0, -1.35 + p.armUpR, false)
   mixLimb(VRMHumanBoneName.RightLowerArm, 0, p.elbowR, 0, false)
-  if (!options.leftArmBusy) {
+  if (!leftArmBusy) {
     mixLimb(VRMHumanBoneName.LeftUpperArm, p.armFwdL, 0, 1.35 - p.armUpL, false)
     mixLimb(VRMHumanBoneName.LeftLowerArm, 0, -p.elbowL, 0, false)
   }

@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTouchControlsStore } from '../../stores/touchControlsStore'
 import { PHONE_LAND_MOBILE_BAR } from '../../ui/phoneLandscape'
+import { ClubDanceButton } from './ClubDanceButton'
 import { ClubSeekButtons } from './ClubSeekButtons'
 import { ClubSoundToggleButton } from './ClubUnmuteButton'
 
@@ -8,7 +9,7 @@ const JOYSTICK_RADIUS = 44
 const BASE_SIZE = 112
 const KNOB_SIZE = 44
 
-/** モバイル: ジョイスティック左 + Seek / Sound 右下（座る UI なし） */
+/** モバイル: ジョイスティック左 + Seek / Dance / Sound 右下（座る UI なし） */
 export function ClubMobileControls() {
   return (
     <div
@@ -20,18 +21,22 @@ export function ClubMobileControls() {
           <div className="flex items-end gap-2">
             <ClubSeekButtons variant="mobile" />
           </div>
-          <ClubSoundToggleButton variant="mobile" />
+          <div className="flex items-end gap-2">
+            <ClubDanceButton variant="mobile" />
+            <ClubSoundToggleButton variant="mobile" />
+          </div>
         </div>
       </div>
     </div>
   )
 }
 
-/** PC: Seek と Sound on を下部中央に */
+/** PC: Dance / Seek / Sound を下部中央に */
 export function ClubDesktopControls() {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-8 hidden justify-center lg:flex">
       <div className="flex items-center gap-2.5">
+        <ClubDanceButton variant="desktop" />
         <ClubSeekButtons variant="desktop" />
         <ClubSoundToggleButton variant="desktop" />
       </div>

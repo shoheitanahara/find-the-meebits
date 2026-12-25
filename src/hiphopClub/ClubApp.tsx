@@ -20,6 +20,7 @@ import { ClubScreen } from './show/ClubScreen'
 import { useClubStore } from './store'
 import { ClubNowPlaying } from './ui/ClubNowPlaying'
 import { ClubDesktopControls, ClubMobileControls } from './ui/ClubMobileControls'
+import { useClubDanceKeyboard } from './ui/ClubDanceButton'
 import { useClubSeekKeyboard } from './ui/ClubSeekButtons'
 import { ClubTitleScreen } from './ui/TitleScreen'
 import { useClubMuteKeyboard } from './ui/ClubUnmuteButton'
@@ -89,6 +90,7 @@ export function ClubApp() {
   const showWorld = phase !== 'title'
   useClubMuteKeyboard()
   useClubSeekKeyboard()
+  useClubDanceKeyboard()
 
   // 部屋の外（カメラが壁の裏に回り込んだとき）は何も描かれないので、背景は真っ黒にする
   return (

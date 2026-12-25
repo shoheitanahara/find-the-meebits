@@ -14,6 +14,8 @@ import { resolveClubMovement } from '../collisions'
 import { CLUB } from '../config'
 import { useClubControlsStore } from '../controlsStore'
 import { setClubPlayerWorld } from '../playerWorld'
+import { applySoloDance, createSoloDance, pickSoloDance, type ClubDanceOffset } from '../show/clubDance'
+import { useClubStore } from '../store'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
 import { CarriedTreats } from '../../top/treats/CarriedTreats'
 import { usePopcornCarry } from '../../world/popcorn/usePopcornCarry'
@@ -23,8 +25,11 @@ const cameraPosition = new Vector3()
 const cameraTarget = new Vector3()
 const WALK_STEP_INTERVAL_SEC = 0.25
 const WALK_BOB_FREQUENCY = 10.5
+/** 踊り始め・踊り終わりのなじむ速さ（1/秒）。歩き出しはすぐ動けるよう速くする */
+const DANCE_FADE_IN = 3
+const DANCE_FADE_OUT = 6
 
-/** ダンスフロア歩行専用（座る処理なし） */
+/** 歩く・踊る（座る処理なし） */
 export function ClubPlayer({ enabled }: { enabled: boolean }) {
   const { gl } = useThree()
   const groupRef = useRef<Group>(null)
@@ -36,6 +41,12 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
   const lockedRef = useRef(false)
   const localTimeRef = useRef(0)
   const footstepTimerRef = useRef(0)
+  /** 踊りの腰の動き（モデルだけを動かし、立ち位置は変えない） */
+  const bodyRef = useRef<Group>(null)
+  const danceRef = useRef(createSoloDance())
+  const danceRequestRef = useRef(0)
+  const danceWeightRef = useRef(0)
+  const danceOffsetRef = useRef<ClubDanceOffset>({ x: 0, y: 0 })
   const keys = useKeyboardControls()
   const meebitNumber = usePlayerStore((state) => state.meebitNumber)
   const { vrmRef, vrmScene, update } = useVRMModel(meebitNumber, true, 0, true, true)
@@ -155,6 +166,34 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
       idleOffset: 0.2,
       walkPhaseOffset: 0.15,
     })
+    // 踊り: 歩き出すか、売店で話し始めたらやめる
+    const club = useClubStore.getState()
+    if (club.dancing && (moving || isConcessionOpen())) club.stopDance()
+    const dancing = useClubStore.getState().dancing
+    const danceTime = state.clock.elapsedTime
+    if (dancing && danceRequestRef.current !== club.danceRequests) pickSoloDance(danceRef.current, danceTime)
+    danceRequestRef.current = club.danceRequests
+    const offset = danceOffsetRef.current
+    if (dancing || danceWeightRef.current > 0) {
+      danceWeightRef.current = MathUtils.clamp(
+        danceWeightRef.current + (dancing ? DANCE_FADE_IN : -DANCE_FADE_OUT) * dt,
+        0,
+        1,
+      )
+      // 重みが 0 になった回も呼び、ひじなどの曲げを残さず戻す
+      applySoloDance(
+        vrmRef.current,
+        danceRef.current,
+        {
+          time: danceTime,
+          weight: MathUtils.smoothstep(danceWeightRef.current, 0, 1),
+          leftArmBusy: popcorn.holding || popcorn.drink != null || popcorn.balloon != null,
+        },
+        offset,
+      )
+      // モデルは正面が +Z になるよう裏返してあるので、体の右は -X
+      bodyRef.current?.position.set(-offset.x, offset.y, 0)
+    }
     popcorn.applyArm(vrmRef.current, dt)
     update(dt)
     popcorn.follow(vrmRef.current, groupRef.current)
@@ -183,13 +222,15 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
       position={[CLUB.playerStart.x, CLUB.playerGroundY, CLUB.playerStart.z]}
       rotation={[0, CLUB.playerStart.rotationY, 0]}
     >
-      {vrmScene ? (
-        <primitive object={vrmScene} scale={VRM_WORLD_SCALE} />
-      ) : (
-        <group position={[0, 0.05, 0]}>
-          <MeebitSilhouette />
-        </group>
-      )}
+      <group ref={bodyRef}>
+        {vrmScene ? (
+          <primitive object={vrmScene} scale={VRM_WORLD_SCALE} />
+        ) : (
+          <group position={[0, 0.05, 0]}>
+            <MeebitSilhouette />
+          </group>
+        )}
+      </group>
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>
