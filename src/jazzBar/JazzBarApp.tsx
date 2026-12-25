@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { Vector3 } from 'three'
@@ -27,6 +27,8 @@ import {
 } from './ui/JazzBarSitControls'
 import { JazzBarRoom } from './world/JazzBarRoom'
 import { JazzBarExitPad } from './world/JazzBarExitPad'
+import { ConcessionStands } from '../concession/ConcessionStands'
+import { ConcessionUi } from '../concession/ConcessionUi'
 import { JAZZ_BAR } from './config'
 
 function useTabFrameloop() {
@@ -79,6 +81,7 @@ function JazzBarScene() {
       <JazzBarExitPad enabled={enabled} />
       <JazzBarScreen />
       <JazzBarAudience />
+      <ConcessionStands venue="jazzBar" player={jazzBarPlayerWorld} />
       <JazzBarPlayer enabled={enabled} />
     </>
   )
@@ -111,7 +114,10 @@ export function JazzBarApp() {
           }}
           className="absolute inset-0 bg-transparent"
         >
-          <JazzBarScene />
+          {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+          <Suspense fallback={null}>
+            <JazzBarScene />
+          </Suspense>
         </Canvas>
       ) : null}
 
@@ -128,6 +134,7 @@ export function JazzBarApp() {
           <JazzBarTouchLookPad />
           <JazzBarMobileControls />
           <JazzBarSitPrompt />
+          <ConcessionUi />
         </div>
       ) : null}
     </main>

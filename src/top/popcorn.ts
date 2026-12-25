@@ -133,10 +133,14 @@ function line(id: string, text: string, extra?: Partial<DialogueLine>): Dialogue
   return { id: `popcorn-${id}`, text, category: 'greeting', ...extra }
 }
 
-/** 店員との会話。最後の行で「もらう？ はい／いいえ」 */
+/** パークのワゴンの店員との会話 */
 export function buildPopcornVendorLines(zoneId: ParkZoneId): DialogueLine[] {
+  return buildPopcornLines(getPopcornStand(zoneId).flavor)
+}
+
+/** 店員との会話。最後の行で「もらう？ はい／いいえ」。indoors = 施設の中の売店 */
+export function buildPopcornLines(flavorId: PopcornFlavorId, indoors = false): DialogueLine[] {
   const ja = getLocale() === 'ja'
-  const flavorId = getPopcornStand(zoneId).flavor
   const flavor = getPopcornFlavor(flavorId).label
   return [
     line(
@@ -157,7 +161,11 @@ export function buildPopcornVendorLines(zoneId: ParkZoneId): DialogueLine[] {
             return [
               line(
                 'yes',
-                ja
+                indoors
+                  ? ja
+                    ? 'はい、どうぞ！ 楽しんでね！'
+                    : 'Here you go! Enjoy!'
+                  : ja
                   ? 'はい、どうぞ！ 持ったままアトラクションにも行けるよ。楽しんでね！'
                   : 'Here you go! You can take it into the attractions, too. Enjoy!',
               ),

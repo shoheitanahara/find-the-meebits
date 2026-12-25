@@ -14,6 +14,7 @@ import {
   reportSocialAgent,
   resetNpcSocial,
   tickNpcSocial,
+  turnToward,
 } from '../../top/npcSocial'
 import { applySocialChat, relaxSocialGesture } from '../../top/npcSocialGestures'
 import { useMeetSergitoStore } from '../store'
@@ -24,11 +25,6 @@ const WALKER_RADIUS = 0.36
 
 /** 立ち話は同時に 1 組まで、たまに起きるくらいの頻度にする */
 const WALKER_SOCIAL_OPTIONS = { chatOnly: true, maxConcurrent: 1, startChance: 0.4 } as const
-
-function turnToward(current: number, target: number, delta: number, speed: number) {
-  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current))
-  return current + diff * (1 - Math.exp(-delta * speed))
-}
 
 /** Sergito の会話スペースへは入らない（すでに中にいるときは、離れる向きだけ許す） */
 function canWalkerStep(fromX: number, fromZ: number, toX: number, toZ: number) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ACESFilmicToneMapping } from 'three'
 import { usePlayerStore } from '../stores/playerStore'
@@ -102,7 +102,10 @@ export function PhotoStudioApp() {
               }}
               className="absolute inset-0 !h-full !w-full"
             >
-              <PhotoStudioScene />
+              {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+              <Suspense fallback={null}>
+                <PhotoStudioScene />
+              </Suspense>
             </Canvas>
 
             {phase === 'studio' ? (

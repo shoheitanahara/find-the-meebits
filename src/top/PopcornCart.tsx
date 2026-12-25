@@ -78,7 +78,7 @@ function SpokedWheel({ x, rimColor }: { x: number; rimColor: string }) {
   )
 }
 
-function PopcornCartModel({ flavor }: { flavor: PopcornFlavorId }) {
+export function PopcornCartModel({ flavor }: { flavor: PopcornFlavorId }) {
   const f = getPopcornFlavor(flavor)
   const cartColor = f.cart
   const cartDark = darken(f.cart)

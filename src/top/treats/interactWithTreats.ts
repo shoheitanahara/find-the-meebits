@@ -74,27 +74,30 @@ function openTreatDialogue(speakerId: string, lines: DialogueLine[]) {
   useDialogueStore.getState().openDialogue(speakerId, lines)
 }
 
+/** 味を選べる自販機（施設の中の自販機でも使う） */
+export function buildVendingPickLines(menu: readonly DrinkId[]): DialogueLine[] {
+  const ja = getLocale() === 'ja'
+  return [
+    line('vending-pick', ja ? 'どれにしようかな？' : 'Which one should I get?', {
+      choices: [
+        ...menu.map((id) => ({
+          label: DRINKS[id].label[ja ? 'ja' : 'en'],
+          onSelect: () => {
+            buyDrink(id)
+            return null
+          },
+        })),
+        { label: ja ? 'やめる' : 'Never mind', onSelect: () => null },
+      ],
+    }),
+  ]
+}
+
 /** 自販機: 選べる自販機は「どれにしようかな？」、1 種類なら「〇〇をもらう？ はい／いいえ」 */
 function buildVendingLines(zoneId: ParkZoneId): DialogueLine[] {
   const ja = getLocale() === 'ja'
   const { menu } = getTreatSpots(zoneId)
-  const cancel = { label: ja ? 'やめる' : 'Never mind', onSelect: () => null }
-  if (menu.length > 1) {
-    return [
-      line('vending-pick', ja ? 'どれにしようかな？' : 'Which one should I get?', {
-        choices: [
-          ...menu.map((id) => ({
-            label: DRINKS[id].label[ja ? 'ja' : 'en'],
-            onSelect: () => {
-              buyDrink(id)
-              return null
-            },
-          })),
-          cancel,
-        ],
-      }),
-    ]
-  }
+  if (menu.length > 1) return buildVendingPickLines(menu)
   const drink = menu[0]!
   const label = DRINKS[drink].label
   return [

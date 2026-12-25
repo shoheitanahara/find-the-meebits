@@ -197,6 +197,7 @@ npm run build
 - `meetSergito/world/WorkshopFigures.tsx`: 棚のフィギュアも `freezePosedVrm` で骨なしにして置く（色・質感・法線はそのまま）
 - `world/vrmSculptureCache.ts` の `freezeVrmAsColorExhibit`（OpenSea Market の彫刻）: `freezePosedVrm(scene, 'root')` で骨なし。位置・向きは元のシーンのまま
 - `meetSergito/world/WorkshopWalkers.tsx`: 歩く 4 体がたまに立ち話する。`top/npcSocial.ts` を `chatOnly`・同時 1 組で使い、身振りはパークと共通の `applySocialChat`（セリフは出さない）
+- `hiphopClub/show/ClubAudience.tsx`: 踊る（14〜28 秒）→ 歩いて場所を変える、の繰り返し＋ときどき立ち話（`npcSocial` を `chatOnly`・同時 2 組）。振り付けは `clubDance.ts` の 6 種で全員共通の拍（YouTube の曲とは同期しない）。画面外の人は骨の計算を止める（`npcView`）
 - `world/staticGeometry.ts`: 床以外の動かない箱ものは `staticBox` + `mergeStatic` でまとめる
 - `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。`SCULPTURE_POSITIONS` の偶数番＝黒・奇数番＝白は会話ヒントと対応するので崩さない
 - `Lighting.tsx`: 影の範囲はプレイヤー周辺だけ（追従）。点光源は増やさず床の光だまりで見せる
@@ -260,3 +261,7 @@ npm run build
 - ブレークポイント: `TOUCH_UI_MAX_WIDTH_PX = 1023`（`perfConfig.ts`）
 - UI の `md:` は `lg:` に統一済み（タブレット = SP UI）
 - モバイル: `MobileTopBar`, `MobileControls`, 仮想ジョイスティック
+- `src/concession/`: 施設の中の売店。Hip Hop Club = バーカウンター（Meebits のドリンク 7 種）＋ポップコーン、Jazz Bar = 控えめなバーカウンター（ブランドのドリンク 5 種、Glyph が中央）、Cinema / Learn Art / Podcast = 自販機＋ポップコーン。配置・当たり判定・味は `concessionConfig.ts`。**吹き出し・案内・赤い印はパークと同じ部品（`top/ParkDialogueFrame.tsx`・`top/ParkInteractionPin.tsx`）を使う**。自販機・ワゴンは `BakedModel` で数メッシュにまとめて描く
+- **起動・読み込みの決まり**: `<Canvas>` の中身は必ず `<Suspense fallback={null}>` で包む（包まないとフォント・画像の待ちが App まで伝わり、画面全体が「読み込み中…」に戻る）。`WorldText` 側で受け止めるのは不可（開発時に drei `Html` の映像スクリーンが壊れる）。VRM の通信は `VRMLoader` が 8 秒無応答で打ち切り、計 3 回まで試す。NPC の「準備完了」の印は `NPC.tsx` だけが付け外しする
+- 橋の街灯の光は `ParkPerimeter` の `BridgeLampLights`: 点光源は 2 つだけで、いちばん近い橋へ移して使い回す。遠くの橋は誘導灯として常に光って見えるよう、加算合成の光だまり＋にじみ（光源なし）を全橋に置く
+- 美術館 / Trait Hunt の看板は `world/MuseumSigns.tsx`。立て看板は `SignStand`（台座・2 本の支柱・枠つきの板）で統一し、文字は必ず板や壁の面に載せる（面から 6mm）。位置と幅は `worldLandmarks.ts` にあり、当たり判定も同じ値を使う

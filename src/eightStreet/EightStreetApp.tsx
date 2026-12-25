@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { getEnableAntialias, getMaxCanvasDpr } from '../game/perfConfig'
@@ -74,7 +74,10 @@ export function EightStreetApp() {
           gl={{ antialias: getEnableAntialias(), powerPreference: 'high-performance' }}
           className="absolute inset-0"
         >
-          <EightStreetScene />
+          {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+          <Suspense fallback={null}>
+            <EightStreetScene />
+          </Suspense>
         </Canvas>
       ) : null}
 

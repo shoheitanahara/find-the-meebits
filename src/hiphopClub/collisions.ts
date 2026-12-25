@@ -1,3 +1,4 @@
+import { getConcessionObstacles } from '../concession/concessionConfig'
 import { CLUB } from './config'
 
 type ObstacleBox = {
@@ -29,7 +30,7 @@ function buildObstacles(): ObstacleBox[] {
   ]
 }
 
-const OBSTACLES = buildObstacles()
+const OBSTACLES = [...buildObstacles(), ...getConcessionObstacles('hiphop')]
 
 function circleHitsBox(x: number, z: number, radius: number, box: ObstacleBox) {
   const nearestX = Math.min(Math.max(x, box.minX), box.maxX)

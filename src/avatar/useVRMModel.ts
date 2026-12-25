@@ -56,7 +56,7 @@ export function useVRMModel(
     setStatus('loading')
 
     const loadPromise = exclusive
-      ? enqueueVrmLoad(() => loadVRM(getMeebitVrmUrl(meebitId)), loadPriority)
+      ? enqueueVrmLoad(() => loadVRM(getMeebitVrmUrl(meebitId)), loadPriority, () => isMounted)
       : acquireVrmInstance(meebitId, loadPriority, needsAnimation)
 
     loadPromise

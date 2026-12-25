@@ -1,3 +1,4 @@
+import { getConcessionObstacles } from '../concession/concessionConfig'
 import { JAZZ_BAR } from './config'
 
 type ObstacleBox = {
@@ -48,7 +49,7 @@ function buildObstacles(): ObstacleBox[] {
   return boxes
 }
 
-const OBSTACLES = buildObstacles()
+const OBSTACLES = [...buildObstacles(), ...getConcessionObstacles('jazzBar')]
 
 function circleHitsBox(x: number, z: number, radius: number, box: ObstacleBox) {
   const nearestX = Math.min(Math.max(x, box.minX), box.maxX)

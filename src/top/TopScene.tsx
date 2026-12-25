@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, Group, MathUtils, type Material, type Mesh, Plane, Vector2, Vector3 } from 'three'
 import { MeebitSilhouette } from '../avatar/MeebitSilhouette'
+import { ParkInteractionPin } from './ParkInteractionPin'
 import {
   applyVRMLocomotion,
   applyVRMSitPose,
@@ -1511,9 +1512,7 @@ function getViewSpots(zoneId: ParkZoneId): NpcSpot[] {
       spots.push({ x, z, rotationY: Math.atan2(-x, FOUNTAIN_CENTER_Z - z) })
     }
   }
-  if (zoneId === 'culture') {
-    spots.push({ x: ABOUT_MEEBITS_BOARD_POSITION[0], z: ABOUT_MEEBITS_BOARD_POSITION[2] + 1.6, rotationY: facingBack })
-  }
+  // About Meebits 看板の前には立たせない（E の「看板を読む」と重なり、話しかけにくいため）
   return spots.filter((spot) => isTopNpcPositionWalkable(spot.x, spot.z, zoneId))
 }
 
@@ -2353,31 +2352,6 @@ function JunglePetPin() {
   return (
     <group ref={groupRef}>
       <ParkInteractionPin y={JUNGLE_PET_PIN_Y[species]} />
-    </group>
-  )
-}
-
-/** 話しかけられる・使えるものの上に出す赤いマーカー（y = 置く高さ） */
-function ParkInteractionPin({ y = 2.35 }: { y?: number }) {
-  const pinRef = useRef<Group>(null)
-
-  useFrame((state) => {
-    if (!pinRef.current) return
-    pinRef.current.position.y = y + Math.sin(state.clock.elapsedTime * 4) * 0.025
-  })
-
-  return (
-    <group ref={pinRef} position={[0, y, 0]}>
-      <mesh>
-        <sphereGeometry args={[0.16, 16, 16]} />
-        <meshStandardMaterial
-          color="#b91c1c"
-          roughness={0.92}
-          metalness={0}
-          transparent
-          opacity={0.82}
-        />
-      </mesh>
     </group>
   )
 }

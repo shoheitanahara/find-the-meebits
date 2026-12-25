@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { Vector3 } from 'three'
 import { CameraOcclusionFader } from '../world/CameraOcclusionFader'
 import { learnArtPlayerWorld } from './playerWorld'
+import { ConcessionStands } from '../concession/ConcessionStands'
+import { ConcessionUi } from '../concession/ConcessionUi'
 import { getEnableAntialias, getMaxCanvasDpr } from '../game/perfConfig'
 import { ParkReturnButton } from '../ui/ParkReturnButton'
 import {
@@ -79,6 +81,7 @@ function LearnArtScene() {
       <LearnArtExitPad enabled={enabled} />
       <LearnArtScreen />
       <LearnArtAudience />
+      <ConcessionStands venue="learnArt" player={learnArtPlayerWorld} />
       <LearnArtPlayer enabled={enabled} />
     </>
   )
@@ -111,7 +114,10 @@ export function LearnArtApp() {
           }}
           className="absolute inset-0 bg-transparent"
         >
-          <LearnArtScene />
+          {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+          <Suspense fallback={null}>
+            <LearnArtScene />
+          </Suspense>
         </Canvas>
       ) : null}
 
@@ -128,6 +134,7 @@ export function LearnArtApp() {
           <LearnArtTouchLookPad />
           <LearnArtMobileControls />
           <LearnArtSitPrompt />
+          <ConcessionUi />
         </div>
       ) : null}
     </main>

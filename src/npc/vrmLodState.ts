@@ -4,6 +4,11 @@ import type { NPCProfile } from './npcTypes'
 import type { Vector3Tuple } from '../types/game'
 
 const activeVrmNpcIds = new Set<string>()
+/**
+ * 読み込みが済んだ NPC。付け外しは NPC コンポーネントだけが行う。
+ * 選び直しの一瞬だけ対象から外れたときにここで消すと、NPC 側は気づかず印が戻らないため、
+ * 準備画面が時間切れ（18 秒）まで終わらなくなる。
+ */
 const readyVrmNpcIds = new Set<string>()
 
 export function getActiveVrmNpcIdsSnapshot() {
@@ -21,10 +26,6 @@ export function setNpcVrmReady(npcId: string, ready: boolean) {
   }
 
   readyVrmNpcIds.delete(npcId)
-}
-
-export function clearNpcVrmReady() {
-  readyVrmNpcIds.clear()
 }
 
 export function getStageVrmReadiness(
@@ -110,12 +111,6 @@ export function setActiveVrmNpcIds(nextIds: Iterable<string>) {
     return
   }
 
-  for (const npcId of activeVrmNpcIds) {
-    if (!nextSet.has(npcId)) {
-      readyVrmNpcIds.delete(npcId)
-    }
-  }
-
   activeVrmNpcIds.clear()
   for (const npcId of nextSet) {
     activeVrmNpcIds.add(npcId)
@@ -138,5 +133,4 @@ function areSetsEqual(left: Set<string>, right: Set<string>) {
 
 export function clearActiveVrmNpcIds() {
   activeVrmNpcIds.clear()
-  readyVrmNpcIds.clear()
 }

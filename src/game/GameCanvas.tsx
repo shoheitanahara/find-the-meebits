@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useGameStore } from '../stores/gameStore'
 import { getEnableAntialias, getMaxCanvasDpr } from './perfConfig'
@@ -45,7 +45,10 @@ export function GameCanvas() {
       shadows
       gl={{ antialias: getEnableAntialias(), powerPreference: 'high-performance' }}
     >
-      <GameScene venueId={venueId} />
+      {/* シーン内の読み込み待ちをページ全体の「読み込み中…」に広げない */}
+      <Suspense fallback={null}>
+        <GameScene venueId={venueId} />
+      </Suspense>
     </Canvas>
   )
 }

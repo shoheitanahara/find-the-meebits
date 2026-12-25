@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { Vector3 } from 'three'
@@ -103,7 +103,10 @@ export function RunwayApp() {
           gl={{ antialias: getEnableAntialias(), powerPreference: 'high-performance' }}
           className="absolute inset-0"
         >
-          <RunwayScene />
+          {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+          <Suspense fallback={null}>
+            <RunwayScene />
+          </Suspense>
         </Canvas>
       ) : null}
 

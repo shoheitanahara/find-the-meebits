@@ -39,6 +39,14 @@ function getPlinthGeometry(tone: 'light' | 'dark') {
     staticBox([2.2, 0.06, 1.54], [0, 0.14, 0], '#1f1d1b'),
     staticBox([2.3, PLINTH_TOP - 0.16, 1.64], [0, 0.16 + (PLINTH_TOP - 0.16) / 2, 0], body),
     staticBox([0.42, 0.2, 0.03], [0.78, 0.4, 0.83], tone === 'dark' ? '#d8d2c6' : '#3a3632'),
+    // 作品札の文字に見える細い線（無地の札だと貼り忘れに見える）
+    ...[0.3, 0.22, 0.26].map((width, i) =>
+      staticBox(
+        [width, i === 0 ? 0.022 : 0.012, 0.008],
+        [0.62 + width / 2, 0.45 - i * 0.045, 0.845],
+        tone === 'dark' ? '#4a4540' : '#c9c2b6',
+      ),
+    ),
   ])
   plinthCache.set(tone, geometry)
   return geometry

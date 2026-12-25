@@ -22,11 +22,8 @@ export function StagePrepareSystem() {
       const npcReadiness = getStageVrmReadiness(playerPosition, game.npcProfiles, npcPositions)
       const timedOut = Date.now() - game.preparedAt >= PREPARE_TIMEOUT_MS
 
-      if (!playerReady) {
-        return
-      }
-
-      if (timedOut || npcReadiness.isReady) {
+      // 時間切れなら、自分のアバターがまだでも始める（シルエットで動けて、届きしだい切り替わる）
+      if (timedOut || (playerReady && npcReadiness.isReady)) {
         useGameStore.getState().beginPlaying()
       }
     }, 150)

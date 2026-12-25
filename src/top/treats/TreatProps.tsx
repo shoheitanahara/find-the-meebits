@@ -111,18 +111,10 @@ function CanTopAndBottom() {
   )
 }
 
-export function DrinkCan({
-  drink,
-  scale = 1,
-  centered = false,
-}: {
-  drink: DrinkId
-  scale?: number
-  /** 原点を缶の真ん中にする（手に持つとき。傾けても手の中で回る） */
-  centered?: boolean
-}) {
+/** 缶に巻くラベル（ブランドごとのデザイン） */
+export function getDrinkLabelTexture(drink: DrinkId) {
   const info = DRINKS[drink]
-  const label =
+  return (
     info.brand === 'punk'
       ? getPunkCanTexture(info.can, info.accent)
       : info.brand === 'glyph'
@@ -134,6 +126,20 @@ export function DrinkCan({
       : info.brand === 'stylized'
         ? getStylizedCanTexture(info.can, info.accent)
         : getCanLabelTexture(info.can, info.accent)
+  )
+}
+
+export function DrinkCan({
+  drink,
+  scale = 1,
+  centered = false,
+}: {
+  drink: DrinkId
+  scale?: number
+  /** 原点を缶の真ん中にする（手に持つとき。傾けても手の中で回る） */
+  centered?: boolean
+}) {
+  const label = getDrinkLabelTexture(drink)
   return (
     <group scale={scale} position={[0, centered ? (-CAN_HEIGHT * scale) / 2 : 0, 0]}>
       {/* ラベルのロゴ（テクスチャの 1/4 と 3/4）が正面（+Z）と背面に来るように回す */}
@@ -160,9 +166,27 @@ const MACHINE_LOOK = {
  * 側面には飾りを付けない（パークの建物と同じ落ち着いた見た目）。
  */
 export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
-  const { vending, drink } = getTreatSpots(zoneId)
+  const { vending, drink, menu } = getTreatSpots(zoneId)
   const timeOfDay = useTopStore((state) => state.timeOfDay)
-  const night = timeOfDay === 'night' || timeOfDay === 'evening'
+  return (
+    <group position={vending}>
+      <VendingMachineModel drink={drink} menu={menu} night={timeOfDay === 'night' || timeOfDay === 'evening'} />
+    </group>
+  )
+}
+
+/** 自販機の本体（原点 = 床の中心）。施設の中の売店でも使う */
+export function VendingMachineModel({
+  drink,
+  menu,
+  night,
+}: {
+  drink: DrinkId
+  /** 選べる味（先頭 = drink） */
+  menu: readonly DrinkId[]
+  /** 看板・見本を光らせる */
+  night: boolean
+}) {
   const info = DRINKS[drink]
   const look = info.pattern === 'monogram' ? { body: '#f4f3f8', base: info.accent } : MACHINE_LOOK[info.brand]
   const sign =
@@ -176,7 +200,6 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
         ? getStylizedSignTexture(info.accent, info.can)
         : getVendingSignTexture(info.can, info.accent)
   const ink = drinkInk(drink)
-  const menu = getTreatSpots(zoneId).menu
   const ja = getLocale() === 'ja'
   // 選べる自販機は「3 種類から選べる」、1 種類の自販機は味の名前
   const flavorLabel = getVendingFlavorTexture(
@@ -202,7 +225,7 @@ export function VendingMachine({ zoneId }: { zoneId: ParkZoneId }) {
   }, [drink, info.brand, menu])
 
   return (
-    <group position={vending}>
+    <group>
       {/* 筐体 */}
       <mesh position={[0, 0.94, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.0, 1.84, 0.74]} />

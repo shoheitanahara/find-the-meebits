@@ -8,7 +8,7 @@
  * 歩き回っている来場者（role: walk）だけが参加する。
  * 各 NPC は毎フレーム reportSocialAgent で位置を知らせ、
  * ParkNpcSocialSystem が tickNpcSocial で組み合わせを決める。
- * Meet Sergito の工房（WorkshopWalkers）も、立ち話だけに絞って使う。
+ * Meet Sergito の工房（WorkshopWalkers） と Hip Hop Club（ClubAudience）も、立ち話だけに絞って使う。
  */
 
 export type NpcSocialKind = 'chat' | 'wave' | 'jog'
@@ -268,6 +268,12 @@ function tryCreate(
   )
   if (!ok || !slots.every((s) => isWalkable(s.x, s.z))) return null
   return { ...base, kind, duration, slots, runYaw }
+}
+
+/** 今の向きから目標の向きへ、近い回りでなめらかに向ける */
+export function turnToward(current: number, target: number, delta: number, speed: number) {
+  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current))
+  return current + diff * (1 - Math.exp(-delta * speed))
 }
 
 /** ジョグの速さ（m/s） */

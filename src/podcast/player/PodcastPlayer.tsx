@@ -9,6 +9,7 @@ import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { usePlayerStore } from '../../stores/playerStore'
 import { useTouchControlsStore } from '../../stores/touchControlsStore'
 import { playSfx } from '../../ui/sfx'
+import { isConcessionOpen } from '../../concession/concessionStore'
 import { resolvePodcastMovement } from '../collisions'
 import { PODCAST } from '../config'
 import { usePodcastControlsStore } from '../controlsStore'
@@ -165,7 +166,7 @@ export function PodcastPlayer({ enabled }: { enabled: boolean }) {
 
     // 今フレームで立ち上がった場合も移動を許可
     const effectivelySitting = isSitting && !wantsMove
-    const moving = !effectivelySitting && movement.lengthSq() > 0.01
+    const moving = !effectivelySitting && movement.lengthSq() > 0.01 && !isConcessionOpen()
     const lookYaw = lookYawRef.current
     const forwardX = -Math.sin(lookYaw)
     const forwardZ = -Math.cos(lookYaw)

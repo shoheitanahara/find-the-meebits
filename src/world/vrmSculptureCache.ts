@@ -61,11 +61,10 @@ async function ensureMasterScene(
   let pending = inflight.get(meebitId)
   if (!pending) {
     pending = enqueueVrmLoad(() => loadVRM(getMeebitVrmUrl(meebitId)), priority).then((vrm) => {
-      inflight.delete(meebitId)
       const master = freezeVrmAsSculpture(vrm)
       masterScenes.set(meebitId, master)
       return master
-    })
+    }).finally(() => inflight.delete(meebitId))
     inflight.set(meebitId, pending)
   }
 
@@ -87,11 +86,10 @@ async function ensureColorMasterScene(
   let pending = colorInflight.get(meebitId)
   if (!pending) {
     pending = enqueueVrmLoad(() => loadVRM(getMeebitVrmUrl(meebitId)), priority).then((vrm) => {
-      colorInflight.delete(meebitId)
       const master = freezeVrmAsColorExhibit(vrm)
       colorMasterScenes.set(meebitId, master)
       return master
-    })
+    }).finally(() => colorInflight.delete(meebitId))
     colorInflight.set(meebitId, pending)
   }
   return pending
@@ -162,7 +160,7 @@ export function preloadVrmSculpturesForVenue(venueId: VenueId = 'museum') {
     venueId === 'club' ? CLUB_SCULPTURE_VRM_LOAD_PRIORITY : MUSEUM_SCULPTURE_VRM_LOAD_PRIORITY
 
   for (const meebitId of meebitIds) {
-    void ensureMasterScene(meebitId, priority)
+    ensureMasterScene(meebitId, priority).catch(() => {})
   }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { isConcessionOpen } from '../../concession/concessionStore'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Group, MathUtils, Vector2, Vector3 } from 'three'
 import { applyVRMLocomotion, applyVRMSitPose, getAudienceBreathParams } from '../../avatar/VRMLocomotion'
@@ -174,7 +175,7 @@ export function JazzBarPlayer({ enabled }: { enabled: boolean }) {
 
     // 今フレームで立ち上がった場合も移動を許可
     const effectivelySitting = isSitting && !wantsMove
-    const moving = !effectivelySitting && movement.lengthSq() > 0.01
+    const moving = !effectivelySitting && movement.lengthSq() > 0.01 && !isConcessionOpen()
     const lookYaw = lookYawRef.current
     const forwardX = -Math.sin(lookYaw)
     const forwardZ = -Math.cos(lookYaw)

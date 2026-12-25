@@ -122,7 +122,8 @@ export function NPC({ profile }: NPCProps) {
       return () => setNpcVrmReady(profile.id, false)
     }
 
-    setNpcVrmReady(profile.id, false)
+    // 読み込めなかった NPC はシルエットのまま。準備画面を待たせない
+    setNpcVrmReady(profile.id, shouldLoadVRM && status === 'error')
     return () => setNpcVrmReady(profile.id, false)
   }, [profile.id, shouldLoadVRM, status, vrmScene, npcResetVersion])
 

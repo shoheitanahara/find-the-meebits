@@ -3,7 +3,7 @@ import { VRMUtils } from '@pixiv/three-vrm'
 import { Group } from 'three'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { getMaxVrmTemplateCache } from '../game/perfConfig'
-import { clearPendingVrmLoads, enqueueVrmLoad } from './vrmLoadQueue'
+import { enqueueVrmLoad } from './vrmLoadQueue'
 import { getMeebitVrmUrl, loadVRM } from './VRMLoader'
 
 type VrmInstance = {
@@ -51,10 +51,10 @@ function trimTemplateCache() {
 }
 
 export function resetVrmInstancePool() {
+  // 順番待ちの先読みは、世代が変わったことでキュー側が捨てる
   poolGeneration += 1
   primaryHolders.clear()
   inflight.clear()
-  clearPendingVrmLoads()
 }
 
 /**
@@ -85,7 +85,8 @@ export function finalizeVrmInstancePoolEviction() {
 }
 
 export function preloadVrm(meebitId: number, priority = -200) {
-  void ensureTemplate(meebitId, priority)
+  // 先読みの失敗は無視してよい（必要になったときに読み直す）
+  ensureTemplate(meebitId, priority).catch(() => {})
 }
 
 /**
@@ -113,9 +114,11 @@ async function ensureTemplate(meebitId: number, priority: number): Promise<VRM> 
   const generation = poolGeneration
   let pending = inflight.get(meebitId)
   if (!pending) {
-    pending = enqueueVrmLoad(() => loadVRM(getMeebitVrmUrl(meebitId)), priority).then((vrm) => {
-      inflight.delete(meebitId)
-
+    const load = enqueueVrmLoad(
+      () => loadVRM(getMeebitVrmUrl(meebitId)),
+      priority,
+      () => generation === poolGeneration,
+    ).then((vrm) => {
       if (generation !== poolGeneration) {
         VRMUtils.deepDispose(vrm.scene)
         throw new Error('VRM load cancelled by pool reset.')
@@ -124,6 +127,10 @@ async function ensureTemplate(meebitId: number, priority: number): Promise<VRM> 
       templates.set(meebitId, vrm)
       trimTemplateCache()
       return vrm
+    })
+    pending = load.finally(() => {
+      // 失敗も残さない（残すと、同じ Meebit が二度と読み込めなくなる）
+      if (inflight.get(meebitId) === pending) inflight.delete(meebitId)
     })
     inflight.set(meebitId, pending)
   }

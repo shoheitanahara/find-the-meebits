@@ -5,7 +5,10 @@ import {
 } from '../world/plazaGlassWallConfig'
 import {
   BENCH_POSITIONS,
+  RULE_BOARD,
   SCULPTURE_POSITIONS,
+  SIGNBOARD_POSITION,
+  STAGE,
   VRM_SCULPTURE_PLACEMENTS,
 } from '../world/worldLandmarks'
 import {
@@ -143,9 +146,9 @@ function buildMuseumObstacles(): ObstacleBox[] {
     ...VRM_SCULPTURE_PLACEMENTS.map(({ position }) =>
       boxFromCenter(position[0], position[2], 2.8, 2.8, 0.1),
     ),
-    ...splitBoxesFromCenter(-22, 14, 5, 5, 0.1),
-    boxFromCenter(-15, -15, 4.2, 3.2, 0.1),
-    ...splitBoxesFromCenter(52, 7.4, 0.5, 4, 0.1),
+    ...splitBoxesFromCenter(STAGE.z, STAGE.totalWidth, STAGE.depth, STAGE.gap, 0.1),
+    boxFromCenter(SIGNBOARD_POSITION[0], SIGNBOARD_POSITION[2], 4.2, 3.2, 0.1),
+    ...splitBoxesFromCenter(RULE_BOARD.z, RULE_BOARD.gap + RULE_BOARD.panelWidth * 2, 0.5, RULE_BOARD.gap, 0.1),
     // プラザ外周ガラス壁（正面中央の入口・各辺の開口は衝突なし）
     ...getPlazaGlassWallSegments().map((segment) =>
       boxFromCenter(segment.position[0], segment.position[2], segment.size[0], segment.size[2], 0.06),

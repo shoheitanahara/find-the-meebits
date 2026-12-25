@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { PerspectiveCamera } from '@react-three/drei'
 import { ACESFilmicToneMapping } from 'three'
@@ -94,7 +94,10 @@ export function ShootingGalleryApp() {
         }}
         className="absolute inset-0"
       >
-        <ShootingGalleryScene />
+        {/* シーン内の読み込み待ち（フォント・画像）で、画面全体が「読み込み中…」に戻らないようにする */}
+        <Suspense fallback={null}>
+          <ShootingGalleryScene />
+        </Suspense>
       </Canvas>
 
       <TargetPreviewCapture />

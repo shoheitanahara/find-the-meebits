@@ -12,6 +12,13 @@ export const BENCH_POSITIONS = [
   [18, 0.5, -32],
 ] as const satisfies ReadonlyArray<[number, number, number]>
 
+/** 入口の左右の看板。中央 4m は通路 */
+export const RULE_BOARD = { z: 52, panelWidth: 2.2, gap: 4, offsetX: 3.1 } as const
+/** 中央のタイトル壁（通路をはさんで左右 2 台） */
+export const STAGE = { z: -22, totalWidth: 14, depth: 5, gap: 5 } as const
+/** 床の枠線（±17）に足がかからない位置 */
+export const SIGNBOARD_POSITION = [-13, 0, -14] as const
+
 /** Inset from the outer rim so sculptures read as gallery pieces, not perimeter clutter. */
 export const SCULPTURE_POSITIONS = [
   [-36, 0, -38],

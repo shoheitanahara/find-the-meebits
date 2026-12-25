@@ -1,10 +1,21 @@
 import { Text } from '../world/WorldText'
+import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, InstancedMesh, Object3D } from 'three'
+import {
+  AdditiveBlending,
+  BoxGeometry,
+  CanvasTexture,
+  InstancedMesh,
+  MathUtils,
+  type MeshBasicMaterial,
+  Object3D,
+  type PointLight,
+} from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { getBlockTexture } from '../mountain/blockTextures'
 import { applyWorldBoxUv } from '../world/staticGeometry'
 import type { ParkLook } from './parkLook'
+import { parkPlayerWorld } from './parkPlayerWorld'
 import type { ParkGateDef, ParkZoneLayout } from './parkZones'
 import { TiledVoxelMat, VoxelBlockMat } from './VoxelBlockMat'
 import {
@@ -943,6 +954,7 @@ function CardinalFeatures({
 }) {
   return (
     <group>
+      <BridgeLampLights spec={spec} look={look} />
       {(['n', 's', 'e', 'w'] as const).map((side) => {
         const opening = getOpening(spec, side)
         if (!opening) return null
@@ -1043,9 +1055,7 @@ function BridgeGateApproach({
 }
 
 /**
- * 通れる橋のデッキ上ライト（左右の手すりに1つずつ）。
- * 見た目の街灯は左右 2 本だが、点光源はデッキ中央に 1 つだけ（負荷対策）。
- * three.js は点光源の数だけ全ピクセルで光を計算するため、橋 1 つ = 光源 1 つに抑える。
+ * 通れる橋の街灯（左右の手すりに 1 本ずつ）。光そのものは BridgeLampLights が受け持つ。
  */
 function BridgePassageLights({
   look,
@@ -1073,17 +1083,6 @@ function BridgePassageLights({
         : theme === 'culture'
           ? '#6a9ee8'
           : look.lampEmissiveColor
-  const lightColor =
-    theme === 'musicArt'
-      ? '#ff9ae0'
-      : theme === 'astro'
-        ? '#9ae8ff'
-        : theme === 'culture'
-          ? '#a8c8ff'
-          : look.lampPointColor
-  /** 旧: 左右に 1 灯ずつ。中央 1 灯で 2 灯分に近い明るさになるよう強める */
-  const lightIntensity =
-    Math.max(5.5, look.lampLightIntensity * 0.65) * BRIDGE_SINGLE_LIGHT_BOOST
   const emissiveIntensity = Math.max(1.4, look.lampEmissiveIntensity * 0.7)
 
   return (
@@ -1101,23 +1100,168 @@ function BridgePassageLights({
               emissive={emissiveColor}
               emissiveIntensity={emissiveIntensity}
               roughness={0.35}
+              fog={false}
             />
           </mesh>
         </group>
       ))}
-      <pointLight
-        position={[0, 1.35, 0]}
-        color={lightColor}
-        intensity={lightIntensity}
-        distance={12}
-        decay={2}
-      />
     </group>
   )
 }
 
-/** 橋ライトを 2 灯 → 中央 1 灯にした分の明るさ補正 */
-const BRIDGE_SINGLE_LIGHT_BOOST = 1.6
+/** 橋の街灯がともる距離（プレイヤーから橋まで。この間で少しずつ明るくなる） */
+const BRIDGE_LIGHT_FULL = 18
+const BRIDGE_LIGHT_OFF = 26
+
+/** 中心から外へ消えていく光の絵。spots は中心の位置（0〜1）、radius は高さに対する半径 */
+function createGlowTexture(width: number, height: number, spots: [number, number][], radius: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')!
+  for (const [u, v] of spots) {
+    const x = u * width
+    const y = v * height
+    const gradient = context.createRadialGradient(x, y, 0, x, y, radius * height)
+    gradient.addColorStop(0, 'rgba(255,255,255,0.9)')
+    gradient.addColorStop(0.35, 'rgba(255,255,255,0.4)')
+    gradient.addColorStop(1, 'rgba(255,255,255,0)')
+    context.fillStyle = gradient
+    context.fillRect(0, 0, width, height)
+  }
+  return new CanvasTexture(canvas)
+}
+
+let bridgeGlowTextures: { deck: CanvasTexture; halo: CanvasTexture } | null = null
+function getBridgeGlowTextures() {
+  bridgeGlowTextures ??= {
+    deck: createGlowTexture(128, 128, [[0.5, 0], [0.5, 1]], 0.62),
+    halo: createGlowTexture(64, 64, [[0.5, 0.5]], 0.5),
+  }
+  return bridgeGlowTextures
+}
+
+/** 本物の光が当たっていない橋の、床の光だまりの濃さ */
+const BRIDGE_DECK_GLOW = 1
+
+/**
+ * 橋の街灯の光。遠くの橋も道しるべとしてともり続けるように、二段構えにしている。
+ * - 全部の橋: 床の光だまりと電球のにじみ（光源ではない、光って見える板。とても軽い）
+ * - いちばん近い橋: 本物の点光源を左右の街灯に 1 つずつ。合計 2 つを使い回す
+ * three.js は点光源の数だけ全ピクセルで光を計算するため、橋の数だけ増やさない。
+ * 移す瞬間は必ず明るさ 0 なので、切り替わりは見えない。
+ */
+function BridgeLampLights({ spec, look }: { spec: PerimeterSpec; look: ParkLook }) {
+  const refs = [useRef<PointLight>(null), useRef<PointLight>(null)]
+  const deckGlowRefs = useRef<(MeshBasicMaterial | null)[]>([])
+  const textures = getBridgeGlowTextures()
+  const bridges = useMemo(
+    () =>
+      (['n', 's', 'e', 'w'] as const).flatMap((side) => {
+        if (getOpening(spec, side)?.kind !== 'bridge-gate') return []
+        const placement = getBridgePlacement(spec, side)
+        return placement ? [placement] : []
+      }),
+    [spec],
+  )
+  const color =
+    spec.theme === 'musicArt'
+      ? '#ff9ae0'
+      : spec.theme === 'astro'
+        ? '#9ae8ff'
+        : spec.theme === 'culture'
+          ? '#a8c8ff'
+          : look.lampPointColor
+  // 加算合成は白っぽく見えるので、板のほうは色味の濃い発光色を使う
+  const glowColor =
+    spec.theme === 'musicArt'
+      ? '#ff70d8'
+      : spec.theme === 'astro'
+        ? '#5ce0ff'
+        : spec.theme === 'culture'
+          ? '#6a9ee8'
+          : '#ffa040'
+  const intensity = Math.max(5.5, look.lampLightIntensity * 0.65)
+  const railZ = spec.bridgeDeckWidth * 0.52
+
+  useFrame(() => {
+    let nearest = bridges[0]
+    let first = Infinity
+    let second = Infinity
+    for (const bridge of bridges) {
+      const distance = Math.hypot(parkPlayerWorld.x - bridge.x, parkPlayerWorld.z - bridge.z)
+      if (distance < first) {
+        second = first
+        first = distance
+        nearest = bridge
+      } else if (distance < second) {
+        second = distance
+      }
+    }
+    if (!nearest) return
+    const level =
+      (1 - MathUtils.smoothstep(first, BRIDGE_LIGHT_FULL, BRIDGE_LIGHT_OFF)) *
+      MathUtils.smoothstep(second - first, 0, 4)
+    // 本物の光が当たるぶん、床の光だまりは薄くして明るさをそろえる
+    bridges.forEach((bridge, i) => {
+      const material = deckGlowRefs.current[i]
+      if (material) material.opacity = BRIDGE_DECK_GLOW * (bridge === nearest ? 1 - level : 1)
+    })
+    refs.forEach(({ current: light }, i) => {
+      if (!light) return
+      const z = i === 0 ? -railZ : railZ
+      light.position.set(
+        nearest.x + z * Math.sin(nearest.rotationY),
+        1.45,
+        nearest.z + z * Math.cos(nearest.rotationY),
+      )
+      light.intensity = intensity * level
+    })
+  })
+
+  if (bridges.length === 0) return null
+  return (
+    <>
+      {refs.map((ref, i) => (
+        <pointLight key={i} ref={ref} color={color} intensity={0} distance={12} decay={2} />
+      ))}
+      {bridges.map((bridge, i) => (
+        <group key={i} position={[bridge.x, 0, bridge.z]} rotation={[0, bridge.rotationY, 0]}>
+          {/* 橋の床（上面 0.16）から少し浮かせる */}
+          <mesh position={[0, 0.18, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[bridge.length, spec.bridgeDeckWidth * 0.94]} />
+            <meshBasicMaterial
+              ref={(material) => {
+                deckGlowRefs.current[i] = material
+              }}
+              map={textures.deck}
+              color={glowColor}
+              toneMapped={false}
+              transparent
+              opacity={BRIDGE_DECK_GLOW}
+              blending={AdditiveBlending}
+              depthWrite={false}
+              fog={false}
+            />
+          </mesh>
+          {[-railZ, railZ].map((z) => (
+            <sprite key={z} position={[0, 1.22, z]} scale={2.4}>
+              <spriteMaterial
+                map={textures.halo}
+                color={glowColor}
+                toneMapped={false}
+                opacity={0.95}
+                blending={AdditiveBlending}
+                depthWrite={false}
+                fog={false}
+              />
+            </sprite>
+          ))}
+        </group>
+      ))}
+    </>
+  )
+}
 
 function sealedGateCopy(
   side: CardinalSide,

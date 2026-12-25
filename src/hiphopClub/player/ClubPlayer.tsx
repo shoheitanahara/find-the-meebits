@@ -9,6 +9,7 @@ import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { usePlayerStore } from '../../stores/playerStore'
 import { useTouchControlsStore } from '../../stores/touchControlsStore'
 import { playSfx } from '../../ui/sfx'
+import { isConcessionOpen } from '../../concession/concessionStore'
 import { resolveClubMovement } from '../collisions'
 import { CLUB } from '../config'
 import { useClubControlsStore } from '../controlsStore'
@@ -108,7 +109,7 @@ export function ClubPlayer({ enabled }: { enabled: boolean }) {
     }
     if (movement.lengthSq() > 1) movement.normalize()
 
-    const moving = movement.lengthSq() > 0.01
+    const moving = movement.lengthSq() > 0.01 && !isConcessionOpen()
     const lookYaw = lookYawRef.current
     const forwardX = -Math.sin(lookYaw)
     const forwardZ = -Math.cos(lookYaw)
