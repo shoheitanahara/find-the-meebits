@@ -1,37 +1,9 @@
 import { Text } from '../world/WorldText'
-import { useLayoutEffect, useMemo, useRef } from 'react'
-import { InstancedMesh, Object3D } from 'three'
-import { PARK_GROUND_Z, type ParkGateDef } from './parkZones'
-import {
-  blockKindFromTint,
-  createBlockMaterial,
-  VoxelBlockMat,
-  type BlockKind,
-} from './VoxelBlockMat'
-
-const MOSS = '#6a7a58'
-const MOSS_DARK = '#556348'
-const STONE = '#7a7e78'
-const STONE_LIGHT = '#8d918a'
-const GRAVEL = '#6b6f68'
-const DIRT = '#8b6914'
-const DIRT_DARK = '#6e5210'
-const SNOW = '#e8eef4'
-const SNOW_BLUE = '#d5dee8'
-const ACCENT = '#c4a060'
-const GOLD = '#c9a24a'
-
-/** マイクラ調の基本ボクセル辺長 */
-const VOX = 0.5
-
-const scratch = new Object3D()
-
-type VoxelCell = {
-  x: number
-  y: number
-  z: number
-  color: string
-}
+import { useRef } from 'react'
+import { Object3D } from 'three'
+import { PARK_GROUND_Z, type ParkGateDef, type ParkZoneId } from './parkZones'
+import { ZONE_GATE_PILLAR_OUTER } from './parkPerimeterSpec'
+import { VoxelBlockMat } from './VoxelBlockMat'
 
 /**
  * 看板を裏返す（ローカル +X 向きにする）か。
@@ -51,7 +23,36 @@ export function shouldFlipGateSign(gate: Pick<ParkGateDef, 'x' | 'z' | 'yaw'>) {
   return faceX * wantX + faceZ * wantZ < 0
 }
 
-/** ゾーン間ゲート（門柱＋アーチ＋看板） */
+/**
+ * 行き先ごとの色。形はどのゲートも同じで、色で行き先を見分ける。
+ * パークの建物と同じく、飾りは付けず、光も控えめにする。
+ */
+const GATE_LOOK: Record<ParkZoneId, { frame: string; base: string; accent: string; panel: string; text: string }> = {
+  plaza: { frame: '#e6ddcc', base: '#b5aa97', accent: '#c9a24a', panel: '#2a2722', text: '#f5ecd8' },
+  mountain: { frame: '#5d636a', base: '#42474d', accent: '#86b9a0', panel: '#1f2428', text: '#eef3f6' },
+  culture: { frame: '#ece3d4', base: '#c6b59e', accent: '#c8553d', panel: '#2b2321', text: '#f6eee4' },
+  sea: { frame: '#f2f4f3', base: '#cbd5d7', accent: '#2fa3b2', panel: '#16323a', text: '#eef8f9' },
+  astro: { frame: '#2e323a', base: '#1e2127', accent: '#6cc4f5', panel: '#0f1218', text: '#e6f4ff' },
+  musicArt: { frame: '#2b2731', base: '#1c1920', accent: '#dc6a9c', panel: '#121016', text: '#f7e9f0' },
+  jungle: { frame: '#5c4834', base: '#3e3024', accent: '#8dbf55', panel: '#1f1a14', text: '#eef3e2' },
+}
+
+/** 門の寸法 */
+const GATE = {
+  pillar: 0.5,
+  height: 4.0,
+  beamH: 0.42,
+  beamDepth: 0.62,
+  panelH: 0.92,
+  plinthH: 0.28,
+}
+
+/**
+ * ゾーン間ゲート。2 本の柱と梁、梁の正面に行き先のパネル。
+ * 柱の内側と梁の下に、行き先の色の細い帯（夜はほんのり光る）。
+ * 足もとには、門の下を横切る行き先の色の線。
+ * 形は左右（ローカル ±X）対称なので、どちらから近づいても同じに見える。
+ */
 export function ParkZoneGate({
   gate,
   locale,
@@ -60,489 +61,78 @@ export function ParkZoneGate({
   locale: 'en' | 'ja'
 }) {
   const yaw = gate.yaw ?? 0
+  const look = GATE_LOOK[gate.targetZone]
+  // 柱の外側の端 = 開口の半幅 + ZONE_GATE_PILLAR_OUTER（外周の壁はここに突き当たる）
+  const pillarZ = gate.halfWidth + ZONE_GATE_PILLAR_OUTER - GATE.pillar / 2
+  const span = pillarZ * 2 + GATE.pillar
+  const beamY = GATE.height - GATE.beamH / 2
+  // 看板は読ませたい側へ（東西＝エリアの内側、手前・奥＝カメラ側）
+  const flip = shouldFlipGateSign(gate)
+  const signSide = flip ? 1 : -1
+  const signRotationY = flip ? Math.PI / 2 : -Math.PI / 2
 
   return (
     <group position={[gate.x, 0, gate.z]} rotation={[0, yaw, 0]}>
-      {gate.theme === 'mountain' ? (
-        <MountainPortalGate gate={gate} locale={locale} />
-      ) : gate.theme === 'culture' ? (
-        <CulturePortalGate gate={gate} locale={locale} />
-      ) : gate.theme === 'sea' ? (
-        <SeaPortalGate gate={gate} locale={locale} />
-      ) : gate.theme === 'astro' ? (
-        <AstroPortalGate gate={gate} locale={locale} />
-      ) : gate.theme === 'musicArt' ? (
-        <MusicArtPortalGate gate={gate} locale={locale} />
-      ) : (
-        <PlazaReturnGate gate={gate} locale={locale} />
-      )}
-    </group>
-  )
-}
-
-/**
- * プラザ側：マウンテンへの入口。
- * 単位ボクセルの積み上げ＋斜め向きで、入口だと直感できる。
- */
-function MountainPortalGate({
-  gate,
-  locale,
-}: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
-}) {
-  // ローカル −X = 広場（接近）側、+X = エリア側
-  const faceSign = -1
-  const corridorHalf = gate.halfWidth * 0.52
-  const rockZ = gate.halfWidth * 0.98
-  const flipSign = shouldFlipGateSign(gate)
-  const signFaceSign = flipSign ? -faceSign : faceSign
-  const signRotationY = flipSign ? Math.PI / 2 : -Math.PI / 2
-
-  return (
-    <group>
-      <ApproachPath faceSign={faceSign} length={1.1} width={corridorHalf * 2.05} />
-
-      {/* 左右のボクセル岩塔 */}
-      <VoxelRockTower position={[0.2 * faceSign, 0, -rockZ]} mirror={-1} />
-      <VoxelRockTower position={[0.2 * faceSign, 0, rockZ]} mirror={1} />
-
-      {/* アーチ梁（単位ボクセル） */}
-      <VoxelArch halfSpan={gate.halfWidth * 0.72} height={3.35} />
-
-      {/* 通路の先が見通せるよう、門の中に膜（半透明の板）は張らない */}
-      <pointLight
-        position={[faceSign * 0.7, 2.1, 0]}
-        color="#ffe2a8"
-        intensity={1.4}
-        distance={9}
-        decay={2}
-      />
-
-      {/* Astro帰還門は本体だけ反転し、既存看板のワールド向き・位置を維持する。 */}
-      <group position={[signFaceSign * 0.55, 0, 0]} rotation={[0, signRotationY, 0]}>
-        <mesh position={[0, 5.15, 0]} castShadow>
-          <boxGeometry args={[3.5, 0.95, 0.14]} />
-          <meshStandardMaterial color="#1a1510" roughness={0.72} />
-        </mesh>
-        <mesh position={[0, 5.15, 0.09]}>
-          <boxGeometry args={[3.25, 0.75, 0.04]} />
-          <meshStandardMaterial color={GOLD} emissive={GOLD} emissiveIntensity={0.14} roughness={0.5} />
-        </mesh>
-        <Text position={[0, 5.28, 0.14]} fontSize={0.26} color="#1a1208" anchorX="center" anchorY="middle">
-          {gate.label[locale]}
-        </Text>
-        <Text position={[0, 4.98, 0.14]} fontSize={0.16} color="#3a2a10" anchorX="center" anchorY="middle">
-          {gate.subtitle[locale]}
-        </Text>
-      </group>
-
-      {/* 背後の尾根シルエット（エリア側）。通路の幅だけ谷にして先を見通せるようにする */}
-      <VoxelRidge position={[-faceSign * 1.35, 0, 0]} gapHalf={corridorHalf + 0.15} />
-    </group>
-  )
-}
-
-/** 単位ボクセルの山塔（段差・欠け・色むら） */
-function VoxelRockTower({
-  position,
-  mirror,
-}: {
-  position: [number, number, number]
-  mirror: -1 | 1
-}) {
-  const cells = buildRockTowerCells(mirror)
-  return (
-    <group position={position}>
-      <VoxelMesh cells={cells} />
-    </group>
-  )
-}
-
-function buildRockTowerCells(mirror: -1 | 1): VoxelCell[] {
-  const cells: VoxelCell[] = []
-  const push = (ix: number, iy: number, iz: number, color: string) => {
-    cells.push({
-      x: (ix + 0.5) * VOX * mirror,
-      y: (iy + 0.5) * VOX,
-      z: (iz + 0.5) * VOX,
-      color,
-    })
-  }
-
-  // 層ごとの占有（粗いグリッド）。上が細い山型。
-  const layers: Array<{ y: number; footprint: Array<[number, number, string]> }> = [
-    {
-      y: 0,
-      footprint: [
-        [-2, -2, DIRT], [-2, -1, DIRT_DARK], [-2, 0, DIRT], [-2, 1, DIRT],
-        [-1, -2, DIRT], [-1, -1, DIRT], [-1, 0, DIRT_DARK], [-1, 1, DIRT], [-1, 2, GRAVEL],
-        [0, -2, DIRT_DARK], [0, -1, DIRT], [0, 0, DIRT], [0, 1, DIRT], [0, 2, DIRT],
-        [1, -1, DIRT], [1, 0, DIRT_DARK], [1, 1, DIRT], [1, 2, DIRT],
-        [2, 0, GRAVEL], [2, 1, DIRT],
-      ],
-    },
-    {
-      y: 1,
-      footprint: [
-        [-2, -1, MOSS_DARK], [-2, 0, MOSS], [-2, 1, MOSS],
-        [-1, -2, MOSS], [-1, -1, MOSS], [-1, 0, MOSS_DARK], [-1, 1, MOSS], [-1, 2, MOSS],
-        [0, -2, MOSS_DARK], [0, -1, MOSS], [0, 0, MOSS], [0, 1, MOSS_DARK], [0, 2, GRAVEL],
-        [1, -1, MOSS], [1, 0, MOSS], [1, 1, MOSS], [1, 2, MOSS_DARK],
-        [2, 0, MOSS], [2, 1, MOSS],
-      ],
-    },
-    {
-      y: 2,
-      footprint: [
-        [-2, -1, MOSS], [-2, 0, STONE], [-2, 1, MOSS_DARK],
-        [-1, -1, STONE], [-1, 0, MOSS], [-1, 1, STONE], [-1, 2, MOSS],
-        [0, -1, MOSS_DARK], [0, 0, STONE], [0, 1, MOSS], [0, 2, STONE],
-        [1, -1, STONE], [1, 0, MOSS], [1, 1, STONE_LIGHT],
-        [2, 0, MOSS_DARK], [2, 1, STONE],
-      ],
-    },
-    {
-      y: 3,
-      footprint: [
-        [-1, -1, STONE], [-1, 0, STONE_LIGHT], [-1, 1, STONE],
-        [0, -1, GRAVEL], [0, 0, STONE], [0, 1, STONE], [0, 2, STONE],
-        [1, 0, STONE], [1, 1, GRAVEL], [1, 2, STONE_LIGHT],
-        [2, 1, STONE],
-      ],
-    },
-    {
-      y: 4,
-      footprint: [
-        [-1, 0, STONE], [-1, 1, STONE_LIGHT],
-        [0, 0, STONE], [0, 1, STONE], [0, 2, GRAVEL],
-        [1, 0, STONE_LIGHT], [1, 1, STONE],
-      ],
-    },
-    {
-      y: 5,
-      footprint: [
-        [-1, 0, STONE],
-        [0, 0, STONE_LIGHT], [0, 1, STONE],
-        [1, 1, STONE],
-      ],
-    },
-    {
-      y: 6,
-      footprint: [
-        [0, 0, SNOW], [0, 1, SNOW_BLUE],
-        [1, 0, SNOW],
-      ],
-    },
-    {
-      y: 7,
-      footprint: [[0, 0, SNOW], [0, 1, SNOW]],
-    },
-  ]
-
-  for (const layer of layers) {
-    for (const [ix, iz, color] of layer.footprint) {
-      push(ix, layer.y, iz, color)
-    }
-  }
-
-  // 脇の小岩（足元のボリューム）
-  const rubble: Array<[number, number, number, string]> = [
-    [3, 0, 0, STONE],
-    [3, 0, 1, GRAVEL],
-    [3, 1, 0, STONE_LIGHT],
-    [2, 0, -2, DIRT],
-    [2, 1, -2, STONE],
-    [-3, 0, 1, GRAVEL],
-    [-3, 0, 0, STONE],
-    [-3, 1, 1, MOSS_DARK],
-  ]
-  for (const [ix, iy, iz, color] of rubble) {
-    push(ix, iy, iz, color)
-  }
-
-  return cells
-}
-
-function VoxelArch({ halfSpan, height }: { halfSpan: number; height: number }) {
-  const cells: VoxelCell[] = []
-  const zCount = Math.max(3, Math.round((halfSpan * 2) / VOX))
-  const baseY = Math.round(height / VOX)
-  const colors = [STONE, STONE_LIGHT, GRAVEL, MOSS_DARK]
-
-  for (let iz = -Math.floor(zCount / 2); iz <= Math.floor(zCount / 2); iz++) {
-    const color = colors[(iz + 20) % colors.length]
-    cells.push({
-      x: 0,
-      y: (baseY + 0.5) * VOX,
-      z: (iz + 0.5) * VOX,
-      color,
-    })
-    cells.push({
-      x: VOX * (iz % 2 === 0 ? 0.15 : -0.1),
-      y: (baseY + 1.5) * VOX,
-      z: (iz + 0.5) * VOX,
-      color: iz % 3 === 0 ? MOSS : STONE,
-    })
-  }
-
-  // アーチ上の雪帽
-  for (let iz = -1; iz <= 1; iz++) {
-    cells.push({
-      x: 0,
-      y: (baseY + 2.5) * VOX,
-      z: (iz + 0.5) * VOX,
-      color: iz === 0 ? SNOW : SNOW_BLUE,
-    })
-  }
-
-  return <VoxelMesh cells={cells} />
-}
-
-/**
- * 門の背後の尾根。gapHalf（m）より内側は空けて、通路の先が見える谷間にする。
- * 谷の縁がいちばん高く、外へ行くほど低くなる。
- */
-function VoxelRidge({
-  position,
-  gapHalf,
-}: {
-  position: [number, number, number]
-  gapHalf: number
-}) {
-  const cells: VoxelCell[] = []
-  const push = (ix: number, iy: number, iz: number, color: string) => {
-    cells.push({
-      x: (ix + 0.5) * VOX,
-      y: (iy + 0.5) * VOX,
-      z: (iz + 0.5) * VOX,
-      color,
-    })
-  }
-
-  for (let iz = -6; iz <= 5; iz++) {
-    const z = Math.abs((iz + 0.5) * VOX)
-    if (z < gapHalf) continue
-    const fromGap = z - gapHalf
-    const peak = 4 + (fromGap < 0.5 ? 2 : fromGap < 1.0 ? 1 : 0)
-    for (let iy = 0; iy < peak; iy++) {
-      const color =
-        iy >= peak - 1 ? SNOW : iy >= peak - 2 ? STONE_LIGHT : iy < 2 ? DIRT_DARK : STONE
-      push(0, iy, iz, color)
-      // 谷の縁ほど厚く
-      if (fromGap < 1.0 && iy < peak - 1) {
-        push(1, iy, iz, iy < 2 ? DIRT : GRAVEL)
-      }
-      if (fromGap < 0.5 && iy < 3) {
-        push(-1, iy, iz, MOSS_DARK)
-      }
-    }
-  }
-
-  return (
-    <group position={position}>
-      <VoxelMesh cells={cells} />
-    </group>
-  )
-}
-
-function VoxelMesh({ cells }: { cells: VoxelCell[] }) {
-  const batches = useMemo(() => {
-    const byKind = new Map<BlockKind, VoxelCell[]>()
-    for (const cell of cells) {
-      const kind = blockKindFromTint(cell.color)
-      const list = byKind.get(kind) ?? []
-      list.push(cell)
-      byKind.set(kind, list)
-    }
-    return [...byKind.entries()].map(([kind, group]) => ({ kind, cells: group }))
-  }, [cells])
-
-  return (
-    <group>
-      {batches.map((batch) => (
-        <VoxelKindBatch key={batch.kind} kind={batch.kind} cells={batch.cells} scale={VOX * 0.98} />
-      ))}
-    </group>
-  )
-}
-
-function VoxelKindBatch({
-  kind,
-  cells,
-  scale,
-  thinY,
-}: {
-  kind: BlockKind
-  cells: VoxelCell[]
-  scale: number
-  thinY?: number
-}) {
-  const meshRef = useRef<InstancedMesh>(null)
-  const material = useMemo(() => {
-    if (kind === 'grass') return createBlockMaterial('grass', 'top')
-    return createBlockMaterial(kind)
-  }, [kind])
-
-  useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    const sy = thinY ?? scale
-    cells.forEach((cell, index) => {
-      scratch.position.set(cell.x, cell.y, cell.z)
-      scratch.scale.set(scale, sy, scale)
-      scratch.updateMatrix()
-      mesh.setMatrixAt(index, scratch.matrix)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [cells, scale, thinY])
-
-  if (cells.length === 0) return null
-
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, cells.length]} castShadow receiveShadow>
-      <boxGeometry args={[1, 1, 1]} />
-      <primitive object={material} attach="material" />
-    </instancedMesh>
-  )
-}
-
-function ApproachPath({
-  faceSign,
-  length,
-  width,
-}: {
-  faceSign: number
-  length: number
-  width: number
-}) {
-  const batches = useMemo(() => {
-    const tilesX = Math.round(length / VOX)
-    const tilesZ = Math.max(3, Math.round(width / VOX))
-    const cells: VoxelCell[] = []
-
-    for (let ix = 0; ix < tilesX; ix++) {
-      for (let iz = -Math.floor(tilesZ / 2); iz <= Math.floor(tilesZ / 2); iz++) {
-        const checker = (ix + iz + 20) % 2 === 0
-        cells.push({
-          x: faceSign * (0.4 + (ix + 0.5) * VOX),
-          y: VOX * 0.12,
-          z: (iz + 0.5) * VOX * 0.92,
-          color: checker ? '#7a7264' : '#635c50',
-        })
-      }
-    }
-
-    const byKind = new Map<BlockKind, VoxelCell[]>()
-    for (const cell of cells) {
-      const kind = blockKindFromTint(cell.color)
-      const list = byKind.get(kind) ?? []
-      list.push(cell)
-      byKind.set(kind, list)
-    }
-    return [...byKind.entries()].map(([kind, group]) => ({ kind, cells: group }))
-  }, [faceSign, length, width])
-
-  return (
-    <group>
-      {batches.map((batch) => (
-        <VoxelKindBatch
-          key={batch.kind}
-          kind={batch.kind}
-          cells={batch.cells}
-          scale={VOX * 0.96}
-          thinY={VOX * 0.22}
-        />
-      ))}
-    </group>
-  )
-}
-
-/** プラザ側：カルチャーエリアへの入口（ギャラリーアーチ） */
-function CulturePortalGate({
-  gate,
-  locale,
-}: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
-}) {
-  const faceSign = -1
-  // 看板の向きは門の位置と yaw から自動で決める
-  const flipSign = shouldFlipGateSign(gate)
-  const signFaceSign = flipSign ? -faceSign : faceSign
-  const signRotationY = flipSign ? Math.PI / 2 : -Math.PI / 2
-  const pillarZ = gate.halfWidth * 0.88
-  const accent = '#6a9ee8'
-  const marble = '#2a4068'
-  const marbleDark = '#152038'
-  const highlight = '#8eb4e8'
-
-  return (
-    <group>
-      <ApproachPath faceSign={faceSign} length={1.05} width={gate.halfWidth * 1.0} />
-
-      {[-pillarZ, pillarZ].map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.7, 3.7, 0.7]} />
-            <meshStandardMaterial color={marbleDark} roughness={0.55} metalness={0.12} />
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0, 0, side * pillarZ]}>
+          {/* 台座 */}
+          <mesh position={[0, GATE.plinthH / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[GATE.pillar + 0.22, GATE.plinthH, GATE.pillar + 0.22]} />
+            <meshStandardMaterial color={look.base} roughness={0.85} />
           </mesh>
-          <mesh position={[0, 0.12, faceSign * 0.08]} castShadow>
-            <boxGeometry args={[0.92, 0.24, 0.92]} />
-            <meshStandardMaterial color={marble} roughness={0.45} />
+          {/* 柱 */}
+          <mesh position={[0, GATE.height / 2, 0]} castShadow receiveShadow>
+            <boxGeometry args={[GATE.pillar, GATE.height, GATE.pillar]} />
+            <meshStandardMaterial color={look.frame} roughness={0.7} metalness={0.05} />
           </mesh>
-          <mesh position={[0, 3.85, 0]} castShadow>
-            <boxGeometry args={[0.88, 0.28, 0.88]} />
-            <meshStandardMaterial color={highlight} metalness={0.45} roughness={0.35} />
-          </mesh>
-          <mesh position={[0, 4.25, 0]} castShadow>
-            <sphereGeometry args={[0.18, 12, 12]} />
-            <meshStandardMaterial
-              color={accent}
-              emissive={accent}
-              emissiveIntensity={0.55}
-              roughness={0.35}
-            />
+          {/* 柱の内側の細い帯（通路に向いた面） */}
+          <mesh position={[0, GATE.plinthH + (GATE.height - GATE.beamH - GATE.plinthH) / 2, -side * (GATE.pillar / 2 + 0.006)]}>
+            <boxGeometry args={[0.18, GATE.height - GATE.beamH - GATE.plinthH - 0.3, 0.012]} />
+            <meshStandardMaterial color={look.accent} emissive={look.accent} emissiveIntensity={0.3} roughness={0.5} />
           </mesh>
         </group>
       ))}
 
-      {/* アーチ梁 */}
-      <mesh position={[0, 3.55, 0]} castShadow>
-        <boxGeometry args={[0.5, 0.38, gate.halfWidth * 2.05]} />
-        <meshStandardMaterial color="#0c1528" roughness={0.7} />
+      {/* 梁 */}
+      <mesh position={[0, beamY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[GATE.beamDepth, GATE.beamH, span]} />
+        <meshStandardMaterial color={look.frame} roughness={0.7} metalness={0.05} />
       </mesh>
-      <mesh position={[0, 3.82, 0]} castShadow>
-        <boxGeometry args={[0.36, 0.16, gate.halfWidth * 1.9]} />
-        <meshStandardMaterial color={highlight} metalness={0.4} roughness={0.38} />
+      {/* 梁の上の縁（行き先の色の細い線） */}
+      <mesh position={[0, GATE.height + 0.02, 0]} castShadow>
+        <boxGeometry args={[GATE.beamDepth + 0.04, 0.04, span + 0.04]} />
+        <meshStandardMaterial color={look.accent} roughness={0.6} />
+      </mesh>
+      {/* 梁の下の細い帯 */}
+      <mesh position={[0, GATE.height - GATE.beamH - 0.006, 0]}>
+        <boxGeometry args={[0.22, 0.012, pillarZ * 2 - GATE.pillar]} />
+        <meshStandardMaterial color={look.accent} emissive={look.accent} emissiveIntensity={0.3} roughness={0.5} />
       </mesh>
 
-      {/* ソフトなポータル光 */}
-      <mesh position={[0, 1.75, 0]}>
-        <boxGeometry args={[0.1, 3.2, gate.halfWidth * 1.5]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.5}
-          transparent
-          opacity={0.28}
-        />
+      {/* 足もとの線（門の真下を横切る） */}
+      <mesh position={[0, 0.02, 0]} receiveShadow>
+        <boxGeometry args={[0.16, 0.03, pillarZ * 2 - GATE.pillar]} />
+        <meshStandardMaterial color={look.accent} roughness={0.7} />
       </mesh>
-      <pointLight
-        position={[faceSign * 0.7, 2.2, 0]}
-        color="#a8c8f0"
-        intensity={1.55}
-        distance={10}
-        decay={2}
-      />
 
-      {/* 看板：通常は −X（接近側）。一部門は +X（エリア内側からの接近）向き */}
-      <group position={[signFaceSign * 0.45, 0, 0]} rotation={[0, signRotationY, 0]}>
-        <Text position={[0, 4.85, 0]} fontSize={0.24} color="#e8f0ff" anchorX="center" anchorY="middle">
+      {/* 行き先らしい飾り（梁の上） */}
+      <GateCrest zone={gate.targetZone} look={look} pillarZ={pillarZ} span={span} />
+
+      {/* 行き先のパネル（梁の正面） */}
+      <group position={[signSide * (GATE.beamDepth / 2 + 0.03), beamY, 0]} rotation={[0, signRotationY, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[Math.min(span - 0.6, 3.6), GATE.panelH, 0.06]} />
+          <meshStandardMaterial color={look.panel} roughness={0.6} />
+        </mesh>
+        {/* パネルの下の行き先の色の線 */}
+        <mesh position={[0, -GATE.panelH / 2 + 0.06, 0.035]}>
+          <boxGeometry args={[Math.min(span - 0.6, 3.6) - 0.24, 0.035, 0.01]} />
+          <meshStandardMaterial color={look.accent} emissive={look.accent} emissiveIntensity={0.25} roughness={0.5} />
+        </mesh>
+        <Text position={[0, 0.13, 0.04]} fontSize={0.28} color={look.text} anchorX="center" anchorY="middle" letterSpacing={0.04}>
           {gate.label[locale]}
         </Text>
-        <Text position={[0, 4.45, 0]} fontSize={0.15} color={highlight} anchorX="center" anchorY="middle">
+        <Text position={[0, -0.17, 0.04]} fontSize={0.14} color={look.accent} anchorX="center" anchorY="middle" letterSpacing={0.06}>
           {gate.subtitle[locale]}
         </Text>
       </group>
@@ -550,372 +140,189 @@ function CulturePortalGate({
   )
 }
 
-/** プラザ側：シーエリアへの入口（木の桟橋門） */
-function SeaPortalGate({
-  gate,
-  locale,
+type GateLook = (typeof GATE_LOOK)[ParkZoneId]
+
+/** 梁の上の飾り。行き先ごとに 1 つだけ、控えめな大きさで */
+function GateCrest({
+  zone,
+  look,
+  pillarZ,
+  span,
 }: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
+  zone: ParkZoneId
+  look: GateLook
+  pillarZ: number
+  span: number
 }) {
-  const faceSign = -1
-  const pillarZ = gate.halfWidth * 0.88
-  const wood = '#8a6a48'
-  const woodDark = '#5a4030'
-  const sand = '#d2b48c'
-  const accent = '#f0c878'
-  const foam = '#a8d8e8'
-
-  return (
-    <group>
-      <ApproachPath faceSign={faceSign} length={1.05} width={gate.halfWidth * 1.0} />
-
-      {[-pillarZ, pillarZ].map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[0, 1.7, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.6, 3.4, 0.6]} />
-            <meshStandardMaterial color={woodDark} roughness={0.85} />
-          </mesh>
-          <mesh position={[0, 0.12, faceSign * 0.08]} castShadow>
-            <boxGeometry args={[0.85, 0.24, 0.85]} />
-            <meshStandardMaterial color={sand} roughness={0.9} />
-          </mesh>
-          <mesh position={[0, 3.55, 0]} castShadow>
-            <boxGeometry args={[0.78, 0.28, 0.78]} />
-            <meshStandardMaterial color={wood} roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 3.95, 0]} castShadow>
-            <sphereGeometry args={[0.16, 10, 10]} />
-            <meshStandardMaterial color={foam} emissive={foam} emissiveIntensity={0.35} roughness={0.4} />
-          </mesh>
-        </group>
-      ))}
-
-      <mesh position={[0, 3.4, 0]} castShadow>
-        <boxGeometry args={[0.45, 0.32, gate.halfWidth * 2.05]} />
-        <meshStandardMaterial color={woodDark} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 3.65, 0]} castShadow>
-        <boxGeometry args={[0.32, 0.14, gate.halfWidth * 1.9]} />
-        <meshStandardMaterial color={accent} metalness={0.25} roughness={0.45} />
-      </mesh>
-
-      <mesh position={[0, 1.7, 0]}>
-        <boxGeometry args={[0.1, 3.1, gate.halfWidth * 1.45]} />
-        <meshStandardMaterial
-          color={foam}
-          emissive={foam}
-          emissiveIntensity={0.4}
-          transparent
-          opacity={0.26}
-        />
-      </mesh>
-      <pointLight
-        position={[faceSign * 0.7, 2.1, 0]}
-        color="#c8e8f8"
-        intensity={1.35}
-        distance={10}
-        decay={2}
-      />
-
-      <group position={[faceSign * 0.45, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <Text position={[0, 4.25, 0]} fontSize={0.24} color="#f5e6c8" anchorX="center" anchorY="middle">
-          {gate.label[locale]}
-        </Text>
-        <Text position={[0, 3.9, 0]} fontSize={0.15} color={accent} anchorX="center" anchorY="middle">
-          {gate.subtitle[locale]}
-        </Text>
-      </group>
-    </group>
+  const top = GATE.height + 0.04
+  const mat = (color: string, extra?: { emissive?: boolean; metal?: number }) => (
+    <meshStandardMaterial
+      color={color}
+      roughness={0.6}
+      metalness={extra?.metal ?? 0.05}
+      emissive={extra?.emissive ? color : '#000000'}
+      emissiveIntensity={extra?.emissive ? 0.25 : 0}
+    />
   )
-}
 
-/** Astro エリアへの入口（エアロック風ポータル） */
-function AstroPortalGate({
-  gate,
-  locale,
-}: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
-}) {
-  const faceSign = -1
-  const pillarZ = gate.halfWidth * 0.88
-  const accent = '#5ce0ff'
-  const purple = '#a878ff'
-  const hull = '#1a2234'
-  const hullDark = '#0e1422'
-  const panel = '#2a3448'
+  if (zone === 'plaza') {
+    // 柱の上に金の四角い頭（広場の門柱らしく）
+    return (
+      <group>
+        {[-1, 1].map((side) => (
+          <group key={side} position={[0, top, side * pillarZ]}>
+            <mesh position={[0, 0.14, 0]} castShadow>
+              <boxGeometry args={[0.56, 0.28, 0.56]} />
+              {mat(look.frame)}
+            </mesh>
+            <mesh position={[0, 0.4, 0]} castShadow>
+              <boxGeometry args={[0.3, 0.24, 0.3]} />
+              {mat(look.accent, { metal: 0.45 })}
+            </mesh>
+          </group>
+        ))}
+      </group>
+    )
+  }
 
+  if (zone === 'mountain') {
+    // 中央に小さな雪山（ボクセルの段）
+    const s = 0.34
+    const rows: Array<{ y: number; zs: number[] }> = [
+      { y: 0, zs: [-2, -1, 0, 1, 2] },
+      { y: 1, zs: [-1, 0, 1] },
+      { y: 2, zs: [0] },
+    ]
+    return (
+      <group position={[0, top, 0]}>
+        {rows.map((row) =>
+          row.zs.map((z) => {
+            const snowy = row.y === 2 || (row.y === 1 && z === 0)
+            return (
+              <mesh key={`${row.y}-${z}`} position={[0, s / 2 + row.y * s, z * s]} castShadow>
+                <boxGeometry args={[s, s, s]} />
+                {mat(snowy ? '#eef2f5' : row.y === 0 ? look.base : look.frame)}
+              </mesh>
+            )
+          }),
+        )}
+      </group>
+    )
+  }
+
+  if (zone === 'culture') {
+    // ギャラリーの破風（段になった低い三角）
+    const tiers = [0.9, 0.62, 0.34]
+    return (
+      <group position={[0, top, 0]}>
+        {tiers.map((w, i) => (
+          <mesh key={i} position={[0, 0.08 + i * 0.16, 0]} castShadow>
+            <boxGeometry args={[0.5 - i * 0.06, 0.16, span * w]} />
+            {mat(i === tiers.length - 1 ? look.accent : look.frame)}
+          </mesh>
+        ))}
+      </group>
+    )
+  }
+
+  if (zone === 'sea') {
+    // 波の列（ボクセルの高さを波打たせ、てっぺんは白い波頭）
+    const n = 9
+    const w = (span * 0.84) / n
+    return (
+      <group position={[0, top, 0]}>
+        {Array.from({ length: n }, (_, i) => {
+          const z = -span * 0.42 + w * (i + 0.5)
+          const h = 0.14 + (Math.sin(i * 1.1) * 0.5 + 0.5) * 0.24
+          return (
+            <group key={i} position={[0, 0, z]}>
+              <mesh position={[0, h / 2, 0]} castShadow>
+                <boxGeometry args={[0.36, h, w * 0.94]} />
+                {mat(look.accent)}
+              </mesh>
+              <mesh position={[0, h + 0.04, 0]}>
+                <boxGeometry args={[0.36, 0.08, w * 0.94]} />
+                {mat('#f4f8f8')}
+              </mesh>
+            </group>
+          )
+        })}
+      </group>
+    )
+  }
+
+  if (zone === 'astro') {
+    // 輪のある惑星
+    return (
+      <group position={[0, top + 0.5, 0]}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.36, 20, 14]} />
+          {mat(look.frame, { metal: 0.3 })}
+        </mesh>
+        <mesh rotation={[Math.PI / 2 - 0.35, 0, 0.25]}>
+          <torusGeometry args={[0.56, 0.035, 8, 40]} />
+          {mat(look.accent, { emissive: true })}
+        </mesh>
+        <mesh position={[0, -0.36, 0]}>
+          <cylinderGeometry args={[0.05, 0.08, 0.2, 8]} />
+          {mat(look.base)}
+        </mesh>
+      </group>
+    )
+  }
+
+  if (zone === 'musicArt') {
+    // 鍵盤（白鍵の上に黒鍵）
+    const white = 12
+    const w = (span * 0.78) / white
+    const blackAt = [0, 1, 3, 4, 5, 7, 8, 10]
+    return (
+      <group position={[0, top, 0]}>
+        {Array.from({ length: white }, (_, i) => (
+          <mesh key={`w${i}`} position={[0, 0.07, -span * 0.39 + w * (i + 0.5)]} castShadow>
+            <boxGeometry args={[0.42, 0.14, w * 0.9]} />
+            {mat('#f3f0ea')}
+          </mesh>
+        ))}
+        {blackAt.map((i) => (
+          <mesh key={`b${i}`} position={[0.06, 0.18, -span * 0.39 + w * (i + 1)]} castShadow>
+            <boxGeometry args={[0.28, 0.1, w * 0.55]} />
+            {mat('#16131a')}
+          </mesh>
+        ))}
+        <mesh position={[0, 0.005, 0]}>
+          <boxGeometry args={[0.46, 0.01, span * 0.8]} />
+          {mat(look.accent, { emissive: true })}
+        </mesh>
+      </group>
+    )
+  }
+
+  // jungle: 柱の上の葉と、梁から下がる短いつる
+  const leaf = '#5f9a3a'
+  const leafDark = '#467a2b'
   return (
     <group>
-      <ApproachPath faceSign={faceSign} length={1.05} width={gate.halfWidth * 1.05} />
-
-      {[-pillarZ, pillarZ].map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[0, 1.9, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.68, 3.8, 0.68]} />
-            <meshStandardMaterial color={hullDark} roughness={0.42} metalness={0.62} />
-          </mesh>
-          <mesh position={[0, 0.14, faceSign * 0.06]} castShadow>
-            <boxGeometry args={[0.9, 0.28, 0.9]} />
-            <meshStandardMaterial color={panel} roughness={0.4} metalness={0.55} />
-          </mesh>
-          <mesh position={[0, 3.95, 0]} castShadow>
-            <boxGeometry args={[0.82, 0.24, 0.82]} />
-            <meshStandardMaterial
-              color={accent}
-              emissive={accent}
-              emissiveIntensity={0.4}
-              metalness={0.55}
-              roughness={0.32}
-            />
-          </mesh>
-          <mesh position={[0, 4.35, 0]} castShadow>
-            <sphereGeometry args={[0.16, 12, 12]} />
-            <meshStandardMaterial
-              color={purple}
-              emissive={purple}
-              emissiveIntensity={0.75}
-              roughness={0.3}
-            />
-          </mesh>
+      {[-1, 1].map((side) => (
+        <group key={side} position={[0, top, side * pillarZ]}>
+          {[
+            [0, 0.18, 0, 0.5, leaf],
+            [0.18, 0.12, side * -0.22, 0.34, leafDark],
+            [-0.16, 0.36, side * 0.12, 0.3, leaf],
+          ].map(([x, y, z, size, color], i) => (
+            <mesh key={i} position={[x as number, y as number, z as number]} castShadow>
+              <boxGeometry args={[size as number, size as number, size as number]} />
+              {mat(color as string)}
+            </mesh>
+          ))}
         </group>
       ))}
-
-      <mesh position={[0, 3.6, 0]} castShadow>
-        <boxGeometry args={[0.48, 0.34, gate.halfWidth * 2.05]} />
-        <meshStandardMaterial color={hull} roughness={0.45} metalness={0.58} />
-      </mesh>
-      <mesh position={[0, 3.88, 0]} castShadow>
-        <boxGeometry args={[0.32, 0.14, gate.halfWidth * 1.9]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.45}
-          metalness={0.5}
-          roughness={0.3}
-        />
-      </mesh>
-
-      <mesh position={[0, 1.8, 0]}>
-        <boxGeometry args={[0.12, 3.3, gate.halfWidth * 1.55]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.65}
-          transparent
-          opacity={0.32}
-        />
-      </mesh>
-      <pointLight
-        position={[faceSign * 0.7, 2.2, 0]}
-        color="#7ae8ff"
-        intensity={1.5}
-        distance={9}
-        decay={2}
-      />
-
-      <group position={[faceSign * 0.5, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 5.05, 0]} castShadow>
-          <boxGeometry args={[3.5, 0.95, 0.14]} />
-          <meshStandardMaterial color="#0a101c" roughness={0.7} />
+      {[-0.55, 0.1, 0.7].map((z, i) => (
+        <mesh key={`vine-${i}`} position={[0.2, GATE.height - GATE.beamH - 0.28 - i * 0.06, z * (span / 4)]}>
+          <boxGeometry args={[0.06, 0.56 + i * 0.12, 0.06]} />
+          {mat(i % 2 ? leafDark : leaf)}
         </mesh>
-        <mesh position={[0, 5.05, 0.09]}>
-          <boxGeometry args={[3.25, 0.75, 0.04]} />
-          <meshStandardMaterial
-            color={accent}
-            emissive={accent}
-            emissiveIntensity={0.2}
-            roughness={0.45}
-          />
-        </mesh>
-        <Text position={[0, 5.18, 0.14]} fontSize={0.24} color="#061018" anchorX="center" anchorY="middle">
-          {gate.label[locale]}
-        </Text>
-        <Text position={[0, 4.88, 0.14]} fontSize={0.15} color="#102030" anchorX="center" anchorY="middle">
-          {gate.subtitle[locale]}
-        </Text>
-      </group>
-    </group>
-  )
-}
-
-/** Music & Art 側：マゼンタのアーチ＋アンバー球 */
-function MusicArtPortalGate({
-  gate,
-  locale,
-}: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
-}) {
-  const faceSign = -1
-  const pillarZ = gate.halfWidth * 0.88
-  const accent = '#e85cff'
-  const amber = '#ffc46a'
-  const hull = '#241830'
-  const hullDark = '#140818'
-  const panel = '#3a2448'
-
-  return (
-    <group>
-      <ApproachPath faceSign={faceSign} length={1.05} width={gate.halfWidth * 1.05} />
-
-      {[-pillarZ, pillarZ].map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[0, 1.9, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.68, 3.8, 0.68]} />
-            <meshStandardMaterial color={hullDark} roughness={0.55} metalness={0.35} />
-          </mesh>
-          <mesh position={[0, 0.14, faceSign * 0.06]} castShadow>
-            <boxGeometry args={[0.9, 0.28, 0.9]} />
-            <meshStandardMaterial color={panel} roughness={0.5} metalness={0.3} />
-          </mesh>
-          <mesh position={[0, 3.95, 0]} castShadow>
-            <boxGeometry args={[0.82, 0.24, 0.82]} />
-            <meshStandardMaterial
-              color={accent}
-              emissive={accent}
-              emissiveIntensity={0.45}
-              metalness={0.4}
-              roughness={0.35}
-            />
-          </mesh>
-          <mesh position={[0, 4.35, 0]} castShadow>
-            <sphereGeometry args={[0.16, 12, 12]} />
-            <meshStandardMaterial
-              color={amber}
-              emissive={amber}
-              emissiveIntensity={0.85}
-              roughness={0.3}
-            />
-          </mesh>
-        </group>
       ))}
-
-      <mesh position={[0, 3.6, 0]} castShadow>
-        <boxGeometry args={[0.48, 0.34, gate.halfWidth * 2.05]} />
-        <meshStandardMaterial color={hull} roughness={0.5} metalness={0.35} />
-      </mesh>
-      <mesh position={[0, 3.88, 0]} castShadow>
-        <boxGeometry args={[0.32, 0.14, gate.halfWidth * 1.9]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.5}
-          metalness={0.4}
-          roughness={0.3}
-        />
-      </mesh>
-
-      <mesh position={[0, 1.8, 0]}>
-        <boxGeometry args={[0.12, 3.3, gate.halfWidth * 1.55]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.7}
-          transparent
-          opacity={0.34}
-        />
-      </mesh>
-      <pointLight
-        position={[faceSign * 0.7, 2.2, 0]}
-        color="#ff9ae0"
-        intensity={1.45}
-        distance={9}
-        decay={2}
-      />
-
-      <group position={[faceSign * 0.5, 0, 0]} rotation={[0, -Math.PI / 2, 0]}>
-        <mesh position={[0, 5.05, 0]} castShadow>
-          <boxGeometry args={[3.5, 0.95, 0.14]} />
-          <meshStandardMaterial color="#120814" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 5.05, 0.09]}>
-          <boxGeometry args={[3.25, 0.75, 0.04]} />
-          <meshStandardMaterial
-            color={accent}
-            emissive={accent}
-            emissiveIntensity={0.22}
-            roughness={0.45}
-          />
-        </mesh>
-        <Text position={[0, 5.18, 0.14]} fontSize={0.22} color="#180818" anchorX="center" anchorY="middle">
-          {gate.label[locale]}
-        </Text>
-        <Text position={[0, 4.88, 0.14]} fontSize={0.14} color="#2a1020" anchorX="center" anchorY="middle">
-          {gate.subtitle[locale]}
-        </Text>
-      </group>
-    </group>
-  )
-}
-
-/** マウンテン側：広場へ戻る門 */
-function PlazaReturnGate({
-  gate,
-  locale,
-}: {
-  gate: ParkGateDef
-  locale: 'en' | 'ja'
-}) {
-  // ローカル +X = 現ゾーン（マウンテン）側。プレイヤーはこちらから近づく
-  const faceSign = 1
-  const pillarZ = gate.halfWidth * 0.85
-
-  return (
-    <group>
-      {/* 門の足元だけ。長いアプローチは外周の橋に任せる */}
-      <ApproachPath faceSign={faceSign} length={1.0} width={gate.halfWidth * 0.95} />
-
-      {[-pillarZ, pillarZ].map((z) => (
-        <group key={z} position={[0, 0, z]}>
-          <mesh position={[0, 1.75, 0]} castShadow>
-            <boxGeometry args={[0.65, 3.5, 0.65]} />
-            <meshStandardMaterial color="#3a3530" roughness={0.82} />
-          </mesh>
-          <mesh position={[0, 3.65, 0]} castShadow>
-            <boxGeometry args={[0.82, 0.32, 0.82]} />
-            <meshStandardMaterial color={ACCENT} metalness={0.35} roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 4.0, 0]} castShadow>
-            <coneGeometry args={[0.22, 0.45, 8]} />
-            <meshStandardMaterial color={GOLD} metalness={0.55} roughness={0.35} />
-          </mesh>
-        </group>
-      ))}
-
-      <mesh position={[0, 3.45, 0]} castShadow>
-        <boxGeometry args={[0.55, 0.4, gate.halfWidth * 2.05]} />
-        <meshStandardMaterial color="#2a2520" roughness={0.75} />
-      </mesh>
-      <mesh position={[0, 3.75, 0]} castShadow>
-        <boxGeometry args={[0.4, 0.18, gate.halfWidth * 1.85]} />
-        <meshStandardMaterial color={GOLD} metalness={0.4} roughness={0.4} />
-      </mesh>
-
-      <mesh position={[0, 1.7, 0]}>
-        <boxGeometry args={[0.1, 3.1, gate.halfWidth * 1.45]} />
-        <meshStandardMaterial
-          color={ACCENT}
-          emissive={ACCENT}
-          emissiveIntensity={0.4}
-          transparent
-          opacity={0.26}
-        />
-      </mesh>
-
-      <group
-        position={[faceSign * 0.45, 0, 0]}
-        // 看板の向きは門の位置と yaw から自動で決める（東西＝エリア内側、手前・奥＝カメラ側）
-        rotation={[0, shouldFlipGateSign(gate) ? Math.PI / 2 : -Math.PI / 2, 0]}
-      >
-        <Text position={[0, 4.25, 0]} fontSize={0.26} color="#f5e6c8" anchorX="center" anchorY="middle">
-          {gate.label[locale]}
-        </Text>
-        <Text position={[0, 3.9, 0]} fontSize={0.17} color={GOLD} anchorX="center" anchorY="middle">
-          {gate.subtitle[locale]}
-        </Text>
-      </group>
     </group>
   )
 }

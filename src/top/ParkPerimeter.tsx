@@ -11,6 +11,7 @@ import {
   getOpening,
   isFrontClearSide,
   isPerimeterGateOpening,
+  wallGapOnSide,
   openCenterOnSide,
   northSouthRiverSpanX,
   shouldBuildPerimeterSide,
@@ -276,7 +277,8 @@ function RiverAndWalls({ spec }: { spec: PerimeterSpec }) {
         const isGateOpening = isPerimeterGateOpening(opening)
         // 水は橋の下も切らずに流す（床を切り取ったので、切れ目があると穴に見える）
         const riverGap = 0
-        const wallGap = isGateOpening ? spec.wallOpeningHalf : 0
+        // ゲートは柱の外側まで壁を伸ばす（すき間なく柱に突き当てる）
+        const wallGap = isGateOpening ? wallGapOnSide(spec, sideDef.side) : 0
         // 本ゲート／封印門とも同じ along（奥＝北は FAR 左寄り／手前＝南はセンター）
         const openCenter = openCenterOnSide(spec, sideDef.side)
 
@@ -353,7 +355,16 @@ function RiverAndWalls({ spec }: { spec: PerimeterSpec }) {
                 />
               )
             })}
-            {isGateOpening && buildWall && !isSeaTheme(spec) ? (
+            {isGateOpening && buildWall && !isSeaTheme(spec) && opening.kind === 'bridge-gate' ? (
+              <GateWallEnds
+                spec={spec}
+                side={sideDef.side}
+                wallMid={sideDef.axis === 'z' ? sideDef.wallPos[0] : sideDef.wallPos[2]}
+                axis={sideDef.axis}
+                openCenter={openCenter}
+                gapHalf={wallGap}
+              />
+            ) : isGateOpening && buildWall && !isSeaTheme(spec) ? (
               <GateWallReveal
                 spec={spec}
                 side={sideDef.side}
@@ -700,6 +711,62 @@ function VoxelCliff({
         />
         <VoxelBlockMat kind="dirt" />
       </mesh>
+    </group>
+  )
+}
+
+/**
+ * ゲートの両脇の壁の端。壁は柱の外側まで伸びているので、
+ * 端に壁より少し高い角柱を立てて、切り口をきれいに見せる（門の柱と並ぶ）。
+ */
+function GateWallEnds({
+  spec,
+  side,
+  wallMid,
+  axis,
+  openCenter,
+  gapHalf,
+}: {
+  spec: PerimeterSpec
+  side: CardinalSide
+  wallMid: number
+  axis: 'x' | 'z'
+  openCenter: number
+  gapHalf: number
+}) {
+  const mountain = isMountainTheme(spec)
+  const culture = isCultureTheme(spec)
+  const astro = isAstroTheme(spec)
+  const musicArt = isMusicArtTheme(spec)
+  const h = spec.wallHeight + 0.22
+  const along = 0.62
+  const depth = spec.wallThickness + 0.16
+  const bodyColor = musicArt ? MA_STONE_LIGHT : culture ? CU_STONE_LIGHT : astro ? AS_STONE_LIGHT : STONE_LIGHT
+  const capColor = musicArt ? MA_ACCENT : culture ? CU_ACCENT : astro ? AS_ACCENT : GOLD
+  return (
+    <group>
+      {([-1, 1] as const).map((dir) => {
+        const a = openCenter + dir * (gapHalf + along / 2)
+        const position: [number, number, number] = axis === 'z' ? [wallMid, h / 2, a] : [a, h / 2, wallMid]
+        const size: [number, number, number] = axis === 'z' ? [depth, h, along] : [along, h, depth]
+        const cap: [number, number, number] = axis === 'z' ? [depth + 0.1, 0.16, along + 0.1] : [along + 0.1, 0.16, depth + 0.1]
+        return (
+          <group key={`${side}-end-${dir}`} position={position}>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={size} />
+              {mountain ? <VoxelBlockMat kind="stone" /> : <meshStandardMaterial color={bodyColor} roughness={0.88} />}
+            </mesh>
+            <mesh position={[0, h / 2 + 0.08, 0]} castShadow>
+              <boxGeometry args={cap} />
+              {mountain ? (
+                <VoxelBlockMat kind="grass" face="top" />
+              ) : (
+                <meshStandardMaterial color={capColor} metalness={0.3} roughness={0.55} />
+              )}
+            </mesh>
+          </group>
+        )
+      })}
     </group>
   )
 }

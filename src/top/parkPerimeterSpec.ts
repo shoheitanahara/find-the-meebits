@@ -224,10 +224,27 @@ function bridgeGap(spec: PerimeterSpec, side: CardinalSide) {
   return spec.openingHalf
 }
 
-function bridgeWallGap(spec: PerimeterSpec, side: CardinalSide) {
+/**
+ * ゾーン間ゲートの柱の外側の端（門の中心から、開口の半幅 + この値）。
+ * ParkZoneGate の柱の位置と同じ。壁はここまで伸ばして、柱に突き当てる。
+ */
+export const ZONE_GATE_PILLAR_OUTER = 0.55
+
+/**
+ * 壁の切れ目の半幅。ゲート（橋つき）は柱の外側まで、封印門は従来どおり広めに開ける。
+ */
+export function wallGapOnSide(spec: PerimeterSpec, side: CardinalSide) {
   const opening = getOpening(spec, side)
   if (!isPerimeterGateOpening(opening)) return 0
+  if (opening.kind === 'bridge-gate') {
+    const gate = spec.gates.find((g) => g.id === opening.gateId)
+    if (gate) return gate.halfWidth + ZONE_GATE_PILLAR_OUTER
+  }
   return spec.wallOpeningHalf
+}
+
+function bridgeWallGap(spec: PerimeterSpec, side: CardinalSide) {
+  return wallGapOnSide(spec, side)
 }
 
 function defaultAlongOnSide(spec: PerimeterSpec, side: CardinalSide) {
