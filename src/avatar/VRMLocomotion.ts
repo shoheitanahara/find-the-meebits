@@ -29,6 +29,9 @@ const armRestZ = {
 
 /** 竿持ち右腕の脇。立ち／釣りはガッツリ閉め、歩行は従来値のまま */
 const rodArmZClosed = armRestZ.right * 1.15
+/** 左手をリールへ添える。脇を閉じ、ひじから先を内側へ */
+const leftArmZReel = armRestZ.left * 1.08
+const leftElbowReel = 0.62
 const rodArmZWalk = armRestZ.right * 0.88
 
 const attentionArmZ = {
@@ -517,35 +520,27 @@ export function applyVRMFishingPose(vrm: VRM | null, options: FishingPoseOptions
     })
     setRotation(leftLowerArm, { x: elbowBaseBend, z: 0 })
   } else if (options.action === 'cast') {
-    // 引き上げ終端 ← 振りかぶり／ 引き上げの逆 → wait
+    // 振りかぶりは両手で、振り抜いたらリールに手を添える
     const split = MathUtils.clamp(options.castWindupRatio ?? 0.27, 0.12, 0.45)
     const wind = smooth01(MathUtils.clamp(actionT / split, 0, 1))
-    const throwT = smooth01(
-      MathUtils.clamp((actionT - split) / Math.max(1 - split, 0.01), 0, 1),
-    )
-    if (actionT < split) {
-      setRotation(leftUpperArm, {
-        x: MathUtils.lerp(0.25, 1.2, wind),
-        z: MathUtils.lerp(armRestZ.left * 0.92, armRestZ.left * 0.55, wind),
-      })
-      setRotation(leftLowerArm, { x: MathUtils.lerp(0.35, 0.55, wind), z: 0 })
-    } else {
-      setRotation(leftUpperArm, {
-        x: MathUtils.lerp(1.2, 0.25, throwT),
-        z: MathUtils.lerp(armRestZ.left * 0.55, armRestZ.left * 0.92, throwT),
-      })
-      setRotation(leftLowerArm, { x: MathUtils.lerp(0.55, 0.35, throwT), z: 0 })
-    }
-  } else if (options.action === 'wait') {
-    setRotation(leftUpperArm, { x: 0.25 + idle * 0.03, z: armRestZ.left * 0.92 })
-    setRotation(leftLowerArm, { x: 0.35, z: 0 })
-  } else {
-    // reel / catch：両手で引き上げ
+    const throwT = smooth01(MathUtils.clamp((actionT - split) / Math.max(1 - split, 0.01), 0, 1))
     setRotation(leftUpperArm, {
-      x: 0.85 + actionT * 0.35,
-      z: armRestZ.left * 0.55,
+      x: actionT < split ? MathUtils.lerp(0.55, 1.3, wind) : MathUtils.lerp(1.3, 0.6, throwT),
+      y: 0,
+      z: leftArmZReel,
     })
-    setRotation(leftLowerArm, { x: 0.55, z: 0 })
+    setRotation(leftLowerArm, { x: 0, z: leftElbowReel })
+  } else if (options.action === 'wait') {
+    setRotation(leftUpperArm, { x: 0.6 + idle * 0.03, z: leftArmZReel })
+    setRotation(leftLowerArm, { x: 0, z: leftElbowReel })
+  } else {
+    // reel / catch：左手はリールのそば。巻いている間は小さく回す
+    const crank = options.action === 'reel' ? options.elapsedTime * 15 : 0
+    setRotation(leftUpperArm, {
+      x: 0.72 + actionT * 0.4 + Math.sin(crank) * 0.09,
+      z: leftArmZReel,
+    })
+    setRotation(leftLowerArm, { x: 0, z: leftElbowReel + Math.cos(crank) * 0.1 })
   }
 
   // 右腕：竿持ち。歩行は従来どおり、立ち／釣りだけ脇を閉める

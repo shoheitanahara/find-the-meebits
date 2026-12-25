@@ -75,8 +75,6 @@ export const SHORE_FISHING = {
   /** 正面へ投げる距離（ワールド） */
   castDistance: 4.16,
   castBobberY: 0.05,
-  catchHoldDistance: 0.85,
-  catchHoldY: 1.4,
 
   /** 右手の釣り竿フィット（プレイヤーローカル）。掌に食い込ませる */
   rodHand: {
@@ -88,7 +86,7 @@ export const SHORE_FISHING = {
     handOffsetZ: 0.01,
     fallbackPosition: [0.26, 1.0, 0.18] as const,
     /** 竿の長さ（グリップ→穂先）。ライン先端にも使う */
-    length: 1.55,
+    length: 1.85,
   },
 
   maxNibbles: 5,

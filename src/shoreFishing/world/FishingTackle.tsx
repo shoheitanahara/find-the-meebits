@@ -1,369 +1,350 @@
-import { useRef, type MutableRefObject, type RefObject } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, MathUtils, Quaternion, Vector3 } from 'three'
-import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
-import { applyHandPropFit } from '../../avatar/vrmHandPropFit'
-import type { FishingAction } from '../../avatar/VRMLocomotion'
-import { SHORE_FISHING } from '../config'
 import {
-  clearShoreBobberWorld,
-  setShoreBobberWorld,
-  setShoreRodTip,
-  shorePlayerWorld,
-} from '../playerWorld'
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Float32BufferAttribute,
+  Group,
+  Line,
+  LineBasicMaterial,
+  MathUtils,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { playSfx } from '../../ui/sfx'
+import { SHORE_FISHING } from '../config'
+import { isOnIslandFootprint } from '../islandTiles'
+import { clearShoreBobberWorld, setShoreBobberWorld, shorePlayerWorld } from '../playerWorld'
 import { useShoreFishingStore, type CastPhase } from '../store'
-import { VoxelFish } from './VoxelFish'
+import { FIGHT_PART, fishPull } from './fishingMotion'
+import { getFishModel, type FishModel } from './fishModels'
+import { rippleAt, splashAt } from './seaFx'
+import { SEA_LEVEL } from './SeaSurface'
+import { VoxelFish, type FishMotionState } from './VoxelFish'
 
+const LINE_POINTS = 18
+/** 竿を振り始めてから糸を放すまで（秒）。着水の時刻は変えない */
+const RELEASE_DELAY = 0.1
+/** 持ち歩き中、浮きを穂先から垂らす長さ */
+const HANG = 0.2
+
+const tip = new Vector3()
 const land = new Vector3()
-const hold = new Vector3()
-const tmp = new Vector3()
-const tipWorld = new Vector3()
-const tipLocal = new Vector3()
-const handWorld = new Vector3()
-const lineDir = new Vector3()
-const yUp = new Vector3(0, 1, 0)
-const lineQuat = new Quaternion()
+const water = new Vector3()
+const target = new Vector3()
+const mouth = new Vector3()
+const lineEnd = new Vector3()
+const fightQuat = new Quaternion()
+const showQuat = new Quaternion()
+const spinQuat = new Quaternion()
+const basis = new Matrix4()
+const axisX = new Vector3()
+const axisY = new Vector3()
+const axisZ = new Vector3()
+const up = new Vector3(0, 1, 0)
 
-export function fishingActionFromCast(castPhase: CastPhase): FishingAction {
-  if (castPhase === 'casting') return 'cast'
-  if (castPhase === 'approach' || castPhase === 'nibble' || castPhase === 'bite') return 'wait'
-  if (castPhase === 'reeling') return 'reel'
-  if (castPhase === 'caught') return 'catch'
-  return 'carry'
+/** 頭（+Z）と背（+Y）の向きから姿勢を作る */
+function poseFrom(quat: Quaternion, head: Vector3, back: Vector3) {
+  axisZ.copy(head).normalize()
+  axisX.crossVectors(back, axisZ).normalize()
+  axisY.crossVectors(axisZ, axisX)
+  return quat.setFromRotationMatrix(basis.makeBasis(axisX, axisY, axisZ))
 }
 
-function castTotalSec() {
-  return SHORE_FISHING.castWindupSec + SHORE_FISHING.castFlightSec
-}
+/** 釣り上げた魚の見せ場。カメラはいつも +Z 側にあるので、体側がそちらを向くようにする */
+function showPose(model: FishModel, sway: number) {
+  if (model.display === 'hang') poseFrom(showQuat, axisZ.set(0, 1, 0), axisX.set(1, 0, 0))
+  else if (model.display === 'hangFlat') poseFrom(showQuat, axisZ.set(0, 1, 0), axisX.set(0, 0, 1))
+  else poseFrom(showQuat, axisZ.set(-1, 0, 0), axisX.set(0, 1, 0))
+  spinQuat.setFromAxisAngle(up, sway)
+  showQuat.premultiply(spinQuat)
 
-/** 振りかぶりが全体の何割か（腕・竿・ルアーで共有） */
-export function castWindupRatio() {
-  return SHORE_FISHING.castWindupSec / castTotalSec()
-}
-
-export function fishingActionT(castPhase: CastPhase, animStartedAt: number | null): number {
-  if (!animStartedAt) return 0
-  const now = performance.now()
-  if (castPhase === 'casting') {
-    return MathUtils.clamp((now - animStartedAt) / (castTotalSec() * 1000), 0, 1)
+  if (model.display === 'cradle') {
+    // 大物は前へ伸ばした両腕に載せる
+    target.set(
+      shorePlayerWorld.x + Math.sin(shorePlayerWorld.rotationY) * 0.62,
+      1.3,
+      shorePlayerWorld.z + Math.cos(shorePlayerWorld.rotationY) * 0.62,
+    )
+  } else {
+    target.set(tip.x, tip.y - 0.28 - model.length / 2, tip.z)
   }
-  if (castPhase === 'reeling') {
-    return MathUtils.clamp((now - animStartedAt) / (SHORE_FISHING.reelSec * 1000), 0, 1)
+}
+
+function createBobberGeometry() {
+  const piece = (geometry: BufferGeometry, color: string, y: number) => {
+    const c = new Color(color)
+    geometry.translate(0, y, 0)
+    const count = geometry.getAttribute('position').count
+    geometry.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => [c.r, c.g, c.b]).flat(), 3))
+    return geometry
   }
-  return 0
+  // 原点 = 喫水線
+  return mergeGeometries([
+    piece(new CylinderGeometry(0.012, 0.012, 0.13, 6), '#f4c542', 0.2),
+    piece(new CylinderGeometry(0.045, 0.085, 0.07, 10), '#e23b34', 0.1),
+    piece(new CylinderGeometry(0.085, 0.09, 0.04, 10), '#e23b34', 0.045),
+    piece(new CylinderGeometry(0.092, 0.092, 0.022, 10), '#2b2b2f', 0.014),
+    piece(new CylinderGeometry(0.09, 0.05, 0.09, 10), '#f4f1e8', -0.042),
+    piece(new CylinderGeometry(0.012, 0.012, 0.08, 6), '#8a8d90', -0.12),
+  ])
 }
 
-/** 竿のピッチ。+X = 穂先が前方。キャストは引き上げ（0.95→0.35）の逆。 */
-function rodPitchFor(action: FishingAction, actionT: number): number {
-  if (action === 'cast') {
-    const split = castWindupRatio()
-    const wind = MathUtils.clamp(actionT / split, 0, 1)
-    const throwT = MathUtils.clamp((actionT - split) / Math.max(1 - split, 0.01), 0, 1)
-    const easeWind = wind * wind * (3 - 2 * wind)
-    const easeThrow = throwT * throwT * (3 - 2 * throwT)
-    if (actionT < split) return MathUtils.lerp(0.7, 0.35, easeWind)
-    return MathUtils.lerp(0.35, 0.95, easeThrow)
-  }
-  if (action === 'wait') return 0.95
-  if (action === 'reel') return MathUtils.lerp(0.95, 0.35, actionT)
-  if (action === 'catch') return 0.25
-  return 0.55
-}
-
-type FishingRodProps = {
-  vrmRef: MutableRefObject<VRM | null>
-  rootRef: RefObject<Group | null>
-  /** true ならストア phase に関係なく常時表示（NPC 用） */
-  alwaysShow?: boolean
-  /** ポーズ上書き（毎フレーム読む。NPC 用） */
-  actionOverrideRef?: MutableRefObject<FishingAction>
-  actionTOverride?: number
-  /** プレイヤー穂先をワールドへ公開するか（NPC は false） */
-  publishTip?: boolean
-}
-
-/** 右手に追従する釣り竿。歩行中も常に持つ。 */
-export function FishingRod({
-  vrmRef,
-  rootRef,
-  alwaysShow = false,
-  actionOverrideRef,
-  actionTOverride,
-  publishTip = true,
-}: FishingRodProps) {
-  const rodRef = useRef<Group>(null)
-  const shaftRef = useRef<Group>(null)
-
-  useFrame(() => {
-    const rod = rodRef.current
-    const shaft = shaftRef.current
-    const root = rootRef.current
-    const vrm = vrmRef.current
-    if (!rod || !shaft || !root) return
-
-    const store = useShoreFishingStore.getState()
-    const show =
-      alwaysShow || store.phase === 'playing' || store.phase === 'countdown'
-    rod.visible = show
-    if (!show) return
-
-    const action =
-      actionOverrideRef?.current ?? fishingActionFromCast(store.castPhase)
-    const actionT =
-      actionTOverride ??
-      fishingActionT(store.castPhase, store.animStartedAt)
-
-    // 右手ボーンへ追従
-    if (vrm) {
-      const hand =
-        vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightHand) ??
-        vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightLowerArm)
-      if (hand) {
-        hand.getWorldPosition(handWorld)
-        root.worldToLocal(handWorld)
-        applyHandPropFit(vrm, root, {
-          handLocal: handWorld,
-          target: rod.position,
-          handOffsetX: SHORE_FISHING.rodHand.handOffsetX,
-          handOffsetY: SHORE_FISHING.rodHand.handOffsetY,
-          handOffsetZ: SHORE_FISHING.rodHand.handOffsetZ,
-        })
-      } else {
-        const fb = SHORE_FISHING.rodHand.fallbackPosition
-        rod.position.set(fb[0], fb[1], fb[2])
-      }
-    } else {
-      const fb = SHORE_FISHING.rodHand.fallbackPosition
-      rod.position.set(fb[0], fb[1], fb[2])
-    }
-
-    // 穂先を前方へ（+rotation.x）。背中側へ倒さない
-    shaft.rotation.x = rodPitchFor(action, actionT)
-    shaft.rotation.z = action === 'carry' ? -0.08 : -0.04
-
-    if (publishTip) {
-      tipLocal.set(0, SHORE_FISHING.rodHand.length, 0)
-      shaft.localToWorld(tipLocal)
-      setShoreRodTip(tipLocal.x, tipLocal.y, tipLocal.z)
-    }
-  })
-
-  return (
-    <group ref={rodRef} visible={false}>
-      <group ref={shaftRef}>
-        {/* グリップ：原点＝手。掌に少し食い込ませる */}
-        <mesh position={[-0.015, 0.02, 0.01]} castShadow>
-          <cylinderGeometry args={[0.03, 0.034, 0.18, 8]} />
-          <meshStandardMaterial color="#3a2818" roughness={0.75} />
-        </mesh>
-        {/* 竿本体（+Y = 穂先） */}
-        <mesh position={[0, 0.68, 0]} castShadow>
-          <cylinderGeometry args={[0.014, 0.028, 1.2, 6]} />
-          <meshStandardMaterial color="#8a6238" roughness={0.65} />
-        </mesh>
-        <mesh position={[0, 1.38, 0]} castShadow>
-          <cylinderGeometry args={[0.008, 0.014, 0.45, 6]} />
-          <meshStandardMaterial color="#d2b896" roughness={0.4} metalness={0.15} />
-        </mesh>
-      </group>
-    </group>
-  )
-}
-
-/** ワールド空間の浮き・ライン・釣り上げ魚。 */
+/** ワールド空間の浮き・糸・掛かった魚。 */
 export function FishingWorldFx() {
   const bobberRef = useRef<Group>(null)
   const fishRef = useRef<Group>(null)
-  const lineRef = useRef<Group>(null)
-  const dipRef = useRef(0)
-  const lastNibbleRef = useRef(0)
-  /** キャスト飛行開始時の穂先位置（引き上げの着点＝投げの始点） */
-  const castStartRef = useRef(new Vector3())
-  const castFlightStartedRef = useRef(false)
+  const motionRef = useRef<FishMotionState>({ amount: 0, speed: 0 })
+  const run = useRef({
+    phase: 'ready' as CastPhase,
+    dip: 0,
+    dipVelocity: 0,
+    nibble: 0,
+    released: false,
+    landed: false,
+    leapt: false,
+    nextSplash: 0,
+    nextRipple: 0,
+    start: new Vector3(),
+    leapFrom: new Vector3(),
+    caughtAt: 0,
+  })
 
-  const castPhase = useShoreFishingStore((s) => s.castPhase)
-  const nibbleIndex = useShoreFishingStore((s) => s.nibbleIndex)
   const pendingFishId = useShoreFishingStore((s) => s.pendingFishId)
-  const lastCatch = useShoreFishingStore((s) => s.lastCatch)
-  const animStartedAt = useShoreFishingStore((s) => s.animStartedAt)
-  const bobberLand = useShoreFishingStore((s) => s.bobberLand)
-  const castOrigin = useShoreFishingStore((s) => s.castOrigin)
-  const phase = useShoreFishingStore((s) => s.phase)
 
-  useFrame((_, delta) => {
+  const { bobberGeometry, bobberMaterial, line } = useMemo(() => {
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(new Float32Array(LINE_POINTS * 3), 3))
+    const line = new Line(geometry, new LineBasicMaterial({ color: '#f4f1e6', transparent: true, opacity: 0.8 }))
+    line.frustumCulled = false
+    line.visible = false
+    return {
+      bobberGeometry: createBobberGeometry(),
+      bobberMaterial: new MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }),
+      line,
+    }
+  }, [])
+  useEffect(() => () => {
+    bobberGeometry.dispose()
+    bobberMaterial.dispose()
+    line.geometry.dispose()
+    ;(line.material as LineBasicMaterial).dispose()
+  }, [bobberGeometry, bobberMaterial, line])
+
+  useFrame(({ clock }, delta) => {
     const bobber = bobberRef.current
     const fish = fishRef.current
-    const line = lineRef.current
-    if (!bobber) return
+    if (!bobber || !fish) return
+    const store = useShoreFishingStore.getState()
+    const { castPhase, bobberLand, castOrigin, animStartedAt, nibbleIndex } = store
+    const fishId = store.pendingFishId
+    const r = run.current
+    const now = performance.now()
+    const time = clock.elapsedTime
+    const dt = Math.min(delta, 0.05)
+    const entered = r.phase !== castPhase
+    r.phase = castPhase
 
-    const showTackle = phase === 'playing' || phase === 'countdown'
-    if (!showTackle) {
+    fish.visible = false
+    if (store.phase !== 'playing' && store.phase !== 'countdown') {
       bobber.visible = false
-      if (fish) fish.visible = false
-      if (line) line.visible = false
-      castFlightStartedRef.current = false
+      line.visible = false
       clearShoreBobberWorld()
       return
     }
 
-    tipWorld.set(shorePlayerWorld.tipX, shorePlayerWorld.tipY, shorePlayerWorld.tipZ)
+    tip.set(shorePlayerWorld.tipX, shorePlayerWorld.tipY, shorePlayerWorld.tipZ)
+    if (bobberLand) land.set(bobberLand.x, SEA_LEVEL, bobberLand.z)
+    /** カメラが追う「投げ出し中」か。持ち歩き中の浮きでは動かさない */
+    const castOut = Boolean(bobberLand && castOrigin) && castPhase !== 'ready'
+    /** 糸のたるみ（m） */
+    let sag = 0.02
+    bobber.visible = true
+    bobber.rotation.set(0, 0, 0)
 
-    /** カメラ追従する「投げ出し中」か。持ち歩中の穂先ウキは false */
-    let castOut = false
-
-    if (bobberLand && castOrigin) {
-      land.set(bobberLand.x, bobberLand.y, bobberLand.z)
-      hold.set(
-        castOrigin.x + Math.sin(castOrigin.rotationY) * SHORE_FISHING.catchHoldDistance,
-        SHORE_FISHING.catchHoldY,
-        castOrigin.z + Math.cos(castOrigin.rotationY) * SHORE_FISHING.catchHoldDistance,
-      )
-    }
-
-    if (castPhase === 'casting' && animStartedAt && bobberLand && castOrigin) {
-      castOut = true
-      bobber.visible = true
-      if (fish) fish.visible = false
-      const elapsed = performance.now() - animStartedAt
-      const windupMs = SHORE_FISHING.castWindupSec * 1000
-      // 振りかぶり中は穂先に留め、リリース後は引き上げの逆弧で着水へ
-      if (elapsed < windupMs) {
-        bobber.position.copy(tipWorld)
-        castFlightStartedRef.current = false
-      } else {
-        if (!castFlightStartedRef.current) {
-          castStartRef.current.copy(tipWorld)
-          castFlightStartedRef.current = true
-        }
-        const t = MathUtils.clamp(
-          (elapsed - windupMs) / (SHORE_FISHING.castFlightSec * 1000),
-          0,
-          1,
-        )
-        const ease = 1 - (1 - t) * (1 - t)
-        const start = castStartRef.current
-        const arc = 1.1
-        tmp.set(
-          MathUtils.lerp(start.x, land.x, ease),
-          MathUtils.lerp(start.y, land.y, ease) + Math.sin(ease * Math.PI) * arc,
-          MathUtils.lerp(start.z, land.z, ease),
-        )
-        bobber.position.copy(tmp)
+    if (castPhase === 'casting' && castOut && animStartedAt) {
+      if (entered) {
+        r.released = false
+        r.landed = false
+        playSfx('castWhoosh')
       }
-      dipRef.current = 0
-    } else if (
-      (castPhase === 'approach' || castPhase === 'nibble' || castPhase === 'bite') &&
-      bobberLand &&
-      castOrigin
-    ) {
-      castOut = true
-      castFlightStartedRef.current = false
-      bobber.visible = true
-      if (fish) fish.visible = false
-      if (castPhase === 'nibble' && nibbleIndex !== lastNibbleRef.current) {
-        lastNibbleRef.current = nibbleIndex
-        dipRef.current = 0.22
+      const releaseAt = SHORE_FISHING.castWindupSec + RELEASE_DELAY
+      const elapsed = (now - animStartedAt) / 1000
+      if (elapsed < releaseAt) {
+        bobber.position.set(tip.x, tip.y - HANG, tip.z)
+      } else {
+        if (!r.released) {
+          r.start.set(tip.x, tip.y - HANG * 0.5, tip.z)
+          r.released = true
+        }
+        const u = MathUtils.clamp((elapsed - releaseAt) / (SHORE_FISHING.castFlightSec - RELEASE_DELAY), 0, 1)
+        // 横は少しずつ失速、縦は放物線
+        bobber.position.lerpVectors(r.start, land, u * (1.18 - 0.18 * u))
+        bobber.position.y = MathUtils.lerp(r.start.y, land.y, u * u * 0.6 + u * 0.4) + Math.sin(u * Math.PI) * 1.05
+        bobber.rotation.set(u * 5, 0, u * 3)
+        sag = 0.12 + Math.sin(u * Math.PI) * 0.3
+      }
+      r.dip = 0
+      r.dipVelocity = 0
+    } else if ((castPhase === 'approach' || castPhase === 'nibble' || castPhase === 'bite') && castOut) {
+      if (!r.landed) {
+        r.landed = true
+        r.dipVelocity = 1.7
+        splashAt(land.x, land.z, 0.55)
+        playSfx('waterPlop')
+      }
+      if (castPhase === 'nibble' && nibbleIndex !== r.nibble) {
+        r.dipVelocity += 1.5
+        rippleAt(land.x, land.z, 0.55)
       }
       if (castPhase === 'bite') {
-        dipRef.current = MathUtils.lerp(dipRef.current, 0.42, 1 - Math.exp(-delta * 20))
-      } else if (castPhase === 'nibble') {
-        dipRef.current = MathUtils.lerp(dipRef.current, 0, 1 - Math.exp(-delta * 7))
-      } else {
-        dipRef.current = MathUtils.lerp(dipRef.current, 0, 1 - Math.exp(-delta * 8))
-      }
-      const bob = castPhase === 'bite' ? 0 : Math.sin(performance.now() * 0.004) * 0.03
-      bobber.position.set(land.x, land.y - dipRef.current + bob, land.z)
-    } else if (castPhase === 'reeling' && animStartedAt && bobberLand && castOrigin) {
-      castOut = true
-      bobber.visible = true
-      const t = MathUtils.clamp(
-        (performance.now() - animStartedAt) / (SHORE_FISHING.reelSec * 1000),
-        0,
-        1,
-      )
-      const ease = 1 - (1 - t) * (1 - t)
-      const arc = pendingFishId ? 1.55 : 1.1
-      tmp.set(
-        MathUtils.lerp(land.x, hold.x, ease),
-        MathUtils.lerp(land.y, hold.y, ease) + Math.sin(ease * Math.PI) * arc,
-        MathUtils.lerp(land.z, hold.z, ease),
-      )
-      bobber.position.copy(tmp)
-      if (fish) {
-        // 空の引き上げでは前回釣果メッシュを出さない
-        fish.visible = Boolean(pendingFishId)
-        if (fish.visible) {
-          fish.position.copy(tmp)
-          fish.rotation.set(ease * 0.9, ease * Math.PI * 1.6, ease * 0.35)
+        if (entered) {
+          splashAt(land.x, land.z, 0.8)
+          playSfx('waterSplash')
+          r.nextRipple = now + 180
+        }
+        if (now > r.nextRipple) {
+          rippleAt(land.x, land.z, 0.8)
+          r.nextRipple = now + 210
         }
       }
-    } else if (castPhase === 'caught' && bobberLand && castOrigin) {
-      castOut = true
-      bobber.visible = false
-      if (fish) {
+      // 浮力のばね。本食いの間は引き込まれて小刻みに震える
+      const rest = castPhase === 'bite' ? 0.24 + Math.sin(time * 26) * 0.035 : 0
+      r.dipVelocity += ((rest - r.dip) * 150 - r.dipVelocity * 9) * dt
+      r.dip = MathUtils.clamp(r.dip + r.dipVelocity * dt, -0.05, 0.34)
+      const bob = castPhase === 'bite' ? 0 : Math.sin(time * 2.1) * 0.014
+      bobber.position.set(land.x, land.y - r.dip + bob, land.z)
+      bobber.rotation.set(Math.sin(time * 1.7) * 0.1 + r.dip * 1.4, 0, Math.cos(time * 1.3) * 0.1)
+      sag = castPhase === 'bite' ? 0.02 : castPhase === 'nibble' ? 0.2 : 0.34
+    } else if (castPhase === 'reeling' && castOut && animStartedAt) {
+      const t = MathUtils.clamp((now - animStartedAt) / (SHORE_FISHING.reelSec * 1000), 0, 1)
+      if (entered) {
+        r.leapt = false
+        r.nextSplash = 0
+        r.start.set(bobberLand!.x, Math.max(bobberLand!.y, SEA_LEVEL), bobberLand!.z)
+        if (!fishId && r.landed) {
+          splashAt(land.x, land.z, 0.4)
+          playSfx('waterPlop')
+        }
+      }
+      if (fishId) {
+        const model = getFishModel(fishId)
+        const power = fishPull(fishId)
         fish.visible = true
-        fish.position.copy(hold)
-        fish.rotation.set(0.35, 0.4, 0.1)
-      }
-    } else {
-      // ready / 待機：持ち歩中も穂先にウキを付けたまま
-      castFlightStartedRef.current = false
-      bobber.visible = true
-      if (fish) fish.visible = false
-      bobber.position.copy(tipWorld)
-      dipRef.current = 0
-    }
-
-    // カメラは投げ出し中だけ餌側へ寄る（持ち歩中の穂先ウキでは動かさない）
-    if (castOut && bobber.visible) {
-      setShoreBobberWorld(bobber.position.x, bobber.position.y, bobber.position.z)
-    } else if (castOut && fish?.visible) {
-      setShoreBobberWorld(fish.position.x, fish.position.y, fish.position.z)
-    } else {
-      clearShoreBobberWorld()
-    }
-
-    if (line) {
-      const to = bobber.visible ? bobber.position : fish?.visible ? fish.position : null
-      if (!to) {
-        line.visible = false
-      } else {
-        lineDir.copy(to).sub(tipWorld)
-        const len = lineDir.length()
-        // 穂先密着時はラインを隠す。投げ出し中だけ見せる
-        line.visible = castOut && len > 0.08
-        if (line.visible) {
-          line.position.copy(tipWorld).addScaledVector(lineDir, 0.5)
-          lineQuat.setFromUnitVectors(yUp, tmp.copy(lineDir).normalize())
-          line.quaternion.copy(lineQuat)
-          line.scale.set(1, len, 1)
+        bobber.visible = false
+        if (t < FIGHT_PART) {
+          // 水面で左右に走って抵抗する
+          const u = t / FIGHT_PART
+          const dx = shorePlayerWorld.x - land.x
+          const dz = shorePlayerWorld.z - land.z
+          const far = Math.hypot(dx, dz) || 1
+          const run1 = Math.sin(u * Math.PI * 3) * (0.3 + power * 0.22) * (1 - u * 0.4)
+          water.set(land.x + (dx / far) * u * 0.35 - (dz / far) * run1, 0, land.z + (dz / far) * u * 0.35 + (dx / far) * run1)
+          if (isOnIslandFootprint(water.x, water.z)) water.copy(land)
+          water.y = SEA_LEVEL - 0.04 + Math.abs(Math.sin(u * Math.PI * 4)) * 0.12 * power
+          const heading = Math.cos(u * Math.PI * 3)
+          mouth.set(dx / far - (dz / far) * heading * 0.9, 0.35, dz / far + (dx / far) * heading * 0.9)
+          poseFrom(fightQuat, mouth, up)
+          spinQuat.setFromAxisAngle(axisZ.set(0, 0, 1), Math.sin(u * Math.PI * 6) * 0.5)
+          fightQuat.multiply(spinQuat)
+          fish.position.copy(water)
+          fish.quaternion.copy(fightQuat)
+          r.leapFrom.copy(water)
+          motionRef.current.amount = 1.5
+          motionRef.current.speed = 34
+          if (now > r.nextSplash) {
+            splashAt(water.x, water.z, power * (entered ? 1.1 : 0.6))
+            playSfx('waterSplash')
+            r.nextSplash = now + 170
+          }
+        } else {
+          // 水面を割って飛び出し、手元へ
+          if (!r.leapt) {
+            r.leapt = true
+            splashAt(r.leapFrom.x, r.leapFrom.z, power * 1.35)
+            playSfx(power > 1 ? 'waterSplashBig' : 'waterSplash')
+          }
+          const v = (t - FIGHT_PART) / (1 - FIGHT_PART)
+          const ease = MathUtils.smoothstep(v, 0, 1)
+          showPose(model, 0)
+          fish.position.lerpVectors(r.leapFrom, target, ease)
+          fish.position.y = MathUtils.lerp(r.leapFrom.y, target.y, 1 - (1 - v) ** 2) + Math.sin(v * Math.PI) * 0.75
+          fish.quaternion.slerpQuaternions(fightQuat, showQuat, MathUtils.smoothstep(v, 0.1, 0.95))
+          // 空中で身をよじる
+          spinQuat.setFromAxisAngle(axisZ.set(0, 0, 1), Math.sin(v * Math.PI * 2) * 0.7 * (1 - v))
+          fish.quaternion.multiply(spinQuat)
+          motionRef.current.amount = 1.6 - v * 0.6
+          motionRef.current.speed = 26
         }
+        sag = 0
+      } else {
+        const ease = 1 - (1 - t) * (1 - t)
+        target.set(tip.x, tip.y - HANG, tip.z)
+        bobber.position.lerpVectors(r.start, target, ease)
+        bobber.position.y += Math.sin(ease * Math.PI) * 0.8
+        bobber.rotation.set(t * 7, 0, t * 4)
+        sag = 0.12 * (1 - t)
       }
+      r.landed = false
+    } else if (castPhase === 'caught' && castOut && fishId) {
+      if (entered) r.caughtAt = now
+      const age = (now - r.caughtAt) / 1000
+      const model = getFishModel(fishId)
+      showPose(model, Math.sin(age * 5.5) * 0.28 * Math.exp(-age * 1.1))
+      fish.visible = true
+      bobber.visible = false
+      fish.position.copy(target)
+      fish.position.y += Math.sin(age * 9) * 0.05 * Math.exp(-age * 3)
+      fish.quaternion.copy(showQuat)
+      // 時々ばたつく
+      const flap = 0.35 + 0.95 * Math.max(0, Math.sin(age * 7.5)) * Math.exp(-age * 0.7)
+      motionRef.current.amount = flap
+      motionRef.current.speed = 12 + flap * 14
+      sag = 0
+    } else {
+      // 待機・持ち歩き: 穂先から垂らした浮きが揺れる
+      const swing = shorePlayerWorld.isMoving ? 0.07 : 0.025
+      bobber.position.set(tip.x + Math.sin(time * 4.3) * swing, tip.y - HANG, tip.z + Math.cos(time * 3.7) * swing)
+      r.landed = false
+      r.dip = 0
     }
-  })
+    r.nibble = castPhase === 'nibble' ? nibbleIndex : 0
 
-  const fishId = pendingFishId ?? (castPhase === 'caught' ? lastCatch?.fishId : null) ?? null
+    const focus = fish.visible ? fish.position : bobber.position
+    if (castOut) setShoreBobberWorld(focus.x, focus.y, focus.z)
+    else clearShoreBobberWorld()
+
+    // 糸。魚が掛かっているときは口元へ
+    if (fish.visible && fishId) {
+      const model = getFishModel(fishId)
+      lineEnd.set(0, model.motion === 'sway' ? model.length * 0.42 : 0, model.motion === 'sway' ? 0 : model.headZ)
+        .applyQuaternion(fish.quaternion).add(fish.position)
+    } else {
+      lineEnd.set(0, 0.24, 0).applyQuaternion(bobber.quaternion).add(bobber.position)
+    }
+    line.visible = true
+    const points = line.geometry.getAttribute('position')
+    for (let i = 0; i < LINE_POINTS; i += 1) {
+      const u = i / (LINE_POINTS - 1)
+      const drop = 4 * u * (1 - u) * sag
+      const y = MathUtils.lerp(tip.y, lineEnd.y, u) - drop
+      points.setXYZ(i, MathUtils.lerp(tip.x, lineEnd.x, u), Math.max(y, Math.min(lineEnd.y, SEA_LEVEL + 0.015)), MathUtils.lerp(tip.z, lineEnd.z, u))
+    }
+    points.needsUpdate = true
+  })
 
   return (
     <group>
       <group ref={bobberRef} visible={false}>
-        <mesh>
-          <sphereGeometry args={[0.09, 12, 12]} />
-          <meshStandardMaterial color="#e04040" roughness={0.4} />
-        </mesh>
-        <mesh position={[0, 0.08, 0]}>
-          <sphereGeometry args={[0.05, 10, 10]} />
-          <meshStandardMaterial color="#f0f0f0" roughness={0.5} />
-        </mesh>
+        <mesh geometry={bobberGeometry} material={bobberMaterial} castShadow />
       </group>
-      <group ref={lineRef} visible={false}>
-        <mesh>
-          <cylinderGeometry args={[0.006, 0.006, 1, 4]} />
-          <meshBasicMaterial color="#d8d0c0" transparent opacity={0.55} />
-        </mesh>
-      </group>
+      <primitive object={line} />
       <group ref={fishRef} visible={false}>
-        {fishId ? <VoxelFish key={fishId} fishId={fishId} /> : null}
+        {pendingFishId ? <VoxelFish key={pendingFishId} fishId={pendingFishId} motionRef={motionRef} /> : null}
       </group>
     </group>
   )

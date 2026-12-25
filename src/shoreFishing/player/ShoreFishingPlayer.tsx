@@ -13,12 +13,13 @@ import { resolveIslandMovement } from '../collisions'
 import { isNearShore, SHORE_FISHING } from '../config'
 import { resetShorePlayerWorld, setShorePlayerWorld } from '../playerWorld'
 import { isShoreFishingBusy, useShoreFishingStore } from '../store'
+import { FishingRod } from '../world/FishingRod'
 import {
-  FishingRod,
   castWindupRatio,
   fishingActionFromCast,
   fishingActionT,
-} from '../world/FishingTackle'
+  reelLift,
+} from '../world/fishingMotion'
 
 const movement = new Vector2()
 const WALK_STEP_INTERVAL_SEC = 0.25
@@ -104,7 +105,8 @@ export function ShoreFishingPlayer() {
     }
 
     const action = fishingActionFromCast(store.castPhase)
-    const actionT = fishingActionT(store.castPhase, store.animStartedAt)
+    const progress = fishingActionT(store.castPhase, store.animStartedAt)
+    const actionT = action === 'reel' ? reelLift(progress, Boolean(store.pendingFishId)) : progress
     applyVRMFishingPose(vrmRef.current, {
       elapsedTime: localTimeRef.current,
       isMoving: moving,

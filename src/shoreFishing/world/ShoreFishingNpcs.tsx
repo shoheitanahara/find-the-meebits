@@ -12,7 +12,7 @@ import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { getDailyParkLineup } from '../../top/dailyFeatured'
 import { canStandOnIsland, distToWater, getIslandTiles } from '../islandTiles'
 import { SHORE_FISHING } from '../config'
-import { FishingRod } from './FishingTackle'
+import { FishingRod } from './FishingRod'
 
 const NPC_RADIUS = 0.38
 const ARRIVE_DIST = 1.15
@@ -269,7 +269,6 @@ function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
         rootRef={groupRef}
         alwaysShow
         actionOverrideRef={actionRef}
-        actionTOverride={0}
         publishTip={false}
       />
     </group>

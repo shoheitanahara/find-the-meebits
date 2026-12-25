@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, MathUtils, Shape, ShapeGeometry, type MeshBasicMaterial } from 'three'
+import { MathUtils, type Mesh, PlaneGeometry, ShaderMaterial } from 'three'
 import {
   getFishKind,
   pickFishKindId,
@@ -30,6 +30,8 @@ type ShadowRuntime = {
   fade: number
 }
 
+type ShadowMesh = Mesh<PlaneGeometry, ShaderMaterial>
+
 type HunterState = {
   index: number | null
   fromX: number
@@ -58,36 +60,50 @@ const SIZE_SCALE: Record<FishShadowSize, number> = {
 }
 
 const SHADOW_Y = 0.055
-/** シルエット鼻先のローカル +Z（形状の -Y=0.62 が回転後に +Z） */
-const FISH_SHADOW_NOSE_Z = 0.62
+/** 魚影の全長（スケール 1 のとき） */
+const FISH_SHADOW_LENGTH = 1.4
 
-/**
- * 丸い頭・すぼむ胴・ギザ尾の魚影（XY 平面）。
- * rotation.x = -π/2 で水平置きすると頭が +Z（法線は上向き）。
- */
-function createFishShadowGeometry() {
-  const shape = new Shape()
-  // Shape の -Y がワールド +Z（頭）。CCW で法線 +Z → 水平置き後は上向き
-  shape.moveTo(0, -0.62)
-  shape.quadraticCurveTo(-0.34, -0.55, -0.38, -0.32)
-  shape.lineTo(-0.36, -0.12)
-  shape.lineTo(-0.31, 0.08)
-  shape.lineTo(-0.26, 0.28)
-  shape.lineTo(-0.18, 0.48)
-  // 尾は1本にすぼめる（わずかに非対称で水面っぽさだけ残す）
-  shape.lineTo(-0.08, 0.62)
-  shape.lineTo(0, 0.78)
-  shape.lineTo(0.07, 0.6)
-  shape.lineTo(0.18, 0.48)
-  shape.lineTo(0.26, 0.28)
-  shape.lineTo(0.31, 0.08)
-  shape.lineTo(0.36, -0.12)
-  shape.lineTo(0.38, -0.32)
-  shape.quadraticCurveTo(0.34, -0.55, 0, -0.62)
-  return new ShapeGeometry(shape)
+/** 鼻先が原点（食いつき位置）、尾が -Z へ伸びる板。しならせるため縦に割る */
+const fishShadowGeometry = new PlaneGeometry(0.95, FISH_SHADOW_LENGTH, 1, 12)
+  .rotateX(-Math.PI / 2)
+  .translate(0, 0, -FISH_SHADOW_LENGTH / 2)
+
+/** 水中の魚影。輪郭は水ににじませ、種類が分かる形にはしない（大きさだけが手がかり） */
+function createShadowMaterial() {
+  return new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uFade: { value: 0 }, uPhase: { value: Math.random() * 6 }, uAmount: { value: 0.5 } },
+    vertexShader: /* glsl */ `
+      uniform float uPhase;
+      uniform float uAmount;
+      varying vec2 vBody;
+      void main() {
+        float s = -position.z / ${FISH_SHADOW_LENGTH.toFixed(2)};
+        vBody = vec2(position.x, s);
+        vec3 p = position;
+        p.x += sin(uPhase - s * 3.4) * uAmount * (0.1 + s * s) * 0.24;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uFade;
+      varying vec2 vBody;
+      void main() {
+        float s = vBody.y;
+        float x = abs(vBody.x);
+        // 胴 → くびれ → 尾びれ
+        float body = 0.225 * pow(clamp(s / 0.3, 0.0, 1.0), 0.55) * (1.0 - smoothstep(0.28, 0.86, s) * 0.88);
+        float tail = smoothstep(0.8, 0.97, s) * 0.2;
+        float edge = 0.035 + s * 0.03;
+        float shape = 1.0 - smoothstep(-edge, edge, x - max(body, tail));
+        // 胸びれ
+        float fin = 1.0 - smoothstep(0.0, 0.05, abs(s - 0.36 - (x - 0.2) * 0.75) - 0.045);
+        shape = max(shape, fin * step(0.14, x) * (1.0 - smoothstep(0.33, 0.42, x)) * 0.8);
+        shape *= smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.95, 1.0, s));
+        gl_FragColor = vec4(0.004, 0.035, 0.07, shape * 0.62 * uFade);
+      }`,
+  })
 }
-
-const fishShadowGeometry = createFishShadowGeometry()
 
 const HUNT_PHASES: ReadonlySet<CastPhase> = new Set([
   'approach',
@@ -260,44 +276,16 @@ function ambientXZ(s: ShadowRuntime, t: number): { x: number; z: number; yaw: nu
   return { x, z, yaw }
 }
 
-function setGroupFade(g: Group, fade: number, size: FishShadowSize) {
-  const sc = SIZE_SCALE[size] * (0.7 + fade * 0.3)
-  g.scale.setScalar(sc)
-  g.traverse((obj) => {
-    const mesh = obj as { material?: MeshBasicMaterial | MeshBasicMaterial[] }
-    const mats = mesh.material
-      ? Array.isArray(mesh.material)
-        ? mesh.material
-        : [mesh.material]
-      : []
-    for (const m of mats) {
-      if (!m || !('opacity' in m)) continue
-      const base = (m.userData.baseOpacity as number | undefined) ?? m.opacity
-      m.userData.baseOpacity = base
-      m.transparent = true
-      m.opacity = base * fade
-      m.depthWrite = false
-    }
-  })
-}
-
-/** 頭が重く尾がほつれた魚影。鼻先が group 原点＝食いつき位置になる */
-function FishShadowSilhouette() {
-  return (
-    <mesh
-      geometry={fishShadowGeometry}
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0, -FISH_SHADOW_NOSE_Z]}
-      renderOrder={4}
-    >
-      <meshBasicMaterial color="#021018" transparent opacity={0.7} depthWrite={false} />
-    </mesh>
-  )
+function setShadowFade(mesh: ShadowMesh, fade: number, size: FishShadowSize) {
+  mesh.scale.setScalar(SIZE_SCALE[size] * (0.7 + fade * 0.3))
+  mesh.material.uniforms.uFade.value = fade
 }
 
 /** 孤島まわりの海に浮かぶ魚影。近い影が餌に反応し、寿命で入れ替わる。 */
 export function SeaFishShadows() {
-  const refs = useRef<(Group | null)[]>([])
+  const materials = useMemo(() => Array.from({ length: SHORE_FISHING.shadowCount }, createShadowMaterial), [])
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+  const refs = useRef<(ShadowMesh | null)[]>([])
   const shadowsRef = useRef<ShadowRuntime[] | null>(null)
   const hunterRef = useRef<HunterState>({
     index: null,
@@ -484,13 +472,17 @@ export function SeaFishShadows() {
       const g = refs.current[i]
       if (!g) return
 
-      setGroupFade(g, s.fade, s.size)
+      setShadowFade(g, s.fade, s.size)
       if (s.fade <= 0.02 && !(wantHunt && hunter.index === i)) {
         g.visible = false
         return
       }
 
       const isHunter = wantHunt && hunter.index === i && bobberLand && pendingFishId
+      // 普段はゆったり、寄ってくるときと食いついた瞬間は速く尾を振る。大きい魚ほどゆっくり
+      const urgency = !isHunter ? 0.35 : castPhase === 'bite' ? 1.5 : 0.75 + hunter.tap * 0.6
+      g.material.uniforms.uPhase.value += (Math.min(delta, 0.05) * (3 + urgency * 11)) / Math.sqrt(SIZE_SCALE[s.size])
+      g.material.uniforms.uAmount.value = MathUtils.lerp(g.material.uniforms.uAmount.value, 0.35 + urgency * 0.6, 0.12)
       if (!isHunter || !bobberLand) {
         const amb = ambientXZ(s, t)
         g.position.set(amb.x, SHADOW_Y, amb.z)
@@ -551,22 +543,22 @@ export function SeaFishShadows() {
       g.position.set(hx, biteY, hz)
       g.rotation.y = hunter.yaw
       g.visible = castPhase !== 'reeling' && castPhase !== 'caught'
-      setGroupFade(g, Math.max(s.fade, 0.9), s.size)
+      setShadowFade(g, Math.max(s.fade, 0.9), s.size)
     })
   })
 
   return (
     <group>
       {Array.from({ length: SHORE_FISHING.shadowCount }, (_, i) => (
-        <group
+        <mesh
           key={i}
           ref={(el) => {
-            refs.current[i] = el
+            refs.current[i] = el as ShadowMesh | null
           }}
+          geometry={fishShadowGeometry}
+          material={materials[i]}
           renderOrder={4}
-        >
-          <FishShadowSilhouette />
-        </group>
+        />
       ))}
     </group>
   )

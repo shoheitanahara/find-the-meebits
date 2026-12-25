@@ -26,6 +26,10 @@ type SfxKind =
   | 'canRecycle'
   | 'balloonGet'
   | 'balloonRelease'
+  | 'castWhoosh'
+  | 'waterPlop'
+  | 'waterSplash'
+  | 'waterSplashBig'
 
 let audioContext: AudioContext | null = null
 
@@ -807,6 +811,23 @@ function playTreatSfx(ctx: AudioContext, kind: SfxKind): boolean {
   if (kind === 'balloonRelease') {
     scheduleSweep(ctx, now, { from: 520, to: 1250, duration: 0.7, gain: 0.05, type: 'sine' })
     scheduleSweep(ctx, now + 0.12, { from: 780, to: 1660, duration: 0.6, gain: 0.025, type: 'triangle' })
+    return true
+  }
+  // 釣り: 竿の風切り音・浮きの着水・水しぶき
+  if (kind === 'castWhoosh') {
+    scheduleNoiseHit(ctx, now, { duration: 0.22, gain: 0.09, filter: 'bandpass', frequency: 1500, q: 1.2 })
+    return true
+  }
+  if (kind === 'waterPlop') {
+    scheduleSweep(ctx, now, { from: 520, to: 190, duration: 0.11, gain: 0.07, type: 'sine' })
+    scheduleNoiseHit(ctx, now, { duration: 0.14, gain: 0.05, filter: 'lowpass', frequency: 1500 })
+    return true
+  }
+  if (kind === 'waterSplash' || kind === 'waterSplashBig') {
+    const big = kind === 'waterSplashBig'
+    scheduleNoiseHit(ctx, now, { duration: big ? 0.6 : 0.3, gain: big ? 0.17 : 0.1, filter: 'lowpass', frequency: big ? 1300 : 2200 })
+    scheduleNoiseHit(ctx, now + 0.05, { duration: big ? 0.45 : 0.2, gain: 0.045, filter: 'highpass', frequency: 3200 })
+    if (big) scheduleSweep(ctx, now, { from: 170, to: 60, duration: 0.28, gain: 0.11, type: 'sine' })
     return true
   }
   return false

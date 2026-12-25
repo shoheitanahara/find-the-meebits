@@ -1,6 +1,6 @@
 # Shore Fishing — アバター操作・島・落とし所
 
-最終更新: 2026-08-09
+最終更新: 2026-12-26
 
 ルート: `/shore-fishing` `/jp/shore-fishing`（Sea エリア西スロット）。  
 正本: `src/shoreFishing/`
@@ -43,7 +43,9 @@
 
 | 項目 | 場所 |
 |------|------|
-| 竿メッシュ・先端 | `world/FishingTackle.tsx`（`FishingRod`） |
+| 竿メッシュ・しなり・先端 | `world/FishingRod.tsx`（曲がりはシェーダーと穂先計算で同じ式） |
+| 竿・腕の時間割 | `world/fishingMotion.ts`（store の秒数の中でどう動くか。`FIGHT_PART` = 暴れる割合） |
+| 浮き・糸・掛かった魚 | `world/FishingTackle.tsx`（`FishingWorldFx`） |
 | 手オフセット | `SHORE_FISHING.rodHand` |
 | 体型フィット | `src/avatar/vrmHandPropFit.ts` |
 | プレイヤー | `player/ShoreFishingPlayer.tsx` |
@@ -88,8 +90,9 @@ canStandOnIsland(x, z, radius: number = SHORE_FISHING.playerCollisionRadius)
 | App | `src/shoreFishing/ShoreFishingApp.tsx` |
 | 島タイル | `islandTiles.ts` / `world/VoxelIslandGround.tsx` |
 | 岩 | `islandRocks.ts` / `world/IslandVoxelRocks.tsx` |
-| 魚ボクセル | `world/VoxelFish.tsx`（ホオジロは頭を一番太く） |
-| 影 | `world/SeaFishShadows.tsx` |
+| 魚ボクセル | `world/fishModels.ts`（断面から組む形と色）/ `world/VoxelFish.tsx`（泳ぎのしなり） |
+| 海・しぶき | `world/SeaSurface.tsx`（水面 `SEA_LEVEL`）/ `world/SeaSplashes.tsx`（`seaFx.ts` の `splashAt`・`rippleAt` で依頼） |
+| 影 | `world/SeaFishShadows.tsx`（種類が分かる形にしない。手がかりは大きさだけ） |
 | 釣りポーズ | `src/avatar/VRMLocomotion.ts` → `applyVRMFishingPose` |
 | BGM | `src/audio/shoreFishingAudioConfig.ts` → `/audio/fishing/Meebits Shore Fishing.mp3` |
 | BGM 再生 | `src/shoreFishing/ShoreFishingBgmSystem.tsx` |

@@ -4,6 +4,8 @@ import { applyOutdoorTimeOfDay, getSharedTimeOfDay, type OutdoorLook } from '../
 import { mixHex } from '../../top/parkTimeOfDay'
 import { FishingWorldFx } from './FishingTackle'
 import { IslandVoxelRocks } from './IslandVoxelRocks'
+import { SeaSplashes } from './SeaSplashes'
+import { SeaSurface } from './SeaSurface'
 import { SeaFishShadows } from './SeaFishShadows'
 import { VoxelIslandGround } from './VoxelIslandGround'
 
@@ -25,7 +27,6 @@ const DAY_LOOK: OutdoorLook = {
 /** 孤島ビーチ：ボクセル砂浜＋海。 */
 export function ShoreBeach() {
   const look = useMemo(() => applyOutdoorTimeOfDay(DAY_LOOK, getSharedTimeOfDay()), [])
-  const water = mixHex('#3aa0c4', '#0c2a48', 1 - look.fill)
   return (
     <>
       <color attach="background" args={[look.background]} />
@@ -42,23 +43,13 @@ export function ShoreBeach() {
       />
       <directionalLight position={[-6, 8, -4]} intensity={0.35 * look.fill} color="#a8c8e8" />
 
-      {/* 明るい海 */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
-        <planeGeometry args={[120, 120]} />
-        <meshStandardMaterial
-          color={water}
-          roughness={0.28}
-          metalness={0.22}
-          transparent
-          opacity={0.92}
-        />
-      </mesh>
-
+      <SeaSurface fill={look.fill} />
       <VoxelIslandGround />
       <IslandVoxelRocks />
 
       <SeaFishShadows />
       <FishingWorldFx />
+      <SeaSplashes color={mixHex('#8fb4c6', '#f2fbfb', look.fill)} />
     </>
   )
 }

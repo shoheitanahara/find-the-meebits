@@ -41,7 +41,7 @@ PFP Studio / 射的 / 歩行などで使う**落とし所**。Meebit のボク�
 
 ## 釣り（Shore Fishing）— 今回も苦労した点
 
-正本: `applyVRMFishingPose`（`VRMLocomotion.ts`）+ `FishingRod`（`shoreFishing/world/FishingTackle.tsx`）+ `vrmHandPropFit.ts`  
+正本: `applyVRMFishingPose`（`VRMLocomotion.ts`）+ `FishingRod`（`shoreFishing/world/FishingRod.tsx`）+ `vrmHandPropFit.ts`  
 アトラクション全体: **[shoreFishing.md](./shoreFishing.md)**
 
 ### 竿持ち右腕の脇（z）
@@ -105,3 +105,4 @@ Photo Booth では Head **正の X ≒ 顎上げ**、**負の X ≒ 顎引き**�
 - GM: 射撃腕 + 前傾リセット + 顎上げ（正 X）が安定
 - Walk: locomotion の左手前・右足前位相が自然
 - Fishing（2026-08）: 立ちは `rodArmZClosed`、歩きは `rodArmZWalk`。脇を歩くときまで閉じると棒、立ちで開けると竿が浮く
+- Fishing（2026-12）: 左手はリールに添える（`leftArmZReel` / `leftElbowReel`）。ひじを内側へ曲げるのは `leftLowerArm.z`。`x` は腕の軸まわりなので曲がらない
