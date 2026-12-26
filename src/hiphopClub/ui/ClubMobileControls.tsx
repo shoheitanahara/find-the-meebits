@@ -10,7 +10,7 @@ const JOYSTICK_RADIUS = 44
 const BASE_SIZE = 112
 const KNOB_SIZE = 44
 
-/** モバイル: ジョイスティック左、右は上から Sound / Seek / Dance + Talk */
+/** モバイル: ジョイスティック左、右は上段 Seek、下段 Sound と Talk か Dance */
 export function ClubMobileControls() {
   return (
     <div

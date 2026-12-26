@@ -17,7 +17,7 @@ const copy = {
   ja: { sit: '座る', stand: '立つ', key: 'E' },
 } as const
 
-/** モバイル: ジョイスティック左、右は上から Sound / Seek / Sit + Talk */
+/** モバイル: ジョイスティック左、右は上段 Seek、下段 Sound と Talk か Sit */
 export function LearnArtMobileControls() {
   return (
     <div className={`pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))_+_1.5rem)] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}>

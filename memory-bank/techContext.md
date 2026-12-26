@@ -274,4 +274,4 @@ npm run build
 - Trait Hunt の当たり判定は Museum と共通（`DISPLAY_WALLS`・`SCULPTURE_PLACEMENTS`）。どちらかの配置を動かすと両方に効く
 - ステージの準備完了は「目標の体数か、近くにいる全員」が読めたら（`vrmLodState.ts`）。出現位置しだいで近くの人数が目標に届かないことがある
 - 開始前メニューの配色は `ui/huntPanelTheme.ts`
-- シアター・クラブのスマホ右下のボタンは `concession/MobileActionCluster.tsx`。角は Talk / Next / Done 専用、左隣に 座る / 踊る、上に ±30 とミュート
+- シアター・クラブのスマホ右下のボタンは `concession/MobileActionCluster.tsx`。角は Talk / Next / Done と 座る / 踊る が同じ場所を使い、Talk 系が優先。その左にミュート、上に ±30
