@@ -122,10 +122,10 @@ function Instances({
   )
 }
 
-type BarCounterProps = { menu: readonly DrinkId[]; halfX: number; style: BarStyle }
+type BarCounterProps = { menu: readonly DrinkId[]; halfX: number; style: BarStyle; accent?: string }
 
 /** バーカウンター（正面 = +Z）。奥の棚に選べるドリンクが並ぶ */
-export function BarCounter({ menu, halfX, style }: BarCounterProps) {
+export function BarCounter({ menu, halfX, style, accent = '#e85cff' }: BarCounterProps) {
   const geometry = useMemo(() => buildBarGeometry(halfX, style), [halfX, style])
   useEffect(() => () => geometry.dispose(), [geometry])
   const length = halfX * 2
@@ -147,7 +147,7 @@ export function BarCounter({ menu, halfX, style }: BarCounterProps) {
         <>
           <mesh position={[0, 0.965, 0.9]}>
             <boxGeometry args={[length - 0.2, 0.025, 0.03]} />
-            <meshStandardMaterial color="#e85cff" emissive="#e85cff" emissiveIntensity={0.9} />
+            <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.9} />
           </mesh>
           <Text
             position={[0, 0.52, 0.915]}

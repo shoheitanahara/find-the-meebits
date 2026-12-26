@@ -1,7 +1,7 @@
 import { type BufferGeometry, MeshStandardMaterial } from 'three'
 import { getSculptureGeometry, type SculptureShape } from './sculptures/sculptureShapes'
 import { mergeStatic, staticBox } from './staticGeometry'
-import { SCULPTURE_POSITIONS } from './worldLandmarks'
+import { SCULPTURE_PLACEMENTS } from './worldLandmarks'
 
 /** 白い大理石と黒いブロンズ。陰は頂点カラーに焼いてある */
 const MARBLE = new MeshStandardMaterial({ color: '#ded8cd', roughness: 0.5, vertexColors: true })
@@ -12,18 +12,6 @@ const BRONZE = new MeshStandardMaterial({
   vertexColors: true,
 })
 const PLINTH = new MeshStandardMaterial({ roughness: 0.7, vertexColors: true })
-
-/** 会話のヒントが「黒い彫刻／白い彫刻」を案内するので、偶数番＝黒・奇数番＝白を守る */
-const LARGE_SHAPES: readonly SculptureShape[] = [
-  'reclining',
-  'draped',
-  'bird',
-  'column',
-  'pierced',
-  'torso',
-  'ring',
-  'cycladic',
-]
 
 const PLINTH_TOP = 0.62
 const plinthCache = new Map<'light' | 'dark', BufferGeometry>()
@@ -56,10 +44,11 @@ function getPlinthGeometry(tone: 'light' | 'dark') {
 export function MuseumSculptures() {
   return (
     <group dispose={null}>
-      {SCULPTURE_POSITIONS.map(([x, y, z], index) => {
-        const isDark = index % 2 === 0
+      {SCULPTURE_PLACEMENTS.map(({ shape, tone, scale, position: [x, y, z] }) => {
+        const isDark = tone === 'black'
         return (
-          <group key={`${x}-${z}`} position={[x, y, z]} rotation={[0, Math.atan2(-x, -z), 0]}>
+          // カメラは常に入口側から見るので、正面（+Z）を向けて少しだけ中央へ振る
+          <group key={shape} position={[x, y, z]} rotation={[0, -Math.sign(x) * 0.22, 0]}>
             <mesh
               castShadow
               receiveShadow
@@ -69,7 +58,8 @@ export function MuseumSculptures() {
             <mesh
               castShadow
               position={[0, PLINTH_TOP, 0]}
-              geometry={getSculptureGeometry(LARGE_SHAPES[index % LARGE_SHAPES.length])}
+              scale={scale}
+              geometry={getSculptureGeometry(shape)}
               material={isDark ? BRONZE : MARBLE}
             />
           </group>
@@ -79,9 +69,8 @@ export function MuseumSculptures() {
   )
 }
 
-const SHELF_SHAPES: readonly SculptureShape[] = [
-  'amphora', 'torso', 'endless', 'cycladic', 'vase', 'pierced', 'column', 'bird', 'draped', 'ring',
-]
+/** 大きな彫刻（SCULPTURE_PLACEMENTS）にない形だけを使う。ヒントの彫刻と取り違えないようにするため */
+const SHELF_SHAPES: readonly SculptureShape[] = ['vase', 'cycladic', 'draped']
 
 export const SHELF_SCULPTURE_VARIANT_COUNT = SHELF_SHAPES.length
 

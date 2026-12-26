@@ -4,6 +4,13 @@
  */
 import { useEffect, useMemo } from 'react'
 import { isMatchHallVenue } from '../game/venueConfig'
+import {
+  GALLERY_COLUMNS,
+  GALLERY_LOOKS,
+  GALLERY_ROWS,
+  type GalleryId,
+} from './museumGalleries'
+import { STATION_LOOKS } from './stationLandmarks'
 import { mergeStatic, staticBox } from './staticGeometry'
 import { Text } from './WorldText'
 import { RULE_BOARD, SIGNBOARD_POSITION, STAGE } from './worldLandmarks'
@@ -109,7 +116,7 @@ function SignStand({
       >
         {title}
       </Text>
-      <Text
+      {body ? <Text
         color={palette.subInk}
         fontSize={bodySize}
         lineHeight={1.5}
@@ -119,13 +126,90 @@ function SignStand({
         position={[left, titleY - titleSize * 1.08 * titleLines - 0.1, PRINT_Z]}
       >
         {body}
-      </Text>
+      </Text> : null}
       {children}
     </group>
   )
 }
 
-/** 入口の左右の看板（左 = ゲーム名、右 = 遊び方） */
+/** 案内図の大きさと、板の上での中心の高さ */
+const MAP_SIZE = 1
+const MAP_WIDTH_SCALE = 1.75
+const MAP_CENTER_Y = 1.0
+
+const MAP_ROOMS: ReadonlyArray<{ id: GalleryId; label: string; cols: [number, number]; rows: [number, number] }> = [
+  { id: 'blue', label: 'Blue', cols: [0, 1], rows: [0, 4] },
+  { id: 'red', label: 'Red', cols: [2, 3], rows: [0, 4] },
+  { id: 'green', label: 'Green', cols: [1, 2], rows: [0, 1] },
+  { id: 'center', label: 'Central Hall', cols: [1, 2], rows: [1, 2] },
+  { id: 'yellow', label: 'Yellow', cols: [1, 2], rows: [2, 3] },
+  { id: 'entrance', label: 'Entrance', cols: [1, 2], rows: [3, 4] },
+]
+
+/** 展示室の色と並びだけの案内図（作品の場所は載せない）。上 = 奥 */
+function FloorGuide({ palette, matchHall }: { palette: SignPalette; matchHall: boolean }) {
+  const rooms = useMemo(
+    () =>
+      MAP_ROOMS.map(({ id, label, cols, rows }) => {
+        const scale = MAP_SIZE / (GALLERY_ROWS[4] - GALLERY_ROWS[0])
+        const x0 = GALLERY_COLUMNS[cols[0]] * scale * MAP_WIDTH_SCALE
+        const x1 = GALLERY_COLUMNS[cols[1]] * scale * MAP_WIDTH_SCALE
+        const y0 = -GALLERY_ROWS[rows[0]] * scale
+        const y1 = -GALLERY_ROWS[rows[1]] * scale
+        const plain = GALLERY_LOOKS[id].sign === null
+        return {
+          label: matchHall ? STATION_LOOKS[id].label : label,
+          plain,
+          x: (x0 + x1) / 2,
+          y: MAP_CENTER_Y + (y0 + y1) / 2,
+          width: x1 - x0 - 0.025,
+          height: y0 - y1 - 0.025,
+          color: matchHall ? STATION_LOOKS[id].wall : plain ? '#d8d3c9' : GALLERY_LOOKS[id].wall,
+        }
+      }),
+    [matchHall],
+  )
+  const geometry = useMemo(
+    () =>
+      mergeStatic(
+        rooms.map(({ x, y, width, height, color }) => staticBox([width, height, 0.012], [x, y, PANEL_FRONT], color)),
+      ),
+    [rooms],
+  )
+  useEffect(() => () => geometry.dispose(), [geometry])
+
+  return (
+    <>
+      <mesh geometry={geometry}>
+        <meshStandardMaterial vertexColors roughness={0.8} />
+      </mesh>
+      {rooms.map(({ label, plain, x, y }) => (
+        <Text
+          key={label}
+          color={plain && !matchHall ? '#2a2622' : '#fbf7ee'}
+          fontSize={0.1}
+          textAlign="center"
+          anchorX="center"
+          anchorY="middle"
+          position={[x, y, PRINT_Z + 0.006]}
+        >
+          {label}
+        </Text>
+      ))}
+      <Text
+        color={palette.subInk}
+        fontSize={0.085}
+        anchorX="right"
+        anchorY="top"
+        position={[RULE_BOARD.panelWidth / 2 - MARGIN, 1.97, PRINT_Z]}
+      >
+        Colors mark the rooms
+      </Text>
+    </>
+  )
+}
+
+/** 入口の左右の看板（左 = 展示室の案内図、右 = 遊び方） */
 function EntranceSigns({ palette, matchHall }: { palette: SignPalette; matchHall: boolean }) {
   const { z, panelWidth: width, offsetX } = RULE_BOARD
   const shared = { width, height: 1.7, bottom: 0.42, palette }
@@ -134,18 +218,19 @@ function EntranceSigns({ palette, matchHall }: { palette: SignPalette; matchHall
       <SignStand
         {...shared}
         position={[-offsetX, 0, z]}
-        title={matchHall ? 'Trait\nHunt' : 'Find the\nMeebit'}
-        titleSize={0.31}
-        titleLines={2}
-        body={matchHall ? 'Spot the trait\nin the crowd.' : 'Your target is\nin the crowd.'}
+        title={matchHall ? 'Station map' : 'Floor guide'}
+        titleSize={0.24}
+        body=""
         bodySize={0.15}
-      />
+      >
+        <FloorGuide palette={palette} matchHall={matchHall} />
+      </SignStand>
       <SignStand
         {...shared}
         position={[offsetX, 0, z]}
         title="How to play"
         titleSize={0.24}
-        body={'1   Check your target\n2   Walk the gallery\n3   Talk at the red dot'}
+        body={`1   Check your target\n2   ${matchHall ? 'Walk the station' : 'Walk the gallery'}\n3   Talk at the red dot`}
         bodySize={0.15}
       >
         {/* 3 行目の右に、実物と同じ赤い印 */}

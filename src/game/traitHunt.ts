@@ -31,9 +31,9 @@ type TraitHuntPoolsFile = {
 }
 
 const STAGE_COUNT = 3
-/** Match Museum stage 1–3 crowd sizes (PC 200→, SP 100→). */
-const PC_TRAIT_HUNT_NPC_COUNTS = [200, 250, 300] as const
-const SP_TRAIT_HUNT_NPC_COUNTS = [100, 125, 150] as const
+/** 全 3 ステージの人数。最終ステージは Museum の最終と同じ（スマホは PC の半分） */
+const PC_TRAIT_HUNT_NPC_COUNTS = [200, 300, 400] as const
+const SP_TRAIT_HUNT_NPC_COUNTS = [100, 150, 200] as const
 /** Trait types that are too hard / subtle for Trait Hunt quests. */
 const EXCLUDED_TRAIT_TYPES = new Set([
   'Earring',

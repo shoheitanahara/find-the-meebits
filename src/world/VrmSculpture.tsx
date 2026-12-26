@@ -11,13 +11,14 @@ import {
 } from './vrmSculptureCache'
 import type { VrmSculpturePedestal } from './worldLandmarks'
 
-export type SculptureTone = 'museum' | 'club' | 'copper' | 'wood'
+export type SculptureTone = 'museum' | 'club' | 'copper' | 'wood' | 'hologram'
 
+/** クラブ向け — 金色（環境マップがないので金属感は控えめ） */
 const CLUB_SCULPTURE_MATERIAL = new MeshStandardMaterial({
-  color: '#52525b',
-  roughness: 0.42,
-  metalness: 0.22,
-  emissive: '#27272a',
+  color: '#c9984a',
+  roughness: 0.34,
+  metalness: 0.25,
+  emissive: '#5a3a12',
   emissiveIntensity: 0.35,
 })
 
@@ -42,11 +43,37 @@ const WOOD_SCULPTURE_MATERIAL = new MeshStandardMaterial({
   emissiveIntensity: 0.25,
 })
 
+/** 宇宙ステーション向け — 走査線の入った立体映像 */
+const HOLOGRAM_MATERIAL = new MeshStandardMaterial({
+  color: '#2a90b8',
+  emissive: '#1c86b0',
+  emissiveIntensity: 0.75,
+  roughness: 0.6,
+  transparent: true,
+  opacity: 0.82,
+})
+HOLOGRAM_MATERIAL.onBeforeCompile = (shader) => {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying float vHoloY;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvHoloY = (modelMatrix * vec4(transformed, 1.0)).y;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying float vHoloY;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float line = 0.5 + 0.5 * sin(vHoloY * 62.0);
+      totalEmissiveRadiance *= 0.6 + 0.8 * line;
+      diffuseColor.a *= 0.7 + 0.3 * line;`,
+    )
+}
+HOLOGRAM_MATERIAL.customProgramCacheKey = () => 'meebit-hologram'
+
 /** 単色素材に置き換えるトーン（museum は元の色のまま） */
 const TONE_MATERIALS: Partial<Record<SculptureTone, MeshStandardMaterial>> = {
   club: CLUB_SCULPTURE_MATERIAL,
   copper: COPPER_SCULPTURE_MATERIAL,
   wood: WOOD_SCULPTURE_MATERIAL,
+  hologram: HOLOGRAM_MATERIAL,
 }
 
 function applySculptureMaterial(root: Object3D, material: MeshStandardMaterial) {

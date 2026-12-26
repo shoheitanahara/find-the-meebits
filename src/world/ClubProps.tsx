@@ -1,672 +1,405 @@
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import { BufferAttribute, BufferGeometry, Color, type InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Euler, Vector3 } from 'three'
+import { BarCounter } from '../concession/BarCounter'
+import type { DrinkId } from '../top/treats/treatConfig'
 import {
   CLUB_BAR_PLACEMENTS,
-  CLUB_COLLISION,
-  CLUB_COUCH_PLACEMENTS,
   CLUB_DJ_BOOTH_LAYOUT,
   CLUB_DJ_BOOTH_POSITION,
-  CLUB_NEON_PLACEMENTS,
-  CLUB_PARTITION_PLACEMENTS,
+  CLUB_ENTRANCE_SIGN,
+  CLUB_FEATURES,
+  CLUB_LOUNGE_PLACEMENTS,
   CLUB_SPEAKER_PLACEMENTS,
   CLUB_VRM_SCULPTURE_PLACEMENTS,
-  type ClubNeonPlacement,
+  type ClubFeatureId,
 } from './clubLandmarks'
+import { KitModel, type ModelKit } from './modelKit'
 import { VrmSculpture } from './VrmSculpture'
+import { Text } from './WorldText'
 
-const EDGE_TRIM = '#f4f0ff'
-const EDGE_EMISSIVE = 0.48
+const GOLD = '#c99a4a'
+const BLACK = '#17131c'
+const CHROME = '#aeb0bb'
 
-function PropEdge({
-  position,
-  size,
-  color = EDGE_TRIM,
-}: {
-  position: [number, number, number]
-  size: [number, number, number]
-  color?: string
-}) {
-  return (
-    <mesh position={position}>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={EDGE_EMISSIVE} roughness={0.35} />
-    </mesh>
-  )
+/** 縦筋の入った布張り。width は筋を並べる向き */
+function tuftedBack(kit: ModelKit, width: number, x: number, z: number, along: 'x' | 'z', color: string, light: string) {
+  const count = Math.round(width / 0.62)
+  const step = width / count
+  for (let i = 0; i < count; i += 1) {
+    const offset = (i - (count - 1) / 2) * step
+    const size = along === 'x' ? ([step - 0.05, 0.86, 0.34] as const) : ([0.34, 0.86, step - 0.05] as const)
+    kit.box(size, along === 'x' ? [x + offset, 0.87, z] : [x, 0.87, z + offset], i % 2 ? color : light)
+  }
 }
 
-function ClubPartition({
-  position,
-  size,
-}: {
-  position: [number, number, number]
-  size: [number, number, number]
-}) {
-  const [width, height, depth] = size
-  const postCount = Math.max(3, Math.round(width / 2.4))
-  const postSpacing = width / (postCount - 1)
-  const postXs = Array.from({ length: postCount }, (_, index) => -width / 2 + postSpacing * index)
-  const ropeY = -height / 2 + 0.72
-  const lowerRopeY = -height / 2 + 0.42
-
-  return (
-    <group position={position}>
-      <mesh receiveShadow position={[0, -height / 2 + 0.03, 0]}>
-        <boxGeometry args={[width, 0.06, depth * 0.55]} />
-        <meshStandardMaterial color="#1a1028" roughness={0.92} metalness={0.08} />
-      </mesh>
-
-      {postXs.map((postX, index) => (
-        <group key={`post-${index}`} position={[postX, -height / 2, 0]}>
-          <mesh castShadow position={[0, 0.05, 0]}>
-            <cylinderGeometry args={[0.16, 0.18, 0.1, 12]} />
-            <meshStandardMaterial color="#27272a" metalness={0.75} roughness={0.28} />
-          </mesh>
-          <mesh castShadow position={[0, 0.52, 0]}>
-            <cylinderGeometry args={[0.045, 0.05, 0.94, 10]} />
-            <meshStandardMaterial color="#d4d4d8" metalness={0.88} roughness={0.22} />
-          </mesh>
-          <mesh position={[0, 1.02, 0]}>
-            <sphereGeometry args={[0.075, 12, 12]} />
-            <meshStandardMaterial color="#fbbf24" metalness={0.9} roughness={0.18} emissive="#f59e0b" emissiveIntensity={0.12} />
-          </mesh>
-        </group>
-      ))}
-
-      {postXs.slice(0, -1).map((postX, index) => {
-        const nextX = postXs[index + 1]
-        const segmentWidth = nextX - postX
-        const centerX = postX + segmentWidth / 2
-
-        return (
-          <group key={`rope-${index}`}>
-            <mesh position={[centerX, ropeY, 0.02]}>
-              <boxGeometry args={[segmentWidth * 0.96, 0.055, 0.055]} />
-              <meshStandardMaterial color="#9f1239" roughness={0.78} emissive="#be123c" emissiveIntensity={0.08} />
-            </mesh>
-            <mesh position={[centerX, lowerRopeY, 0.02]}>
-              <boxGeometry args={[segmentWidth * 0.96, 0.045, 0.045]} />
-              <meshStandardMaterial color="#881337" roughness={0.82} emissive="#9f1239" emissiveIntensity={0.06} />
-            </mesh>
-          </group>
-        )
-      })}
-    </group>
-  )
+/** コの字のソファ席（正面 = +Z） */
+function lounge(kit: ModelKit, tone: 'red' | 'blue') {
+  const [velvet, light, seat, glow] =
+    tone === 'red' ? ['#7d2036', '#8f2a42', '#a03a50', '#ff5f7c'] : ['#243f85', '#2e4d9b', '#3e60b0', '#5b9bff']
+  kit.box([8, 0.12, 6.8], [0, 0.06, 0], '#1d1722')
+  kit.box([8.04, 0.03, 6.84], [0, 0.125, 0], GOLD, 'metal')
+  kit.box([7.86, 0.03, 6.66], [0, 0.14, 0], '#2a212f')
+  // 足元の間接照明
+  kit.box([7.7, 0.04, 0.03], [0, 0.03, 3.42], glow, 'glow')
+  // 奥と左右のソファ
+  kit.box([7.4, 0.34, 1.3], [0, 0.33, -2.5], velvet)
+  kit.box([7.6, 0.96, 0.16], [0, 0.63, -3.2], BLACK)
+  tuftedBack(kit, 7.2, 0, -2.98, 'x', velvet, light)
+  for (const side of [-1, 1]) {
+    kit.box([1.3, 0.34, 3.6], [side * 3.1, 0.33, -0.1], velvet)
+    kit.box([0.16, 0.96, 5.2], [side * 3.82, 0.63, -0.7], BLACK)
+    tuftedBack(kit, 3.5, side * 3.58, -0.1, 'z', velvet, light)
+    for (const z of [-0.98, 0.8]) kit.box([1.02, 0.16, 1.7], [side * 2.9, 0.58, z], seat)
+    kit.box([0.44, 0.4, 0.2], [side * 2.7, 0.84, -2.55], tone === 'red' ? '#d9b36a' : '#c7cde0', 'matte', [0.35, side * 0.4, 0])
+  }
+  for (const x of [-1.62, 0, 1.62]) kit.box([1.54, 0.16, 1.02], [x, 0.58, -2.32], seat)
+  // 低い丸テーブルとボトル
+  kit.cylinder(1.02, 1.02, 0.06, [0, 0.66, 0.3], '#3a3040', 'metal', undefined, 28)
+  kit.torus(1.02, 0.03, [0, 0.66, 0.3], GOLD, 'metal', [Math.PI / 2, 0, 0])
+  kit.cylinder(0.12, 0.4, 0.5, [0, 0.4, 0.3], GOLD, 'metal')
+  kit.cylinder(0.24, 0.19, 0.3, [0.3, 0.84, 0.12], CHROME, 'metal')
+  kit.cylinder(0.035, 0.09, 0.5, [0.32, 1.02, 0.12], '#2f6b46', 'metal', [0.1, 0, -0.25])
+  for (const [x, z] of [[-0.42, 0.1], [-0.2, 0.62], [0.35, 0.72]]) {
+    kit.cylinder(0.06, 0.035, 0.16, [x, 0.8, z], '#e9d6b0', 'metal')
+  }
+  kit.sphere(0.1, [-0.05, 0.78, 0.25], '#ffc98a', 'glow')
+  kit.pool(5.4, 5, [0, 0.17, 0.3], tone === 'red' ? '#ff9a7a' : '#86aaff', 0.32)
 }
 
-function VipLounge({ rotationY, position }: { position: [number, number, number]; rotationY: number }) {
-  const sofaVelvet = '#5b1d6d'
-  const sofaHighlight = '#7e22ce'
-  const gold = '#fbbf24'
-
-  return (
-    <group position={[position[0], 0, position[2]]} rotation={[0, rotationY, 0]} scale={2}>
-      <mesh receiveShadow position={[0, 0.05, 0]}>
-        <boxGeometry args={[4.1, 0.1, 3.5]} />
-        <meshStandardMaterial color="#140b1f" roughness={0.55} metalness={0.18} />
-      </mesh>
-      <PropEdge color={gold} position={[0, 0.11, 0]} size={[4.12, 0.03, 3.52]} />
-
-      <mesh position={[0, 0.13, 0.15]}>
-        <boxGeometry args={[3.5, 0.03, 2.6]} />
-        <meshStandardMaterial color="#7f1d1d" roughness={0.9} emissive="#991b1b" emissiveIntensity={0.05} />
-      </mesh>
-
-      <mesh castShadow receiveShadow position={[0, 0.24, -0.95]}>
-        <boxGeometry args={[3.2, 0.28, 0.72]} />
-        <meshStandardMaterial color={sofaVelvet} roughness={0.82} />
-      </mesh>
-      <PropEdge color={gold} position={[0, 0.39, -0.95]} size={[3.22, 0.04, 0.74]} />
-      <mesh castShadow position={[0, 0.42, -0.95]}>
-        <boxGeometry args={[3.05, 0.34, 0.18]} />
-        <meshStandardMaterial color={sofaHighlight} roughness={0.8} />
-      </mesh>
-
-      <mesh castShadow receiveShadow position={[-1.35, 0.24, 0.05]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[2.1, 0.28, 0.72]} />
-        <meshStandardMaterial color={sofaVelvet} roughness={0.82} />
-      </mesh>
-      <mesh castShadow position={[-1.35, 0.42, 0.05]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[1.95, 0.34, 0.18]} />
-        <meshStandardMaterial color={sofaHighlight} roughness={0.8} />
-      </mesh>
-
-      {[-0.95, 0, 0.95].map((seatX) => (
-        <mesh key={`seat-${seatX}`} castShadow position={[seatX, 0.18, -0.35]}>
-          <boxGeometry args={[0.88, 0.16, 1.05]} />
-          <meshStandardMaterial color="#6b21a8" roughness={0.84} />
-        </mesh>
-      ))}
-      <mesh castShadow position={[-0.55, 0.18, 0.35]} rotation={[0, Math.PI / 2, 0]}>
-        <boxGeometry args={[0.88, 0.16, 1.05]} />
-        <meshStandardMaterial color="#6b21a8" roughness={0.84} />
-      </mesh>
-
-      {[
-        [-1.05, 0.34, -0.55],
-        [0.95, 0.34, -0.55],
-        [-0.95, 0.34, 0.45],
-      ].map(([pillowX, pillowY, pillowZ], index) => (
-        <mesh key={`pillow-${index}`} position={[pillowX, pillowY, pillowZ]}>
-          <boxGeometry args={[0.34, 0.18, 0.34]} />
-          <meshStandardMaterial color={index === 1 ? '#f472b6' : '#c4b5fd'} roughness={0.75} emissive="#a855f7" emissiveIntensity={0.08} />
-        </mesh>
-      ))}
-
-      <mesh castShadow position={[0.55, 0.28, 0.45]}>
-        <cylinderGeometry args={[0.42, 0.48, 0.06, 20]} />
-        <meshStandardMaterial color="#fafafa" roughness={0.2} metalness={0.12} transparent opacity={0.92} />
-      </mesh>
-      <mesh position={[0.55, 0.18, 0.45]}>
-        <cylinderGeometry args={[0.08, 0.12, 0.22, 12]} />
-        <meshStandardMaterial color={gold} metalness={0.85} roughness={0.25} />
-      </mesh>
-      <mesh position={[0.42, 0.34, 0.45]}>
-        <cylinderGeometry args={[0.045, 0.05, 0.24, 10]} />
-        <meshStandardMaterial color="#166534" roughness={0.55} />
-      </mesh>
-      {[
-        [0.68, 0.31, 0.38],
-        [0.68, 0.31, 0.52],
-      ].map(([glassX, glassY, glassZ], index) => (
-        <mesh key={`glass-${index}`} position={[glassX, glassY, glassZ]}>
-          <cylinderGeometry args={[0.035, 0.04, 0.12, 10]} />
-          <meshStandardMaterial color="#e0f2fe" roughness={0.15} metalness={0.05} transparent opacity={0.75} />
-        </mesh>
-      ))}
-
-      <mesh position={[0, 1.05, -1.15]}>
-        <boxGeometry args={[1.05, 0.16, 0.08]} />
-        <meshStandardMaterial color={gold} emissive="#fbbf24" emissiveIntensity={0.55} roughness={0.35} />
-      </mesh>
-      <mesh position={[-0.34, 1.05, -1.15]}>
-        <boxGeometry args={[0.18, 0.16, 0.08]} />
-        <meshStandardMaterial color="#f472b6" emissive="#ec4899" emissiveIntensity={0.75} />
-      </mesh>
-      <mesh position={[0.34, 1.05, -1.15]}>
-        <boxGeometry args={[0.18, 0.16, 0.08]} />
-        <meshStandardMaterial color="#f472b6" emissive="#ec4899" emissiveIntensity={0.75} />
-      </mesh>
-
-      {[-1.45, 1.45].map((stanchionX) => (
-        <group key={`vip-rope-${stanchionX}`} position={[stanchionX, 0, 1.55]}>
-          <mesh position={[0, 0.05, 0]}>
-            <cylinderGeometry args={[0.12, 0.14, 0.08, 10]} />
-            <meshStandardMaterial color="#27272a" metalness={0.75} roughness={0.28} />
-          </mesh>
-          <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.035, 0.04, 0.72, 8]} />
-            <meshStandardMaterial color="#e5e7eb" metalness={0.88} roughness={0.22} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[0, 0.5, 1.57]}>
-        <boxGeometry args={[2.55, 0.04, 0.04]} />
-        <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={0.2} roughness={0.45} />
-      </mesh>
-    </group>
-  )
+/** 三段積みのスピーカー */
+function speaker(kit: ModelKit) {
+  const driver = (y: number, z: number, radius: number) => {
+    const flat = [Math.PI / 2, 0, 0] as const
+    kit.torus(radius, radius * 0.12, [0, y, z], '#5a5663', 'metal')
+    kit.cylinder(radius * 0.94, radius * 0.94, 0.02, [0, y, z], '#0d0b10', 'matte', flat, 24)
+    kit.cylinder(radius * 0.3, radius * 0.42, 0.06, [0, y, z + 0.03], '#8d8896', 'metal', flat)
+  }
+  kit.box([1.44, 0.08, 1.1], [0, 0.04, 0], '#0b0a0d')
+  kit.box([1.4, 1.36, 1.04], [0, 0.77, 0], '#211c28')
+  kit.box([1.28, 1.24, 0.03], [0, 0.77, 0.52], '#15121a')
+  driver(0.77, 0.54, 0.5)
+  kit.box([1.4, 1.36, 1.04], [0, 2.15, 0], '#211c28')
+  kit.box([1.28, 1.24, 0.03], [0, 2.15, 0.52], '#15121a')
+  driver(2.15, 0.54, 0.5)
+  kit.box([1.3, 0.76, 0.9], [0, 3.23, 0], '#2a2432')
+  driver(3.23, 0.46, 0.22)
+  for (const x of [-0.42, 0.42]) kit.box([0.22, 0.5, 0.03], [x, 3.23, 0.46], '#0d0b10')
 }
 
-function BarBottle({
-  position,
-  height = 0.34,
-  bodyColor,
-  labelColor,
-}: {
-  position: [number, number, number]
-  height?: number
-  bodyColor: string
-  labelColor?: string
-}) {
-  const bodyHeight = height * 0.72
-  const neckHeight = height * 0.2
-
-  return (
-    <group position={position}>
-      <mesh castShadow position={[0, bodyHeight / 2, 0]}>
-        <cylinderGeometry args={[0.055, 0.065, bodyHeight, 10]} />
-        <meshStandardMaterial color={bodyColor} roughness={0.45} metalness={0.08} />
-      </mesh>
-      {labelColor ? (
-        <mesh position={[0, bodyHeight * 0.45, 0.058]}>
-          <boxGeometry args={[0.07, bodyHeight * 0.42, 0.01]} />
-          <meshStandardMaterial color={labelColor} roughness={0.7} />
-        </mesh>
-      ) : null}
-      <mesh position={[0, bodyHeight + neckHeight / 2, 0]}>
-        <cylinderGeometry args={[0.022, 0.028, neckHeight, 8]} />
-        <meshStandardMaterial color="#d4d4d8" roughness={0.35} metalness={0.25} />
-      </mesh>
-      <mesh position={[0, bodyHeight + neckHeight + 0.02, 0]}>
-        <cylinderGeometry args={[0.03, 0.03, 0.04, 8]} />
-        <meshStandardMaterial color="#3f3f46" roughness={0.5} metalness={0.35} />
-      </mesh>
-    </group>
-  )
-}
-
-function BarGlass({ position }: { position: [number, number, number] }) {
-  return (
-    <mesh position={position}>
-      <cylinderGeometry args={[0.04, 0.045, 0.11, 10]} />
-      <meshStandardMaterial color="#e0f2fe" roughness={0.12} metalness={0.04} transparent opacity={0.78} />
-    </mesh>
-  )
-}
-
-const BAR_BOTTLE_COLORS = [
-  { body: '#78350f', label: '#fbbf24' },
-  { body: '#14532d', label: '#fef08a' },
-  { body: '#1e3a8a', label: '#ffffff' },
-  { body: '#7f1d1d', label: '#fecaca' },
-  { body: '#3f1d5c', label: '#e9d5ff' },
-  { body: '#422006', label: '#fde68a' },
-  { body: '#0f766e', label: '#ccfbf1' },
-  { body: '#334155', label: '#cbd5e1' },
-] as const
-
-function WhiteSpeakerDriver({ y, radius }: { y: number; radius: number }) {
-  return (
-    <mesh position={[0, y, 0.42]}>
-      <circleGeometry args={[radius, 28]} />
-      <meshStandardMaterial color="#fafafa" emissive="#ffffff" emissiveIntensity={0.14} roughness={0.35} />
-    </mesh>
-  )
-}
-
-function ClubSpeaker({ position, rotationY }: { position: [number, number, number]; rotationY: number }) {
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh position={[0, 0.04, 0]}>
-        <boxGeometry args={[1.1, 0.08, 0.85]} />
-        <meshStandardMaterial color="#09090b" roughness={0.95} />
-      </mesh>
-
-      <mesh castShadow position={[0, 0.62, 0]}>
-        <boxGeometry args={[1.05, 1.16, 0.8]} />
-        <meshStandardMaterial color="#0a0a0a" roughness={0.9} metalness={0.05} />
-      </mesh>
-      <WhiteSpeakerDriver radius={0.34} y={0.62} />
-
-      <mesh castShadow position={[0, 1.52, 0]}>
-        <boxGeometry args={[0.95, 0.92, 0.74]} />
-        <meshStandardMaterial color="#111111" roughness={0.88} metalness={0.06} />
-      </mesh>
-      <WhiteSpeakerDriver radius={0.26} y={1.52} />
-
-      <mesh castShadow position={[0, 2.28, 0]}>
-        <boxGeometry args={[0.82, 0.72, 0.66]} />
-        <meshStandardMaterial color="#18181b" roughness={0.86} metalness={0.08} />
-      </mesh>
-      <WhiteSpeakerDriver radius={0.18} y={2.28} />
-    </group>
-  )
-}
-
-function ClubBar({
-  position,
-  rotationY,
-  neonColor,
-  barIndex,
-}: {
-  position: [number, number, number]
-  rotationY: number
-  neonColor: string
-  barIndex: number
-}) {
-  const shelfBottleSlots = Array.from({ length: 18 }, (_, index) => {
-    const row = Math.floor(index / 6)
-    const col = index % 6
-    const palette = BAR_BOTTLE_COLORS[(index + barIndex * 3) % BAR_BOTTLE_COLORS.length]
-    return {
-      x: -2.25 + col * 0.9,
-      y: 0.92 + row * 0.38,
-      z: -0.78,
-      height: 0.28 + ((index + barIndex) % 4) * 0.05,
-      ...palette,
+const FEATURES: Record<ClubFeatureId, (kit: ModelKit) => void> = {
+  // 赤いロープの列。間に赤いじゅうたん
+  ropes(kit) {
+    kit.box([8.8, 0.03, 1.9], [0, 0.03, 0], '#8c1f33')
+    for (const z of [-1, 1]) {
+      const posts = [-4.2, -2.1, 0, 2.1, 4.2]
+      posts.forEach((x, i) => {
+        kit.cylinder(0.2, 0.24, 0.06, [x, 0.03, z], GOLD, 'metal')
+        kit.cylinder(0.035, 0.035, 0.98, [x, 0.5, z], GOLD, 'metal')
+        kit.sphere(0.075, [x, 1.02, z], '#e2bb70', 'metal')
+        if (i === posts.length - 1) return
+        // ゆるく垂れるロープ
+        const segments = 8
+        const y = (t: number) => 0.9 - Math.sin(Math.PI * t) * 0.26
+        for (let k = 0; k < segments; k += 1) {
+          const t0 = k / segments
+          const t1 = (k + 1) / segments
+          kit.rod([x + t0 * 2.1, y(t0), z], [x + t1 * 2.1, y(t1), z], 0.04, '#a5203a', 'matte')
+        }
+      })
     }
-  })
-  const counterBottleSlots = Array.from({ length: 10 }, (_, index) => {
-    const palette = BAR_BOTTLE_COLORS[(index + barIndex * 5) % BAR_BOTTLE_COLORS.length]
-    return {
-      x: -2.4 + index * 0.52,
-      y: 0.66,
-      z: 0.18 + (index % 2) * 0.08,
-      height: 0.22 + (index % 3) * 0.06,
-      ...palette,
+    kit.pool(10, 5, [0, 0.05, 0], '#ff7a86', 0.22)
+  },
+  // ろうそくの灯る立ち飲みテーブル
+  cocktails(kit) {
+    for (const x of [-3.2, 0, 3.2]) {
+      kit.cylinder(0.42, 0.48, 0.05, [x, 0.03, 0], '#2a2430', 'metal', undefined, 22)
+      kit.cylinder(0.045, 0.045, 1.05, [x, 0.55, 0], GOLD, 'metal')
+      kit.cylinder(0.74, 0.74, 0.06, [x, 1.1, 0], '#4a3630', 'matte', undefined, 26)
+      kit.torus(0.74, 0.025, [x, 1.1, 0], GOLD, 'metal', [Math.PI / 2, 0, 0])
+      kit.cylinder(0.1, 0.09, 0.16, [x, 1.21, 0], '#f2a65a', 'glow')
+      kit.sphere(0.035, [x, 1.34, 0], '#fff0c2', 'glow', 1.8)
+      kit.cylinder(0.12, 0.02, 0.12, [x - 0.34, 1.3, 0.2], '#f3b6c8', 'metal')
+      kit.cylinder(0.012, 0.012, 0.16, [x - 0.34, 1.19, 0.2], CHROME, 'metal')
+      kit.cylinder(0.06, 0.05, 0.2, [x + 0.36, 1.23, 0.12], '#e0a04a', 'metal')
+      kit.pool(3.8, 3.8, [x, 0.04, 0], '#ffb870', 0.42)
     }
+  },
+  // 光る大水槽（魚とガラスは別メッシュ）
+  aquarium(kit) {
+    kit.box([12, 0.5, 2.3], [0, 0.25, 0], '#1b1822')
+    kit.box([12.1, 0.07, 2.36], [0, 0.53, 0], GOLD, 'metal')
+    kit.box([11.7, 1.5, 0.04], [0, 1.32, -1.02], '#0e5f86', 'glow')
+    kit.box([11.66, 0.49, 0.05], [0, 1.82, -1.01], '#1f8fb4', 'glow')
+    kit.box([11.76, 0.1, 2.1], [0, 0.6, 0], '#d8bd8c')
+    kit.box([12.1, 0.1, 0.16], [0, 2.12, -1.06], '#1b1822')
+    for (const x of [-5.95, 5.95]) for (const z of [-1.08, 1.08]) kit.box([0.1, 1.6, 0.1], [x, 1.34, z], GOLD, 'metal')
+    // さんご・岩・水草
+    const corals = ['#ff7f6b', '#ffb14d', '#e86bb0', '#8f7be0']
+    for (let i = 0; i < 11; i += 1) {
+      const x = -5.2 + i * 1.04
+      const z = -0.5 + ((i * 7) % 5) * 0.22
+      if (i % 3 === 0) {
+        kit.sphere(0.34, [x, 0.66, z], '#5b5f70', 'matte', 0.7)
+      } else {
+        const coral = corals[i % corals.length]
+        const height = 0.42 + (i % 4) * 0.13
+        for (const [dx, tilt] of [[0, 0], [0.12, -0.45], [-0.12, 0.4]]) {
+          kit.cylinder(0.045, 0.06, height, [x + dx, 0.62 + height / 2, z], coral, 'matte', [0, 0, tilt], 8)
+        }
+      }
+      if (i % 2) kit.box([0.06, 0.95, 0.03], [x + 0.45, 1.1, z - 0.2], '#3f9a6a', 'matte', [0, 0.3, 0.08])
+    }
+    kit.pool(17, 8, [0, 0.04, 1.2], '#49c8ee', 0.42)
+  },
+  // ビリヤード台 2 台
+  billiards(kit) {
+    for (const x of [-3.2, 3.2]) {
+      kit.at(x, 0, 0, () => {
+        kit.box([4.4, 0.16, 2.5], [0, 0.86, 0], '#5b3422')
+        kit.box([3.9, 0.02, 2], [0, 0.95, 0], '#1d7a63')
+        for (const z of [-1.1, 1.1]) kit.box([4.4, 0.14, 0.24], [0, 1, z], '#6f412a')
+        for (const side of [-2.08, 2.08]) kit.box([0.24, 0.14, 2.5], [side, 1, 0], '#6f412a')
+        for (const px of [-1.93, 0, 1.93]) {
+          for (const pz of [-0.97, 0.97]) kit.cylinder(0.11, 0.11, 0.02, [px, 0.966, pz], '#0b0a0d')
+        }
+        for (const px of [-1.8, 1.8]) for (const pz of [-0.9, 0.9]) kit.box([0.24, 0.8, 0.24], [px, 0.4, pz], '#432619')
+        const balls = ['#f2c230', '#2b53c9', '#d23b34', '#7a3fb0', '#ef7f2c', '#2f8f4d']
+        balls.forEach((ball, i) => {
+          const row = i < 1 ? 0 : i < 3 ? 1 : 2
+          const column = i - (row * (row + 1)) / 2
+          kit.sphere(0.075, [0.8 + row * 0.14, 1.03, (column - row / 2) * 0.16], ball, 'metal')
+        })
+        kit.sphere(0.075, [-1, 1.03, 0.1], '#f7f2e6', 'metal')
+        kit.rod([-2.6, 1.14, 0.42], [-1.12, 1.04, 0.13], 0.022, '#d9b27a', 'matte')
+        kit.pool(6.4, 4.6, [0, 0.98, 0], '#d8f0c0', 0.24)
+        kit.pool(7, 6, [0, 0.04, 0], '#c9e6b8', 0.2)
+      })
+    }
+  },
+  // シャンパンタワー
+  champagne(kit) {
+    kit.box([5.8, 0.86, 2.4], [0, 0.43, 0], '#f0e6d4')
+    for (let i = 0; i < 15; i += 1) kit.box([0.05, 0.8, 0.03], [-2.7 + i * 0.386, 0.42, 1.205], '#d8c9ae')
+    kit.box([5.9, 0.05, 2.5], [0, 0.88, 0], GOLD, 'metal')
+    const pitch = 0.26
+    for (let level = 0; level < 5; level += 1) {
+      const side = 5 - level
+      for (let a = 0; a < side; a += 1) {
+        for (let b = 0; b < side; b += 1) {
+          const x = (a - (side - 1) / 2) * pitch
+          const z = (b - (side - 1) / 2) * pitch
+          const y = 0.92 + level * 0.27
+          kit.cylinder(0.12, 0.05, 0.13, [x, y + 0.19, z], '#ffd98c', 'glow', undefined, 8)
+          kit.cylinder(0.014, 0.07, 0.13, [x, y + 0.065, z], '#d9d3c6', 'metal', undefined, 6)
+        }
+      }
+    }
+    for (const x of [-2.2, -1.75, 1.75, 2.2]) {
+      kit.cylinder(0.1, 0.11, 0.46, [x, 1.13, 0.1], '#23513a', 'metal')
+      kit.cylinder(0.04, 0.07, 0.24, [x, 1.46, 0.1], GOLD, 'metal')
+    }
+    kit.pool(10, 7, [0, 0.04, 0.6], '#ffcf82', 0.5)
+  },
+  // ゲーム機 6 台
+  arcade(kit) {
+    const colors = ['#ff6f91', '#5bc8ff', '#ffd05c', '#9d7bff', '#5fe0a8', '#ff9a56']
+    colors.forEach((color, i) => {
+      kit.at((i - 2.5) * 1.46, 0, 0, () => {
+        kit.box([1.2, 1, 1.3], [0, 0.5, 0], '#272131')
+        kit.box([1.2, 1.1, 0.8], [0, 1.52, -0.25], '#272131')
+        kit.box([1.2, 0.36, 1], [0, 2.2, -0.12], '#272131')
+        kit.box([1.06, 0.24, 0.03], [0, 2.2, 0.39], color, 'glow')
+        kit.box([0.96, 0.74, 0.03], [0, 1.56, 0.16], '#0c1830', 'glow')
+        // 画面の中の簡単な絵
+        kit.box([0.62, 0.07, 0.02], [0, 1.78, 0.18], color, 'glow')
+        kit.box([0.16, 0.16, 0.02], [-0.2, 1.5, 0.18], '#f4f1ff', 'glow')
+        kit.box([0.12, 0.12, 0.02], [0.24, 1.42, 0.18], color, 'glow')
+        // 操作盤
+        kit.box([1.16, 0.08, 0.5], [0, 1.05, 0.44], '#3a3246', 'matte', [0.18, 0, 0])
+        kit.cylinder(0.02, 0.02, 0.18, [-0.3, 1.16, 0.44], CHROME, 'metal')
+        kit.sphere(0.055, [-0.3, 1.27, 0.44], '#e0443f', 'metal')
+        for (const x of [0.12, 0.32]) kit.cylinder(0.055, 0.055, 0.05, [x, 1.11, 0.46], color, 'glow')
+        for (const side of [-0.605, 0.605]) kit.box([0.02, 2.1, 0.05], [side, 1.2, 0.17], color, 'glow')
+        kit.box([0.34, 0.4, 0.02], [0, 0.5, 0.66], '#15121a')
+        kit.pool(2.4, 3, [0, 0.04, 1.4], color, 0.32)
+      })
+    })
+  },
+}
+
+function djBooth(kit: ModelKit) {
+  const { counter, sideCabinet } = CLUB_DJ_BOOTH_LAYOUT
+  const top = counter.height
+  kit.box([counter.width, top, counter.depth], [0, top / 2, counter.offsetZ], '#1d1826')
+  kit.box([counter.width + 0.06, 0.06, counter.depth + 0.06], [0, top + 0.02, counter.offsetZ], '#5a5266', 'metal')
+  // 正面の縦の光。中央ほど明るい
+  const front = counter.offsetZ + counter.depth / 2 + 0.012
+  for (let i = 0; i < 25; i += 1) {
+    const x = (i - 12) * 0.3
+    const height = 0.52 - Math.abs(i - 12) * 0.022
+    kit.box([0.12, height, 0.02], [x, 0.38, front], i % 2 ? '#a06bff' : '#ff6fc0', 'glow')
+  }
+  for (const side of [-1, 1]) {
+    const x = side * sideCabinet.offsetX
+    kit.box([sideCabinet.width, sideCabinet.height, sideCabinet.depth], [x, sideCabinet.height / 2, sideCabinet.offsetZ], '#231d2d')
+    kit.box([sideCabinet.width + 0.03, 0.04, sideCabinet.depth + 0.03], [x, sideCabinet.height, sideCabinet.offsetZ], '#5a5266', 'metal')
+    // ターンテーブル
+    const deck = side * 1.45
+    kit.box([1.3, 0.1, 1.05], [deck, top + 0.1, counter.offsetZ], '#3a3543', 'metal')
+    kit.cylinder(0.45, 0.45, 0.04, [deck - 0.1, top + 0.17, counter.offsetZ], '#0d0b10', 'metal', undefined, 28)
+    kit.cylinder(0.15, 0.15, 0.045, [deck - 0.1, top + 0.171, counter.offsetZ], '#ff8a5c', 'matte', undefined, 18)
+    kit.rod([deck + 0.5, top + 0.22, counter.offsetZ - 0.36], [deck + 0.2, top + 0.2, counter.offsetZ + 0.16], 0.02, CHROME)
+    // モニタースピーカー
+    kit.box([0.6, 0.62, 0.5], [side * 3.2, top + 0.36, counter.offsetZ], '#17131c')
+    kit.torus(0.18, 0.025, [side * 3.2, top + 0.3, counter.offsetZ + 0.26], '#8d8896', 'metal')
+  }
+  // ミキサー
+  kit.box([0.9, 0.14, 1.05], [0, top + 0.12, counter.offsetZ], '#26212e', 'metal')
+  for (const x of [-0.3, -0.1, 0.1, 0.3]) {
+    kit.box([0.05, 0.05, 0.12], [x, top + 0.21, counter.offsetZ + 0.26 + x * 0.3], '#e6e2ee')
+    for (const z of [-0.32, -0.14, 0.04]) kit.cylinder(0.035, 0.035, 0.05, [x, top + 0.21, counter.offsetZ + z], CHROME, 'metal', undefined, 8)
+  }
+  kit.box([0.6, 0.02, 0.06], [0, top + 0.195, counter.offsetZ - 0.45], '#6ff0c0', 'glow')
+  kit.pool(16, 9, [0, 0.05, 3], '#b07bff', 0.4)
+}
+
+function buildProps(kit: ModelKit) {
+  for (const { position, rotationY, tone } of CLUB_LOUNGE_PLACEMENTS) {
+    kit.at(position[0], position[2], rotationY, () => lounge(kit, tone))
+  }
+  for (const { position, rotationY } of CLUB_SPEAKER_PLACEMENTS) {
+    kit.at(position[0], position[2], rotationY, () => speaker(kit))
+  }
+  for (const { id, position, rotationY } of CLUB_FEATURES) {
+    kit.at(position[0], position[2], rotationY, () => FEATURES[id](kit))
+  }
+  kit.at(CLUB_DJ_BOOTH_POSITION[0], CLUB_DJ_BOOTH_POSITION[2], 0, () => djBooth(kit))
+
+  // バーの上の看板と、足元の光
+  for (const { position, color } of CLUB_BAR_PLACEMENTS) {
+    kit.at(position[0], position[2], 0, () => {
+      kit.box([9, 0.95, 0.12], [0, 2.3, -0.84], '#1b1521')
+      kit.box([9.04, 0.035, 0.14], [0, 2.79, -0.84], color, 'glow')
+      kit.box([9.04, 0.035, 0.14], [0, 1.82, -0.84], color, 'glow')
+      for (const x of [-4.5, 4.5]) kit.box([0.06, 2.8, 0.16], [x, 1.4, -0.84], color, 'glow')
+      kit.pool(15, 8, [0, 0.05, 2.4], color, 0.5)
+    })
+  }
+
+  // 入口の低い壁
+  const { z, gap, width, depth, height } = CLUB_ENTRANCE_SIGN
+  for (const side of [-1, 1]) {
+    const x = side * (gap / 2 + width / 2)
+    kit.box([width, height, depth], [x, height / 2, z], '#1b1521')
+    kit.box([width + 0.1, 0.07, depth + 0.1], [x, height + 0.03, z], GOLD, 'metal')
+    kit.box([width - 0.3, 0.03, 0.03], [x, 0.1, z + depth / 2 + 0.01], '#ff7fc4', 'glow')
+    kit.pool(12, 7, [x, 0.05, z + 3], '#ff8fd0', 0.36)
+  }
+  for (const { position } of CLUB_VRM_SCULPTURE_PLACEMENTS) {
+    kit.pool(6.5, 6.5, [position[0], 0.05, position[2] + 0.4], '#ffd9a0', 0.42)
+  }
+}
+
+const FISH_COUNT = 16
+const FISH_COLORS = ['#ffb03a', '#ff6f61', '#ffe27a', '#8fd8ff']
+const fishMatrix = new Matrix4()
+const fishPosition = new Vector3()
+const fishTurn = new Quaternion()
+const fishEuler = new Euler()
+const fishScale = new Vector3()
+
+/** ひし形の体と三角の尾 */
+function buildFishGeometry() {
+  const p = [0.16, 0, 0, 0, 0.08, 0, 0, 0, 0.04, -0.12, 0, 0, 0, -0.08, 0, 0, 0, -0.04, -0.22, 0.08, 0, -0.22, -0.08, 0]
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(p), 3))
+  geometry.setIndex([0, 1, 2, 1, 3, 2, 3, 4, 2, 4, 0, 2, 1, 0, 5, 3, 1, 5, 4, 3, 5, 0, 4, 5, 3, 6, 7, 3, 7, 6])
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+function AquariumLife() {
+  const ref = useRef<InstancedMesh>(null)
+  const geometry = useMemo(() => buildFishGeometry(), [])
+  const material = useMemo(() => new MeshLambertMaterial({ emissive: '#ffffff', emissiveIntensity: 0.12 }), [])
+  const painted = useRef(false)
+  const { position } = CLUB_FEATURES.find(({ id }) => id === 'aquarium')!
+
+  useFrame(({ clock }) => {
+    const mesh = ref.current
+    if (!mesh) return
+    if (!painted.current) {
+      const color = new Color()
+      for (let i = 0; i < FISH_COUNT; i += 1) mesh.setColorAt(i, color.set(FISH_COLORS[i % FISH_COLORS.length]))
+      painted.current = true
+    }
+    for (let i = 0; i < FISH_COUNT; i += 1) {
+      // 水槽の中を行ったり来たり
+      const speed = 0.16 + ((i * 13) % 7) * 0.03
+      const phase = clock.elapsedTime * speed + i * 2.1
+      const heading = Math.cos(phase) >= 0 ? 0 : Math.PI
+      fishPosition.set(
+        Math.sin(phase) * (3.2 + (i % 4) * 0.65),
+        1.05 + ((i * 5) % 8) * 0.11 + Math.sin(phase * 2.3) * 0.05,
+        -0.7 + ((i * 3) % 7) * 0.22,
+      )
+      fishTurn.setFromEuler(fishEuler.set(0, heading + Math.sin(clock.elapsedTime * 6 + i) * 0.16, 0))
+      fishMatrix.compose(fishPosition, fishTurn, fishScale.setScalar(0.9 + (i % 3) * 0.35))
+      mesh.setMatrixAt(i, fishMatrix)
+    }
+    mesh.instanceMatrix.needsUpdate = true
   })
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      <mesh castShadow receiveShadow position={[0, 0.22, 0]}>
-        <boxGeometry args={[6, 0.44, 2]} />
-        <meshStandardMaterial color="#2a1020" roughness={0.84} />
+    <group position={[...position]}>
+      <instancedMesh ref={ref} args={[geometry, material, FISH_COUNT]} frustumCulled={false} />
+      <mesh position={[0, 1.34, 0]}>
+        <boxGeometry args={[11.86, 1.5, 2.1]} />
+        <meshStandardMaterial color="#6fd6f2" transparent opacity={0.16} roughness={0.1} depthWrite={false} />
       </mesh>
-      <mesh castShadow position={[0, 0.48, 0]}>
-        <boxGeometry args={[6.1, 0.08, 2.08]} />
-        <meshStandardMaterial color="#d6d3d1" roughness={0.35} metalness={0.12} />
-      </mesh>
-      <mesh position={[0, 0.24, -0.02]}>
-        <boxGeometry args={[5.85, 0.04, 1.85]} />
-        <meshStandardMaterial color={neonColor} emissive={neonColor} emissiveIntensity={0.35} roughness={0.4} />
-      </mesh>
-
-      <mesh castShadow position={[0, 1.05, -0.82]}>
-        <boxGeometry args={[6.1, 1.55, 0.22]} />
-        <meshStandardMaterial color="#1c0f18" roughness={0.55} metalness={0.2} />
-      </mesh>
-      <mesh position={[0, 1.05, -0.7]}>
-        <boxGeometry args={[5.7, 1.35, 0.02]} />
-        <meshStandardMaterial color="#312e81" roughness={0.2} metalness={0.45} emissive="#4338ca" emissiveIntensity={0.08} />
-      </mesh>
-      <mesh position={[0, 1.72, -0.68]}>
-        <boxGeometry args={[5.8, 0.05, 0.08]} />
-        <meshStandardMaterial color="#fbbf24" emissive="#f59e0b" emissiveIntensity={0.25} roughness={0.35} />
-      </mesh>
-
-      {shelfBottleSlots.map((slot, index) => (
-        <BarBottle
-          key={`shelf-bottle-${index}`}
-          bodyColor={slot.body}
-          height={slot.height}
-          labelColor={slot.label}
-          position={[slot.x, slot.y, slot.z]}
-        />
-      ))}
-
-      {counterBottleSlots.map((slot, index) => (
-        <BarBottle
-          key={`counter-bottle-${index}`}
-          bodyColor={slot.body}
-          height={slot.height}
-          labelColor={slot.label}
-          position={[slot.x, slot.y, slot.z]}
-        />
-      ))}
-
-      {[-1.8, 1.8].map((tapX) => (
-        <group key={`tap-${tapX}`} position={[tapX, 0.66, 0.42]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.05, 0.05, 0.28, 10]} />
-            <meshStandardMaterial color="#d4d4d8" metalness={0.7} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 0.18, 0]}>
-            <boxGeometry args={[0.12, 0.08, 0.08]} />
-            <meshStandardMaterial color="#71717a" metalness={0.65} roughness={0.35} />
-          </mesh>
-        </group>
-      ))}
-
-      <mesh position={[0, 0.58, 0.55]}>
-        <cylinderGeometry args={[0.16, 0.18, 0.14, 14]} />
-        <meshStandardMaterial color="#71717a" metalness={0.75} roughness={0.28} />
-      </mesh>
-      <mesh position={[0, 0.66, 0.55]}>
-        <cylinderGeometry args={[0.13, 0.14, 0.08, 14]} />
-        <meshStandardMaterial color="#e0f2fe" roughness={0.2} metalness={0.08} transparent opacity={0.7} />
-      </mesh>
-
-      {[
-        [-0.55, 0.62, 0.62],
-        [-0.2, 0.62, 0.64],
-        [0.2, 0.62, 0.62],
-        [0.55, 0.62, 0.64],
-        [-0.38, 0.62, 0.48],
-        [0.38, 0.62, 0.48],
-      ].map((glassPosition, index) => (
-        <BarGlass key={`glass-${index}`} position={glassPosition as [number, number, number]} />
-      ))}
-
-      <mesh position={[1.15, 0.64, 0.35]}>
-        <cylinderGeometry args={[0.055, 0.06, 0.18, 10]} />
-        <meshStandardMaterial color="#a8a29e" metalness={0.82} roughness={0.25} />
-      </mesh>
-      <mesh position={[1.15, 0.76, 0.35]}>
-        <cylinderGeometry args={[0.08, 0.1, 0.06, 12]} />
-        <meshStandardMaterial color="#a8a29e" metalness={0.82} roughness={0.25} />
-      </mesh>
-
-      <mesh position={[0, 1.82, -0.2]}>
-        <boxGeometry args={[4.2, 0.05, 0.05]} />
-        <meshStandardMaterial color="#d4d4d8" metalness={0.7} roughness={0.3} />
-      </mesh>
-      {[-1.5, -0.5, 0.5, 1.5].map((glassX) => (
-        <mesh key={`hanging-${glassX}`} position={[glassX, 1.72, -0.2]}>
-          <cylinderGeometry args={[0.035, 0.04, 0.12, 8]} />
-          <meshStandardMaterial color="#e0f2fe" roughness={0.15} transparent opacity={0.72} />
-        </mesh>
-      ))}
-
-      <group position={[0, 1.45, 0]}>
-        <ClubNeonTube axis="x" color={neonColor} length={3.4} />
-      </group>
     </group>
   )
 }
 
-function ClubNeonTube({
-  color,
-  axis,
-  length,
-}: {
-  color: string
-  axis: 'x' | 'y'
-  length: number
-}) {
-  const size: [number, number, number] = axis === 'y' ? [0.14, length, 0.14] : [length, 0.14, 0.14]
-
-  return (
-    <mesh>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.15} roughness={0.3} />
-    </mesh>
-  )
-}
-
-function ClubNeonSign({
-  position,
-  color,
-  rotationY,
-  axis,
-  length,
-  height,
-}: {
-  position: [number, number, number]
-  color: string
-  rotationY: number
-  axis: 'x' | 'y'
-  length: number
-  height?: number
-}) {
-  const tubeY = height ?? (axis === 'y' ? length / 2 : 2.1)
-
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
-      {axis === 'y' ? (
-        <mesh position={[0, tubeY / 2, 0]}>
-          <boxGeometry args={[0.1, tubeY, 0.1]} />
-          <meshStandardMaterial color="#2a1a38" roughness={0.9} />
-        </mesh>
-      ) : null}
-      <group position={[0, tubeY, 0]}>
-        <ClubNeonTube axis={axis} color={color} length={length} />
-      </group>
-    </group>
-  )
-}
-
-function DjMixer() {
-  const padColors = ['#f472b6', '#38bdf8', '#a78bfa', '#facc15'] as const
-  const faderXs = [-0.38, -0.13, 0.13, 0.38] as const
-  const knobXs = [-0.32, 0, 0.32] as const
-  const knobZs = [-0.18, 0.08] as const
-
-  return (
-    <group position={[0, 0.12, 0.04]}>
-      <mesh castShadow>
-        <boxGeometry args={[1.05, 0.22, 1.1]} />
-        <meshStandardMaterial color="#27272a" roughness={0.65} metalness={0.2} />
-      </mesh>
-      <mesh position={[0, 0.12, 0.35]}>
-        <boxGeometry args={[0.92, 0.03, 0.14]} />
-        <meshStandardMaterial color="#18181b" roughness={0.8} />
-      </mesh>
-      {faderXs.map((faderX) => (
-        <mesh key={`fader-${faderX}`} position={[faderX, 0.14, 0.28]}>
-          <boxGeometry args={[0.07, 0.05, 0.2]} />
-          <meshStandardMaterial color="#71717a" metalness={0.45} roughness={0.4} />
-        </mesh>
-      ))}
-      {knobXs.flatMap((knobX) =>
-        knobZs.map((knobZ) => (
-          <mesh key={`knob-${knobX}-${knobZ}`} position={[knobX, 0.13, knobZ]}>
-            <cylinderGeometry args={[0.045, 0.045, 0.035, 12]} />
-            <meshStandardMaterial color="#d4d4d8" metalness={0.55} roughness={0.35} />
-          </mesh>
-        )),
-      )}
-      {padColors.map((color, index) => (
-        <mesh key={`pad-${color}`} position={[faderXs[index], 0.12, -0.28]}>
-          <boxGeometry args={[0.09, 0.03, 0.09]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.45} roughness={0.35} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
-function DjBooth() {
-  const [x, y, z] = CLUB_DJ_BOOTH_POSITION
-  const layout = CLUB_DJ_BOOTH_LAYOUT
-  const counterY = layout.counter.height / 2
-  const platformY = layout.platform.height / 2
-  const cabinetY = layout.sideCabinet.height / 2
-
-  return (
-    <group position={[x, y, z]}>
-      <mesh receiveShadow position={[0, platformY, layout.platform.offsetZ]}>
-        <boxGeometry args={[layout.platform.width, layout.platform.height, layout.platform.depth]} />
-        <meshStandardMaterial color="#1f1230" roughness={0.9} />
-      </mesh>
-
-      <mesh castShadow receiveShadow position={[0, counterY, layout.counter.offsetZ]}>
-        <boxGeometry args={[layout.counter.width, layout.counter.height, layout.counter.depth]} />
-        <meshStandardMaterial color="#2a1a3a" roughness={0.84} />
-      </mesh>
-      <PropEdge
-        position={[0, layout.counter.height + 0.01, layout.counter.offsetZ]}
-        size={[layout.counter.width + 0.05, 0.05, layout.counter.depth + 0.02]}
-      />
-
-      {[-1, 1].map((side) => (
-        <mesh
-          key={`cabinet-${side}`}
-          castShadow
-          position={[
-            side * layout.sideCabinet.offsetX,
-            cabinetY,
-            layout.sideCabinet.offsetZ,
-          ]}
-        >
-          <boxGeometry
-            args={[layout.sideCabinet.width, layout.sideCabinet.height, layout.sideCabinet.depth]}
-          />
-          <meshStandardMaterial color="#241733" roughness={0.86} />
-        </mesh>
-      ))}
-
-      {[-1.5, 1.5].map((offsetX) => (
-        <group key={offsetX} position={[offsetX, layout.counter.height + 0.04, layout.counter.offsetZ + 0.08]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.55, 0.55, 0.06, 24]} />
-            <meshStandardMaterial color="#18181b" roughness={0.55} metalness={0.35} />
-          </mesh>
-          <mesh position={[0, 0.05, 0]}>
-            <cylinderGeometry args={[0.12, 0.12, 0.04, 12]} />
-            <meshStandardMaterial color="#fafafa" metalness={0.8} roughness={0.2} />
-          </mesh>
-        </group>
-      ))}
-
-      <group position={[0, layout.counter.height, layout.counter.offsetZ + 0.02]}>
-        <DjMixer />
-      </group>
-
-      {[-3.1, 3.1].map((offsetX) => (
-        <group
-          key={offsetX}
-          position={[offsetX, layout.counter.height + 0.16, layout.counter.offsetZ - 0.02]}
-          rotation={[0, offsetX > 0 ? -0.35 : 0.35, 0]}
-        >
-          <mesh castShadow position={[0, 0.18, 0]}>
-            <boxGeometry args={[0.55, 0.36, 0.42]} />
-            <meshStandardMaterial color="#18181b" roughness={0.8} />
-          </mesh>
-          <mesh position={[0, 0.18, 0.22]}>
-            <circleGeometry args={[0.14, 16]} />
-            <meshStandardMaterial color="#a78bfa" emissive="#c4b5fd" emissiveIntensity={0.7} />
-          </mesh>
-        </group>
-      ))}
-
-    </group>
-  )
-}
+const BAR_MENU: readonly DrinkId[] = ['cola', 'ramune', 'peach', 'mango', 'grape', 'matcha', 'cocoa']
 
 export function ClubProps() {
+  const { z, gap, width, depth, height } = CLUB_ENTRANCE_SIGN
   return (
     <group>
-      {CLUB_PARTITION_PLACEMENTS.map((partition, index) => (
-        <ClubPartition
-          key={`partition-${index}`}
-          position={[...partition.position]}
-          size={[...partition.size]}
-        />
+      <KitModel build={buildProps} />
+      <AquariumLife />
+      {CLUB_BAR_PLACEMENTS.map(({ position, color, sign }) => (
+        <group key={sign} position={[...position]}>
+          <BarCounter menu={BAR_MENU} halfX={4.5} style="neon" accent={color} />
+          <Text position={[0, 2.3, -0.774]} fontSize={0.56} color={color} letterSpacing={0.14} anchorX="center" anchorY="middle">
+            {sign}
+          </Text>
+        </group>
       ))}
-      {CLUB_COUCH_PLACEMENTS.map((couch, index) => (
-        <VipLounge
-          key={`vip-${index}`}
-          position={[...couch.position]}
-          rotationY={couch.rotationY}
-        />
-      ))}
-      {CLUB_SPEAKER_PLACEMENTS.map((speaker, index) => (
-        <ClubSpeaker
-          key={`speaker-${index}`}
-          position={[...speaker.position]}
-          rotationY={speaker.rotationY}
-        />
-      ))}
-      {CLUB_BAR_PLACEMENTS.map((bar, index) => (
-        <ClubBar
-          key={`bar-${index}`}
-          barIndex={index}
-          neonColor={bar.neonColor}
-          position={[...bar.position]}
-          rotationY={bar.rotationY}
-        />
-      ))}
-      {(CLUB_NEON_PLACEMENTS as ReadonlyArray<ClubNeonPlacement>).map((neon, index) => (
-        <ClubNeonSign
-          key={`neon-${index}`}
-          axis={neon.axis}
-          color={neon.color}
-          height={neon.height}
-          length={neon.length}
-          position={[...neon.position]}
-          rotationY={neon.rotationY}
-        />
+      {['AFTER', 'HOURS'].map((word, i) => (
+        <Text
+          key={word}
+          position={[(i ? 1 : -1) * (gap / 2 + width / 2), height / 2 + 0.04, z + depth / 2 + 0.006]}
+          fontSize={1.05}
+          color="#ffb3dc"
+          letterSpacing={0.1}
+          anchorX="center"
+          anchorY="middle"
+        >
+          {word}
+        </Text>
       ))}
       {CLUB_VRM_SCULPTURE_PLACEMENTS.map((placement) => (
         <VrmSculpture
           key={`club-vrm-${placement.meebitId}`}
           meebitId={placement.meebitId}
           pedestal={placement.pedestal}
-          position={[...placement.position]}
+          position={[placement.position[0], placement.position[1], placement.position[2]]}
           sculptureTone="club"
         />
       ))}
-      <DjBooth />
     </group>
   )
 }

@@ -5,6 +5,7 @@ type UiMessages = {
   museumHunt: string
   afterHours: string
   museum: string
+  station: string
   club: string
   gameMode: string
   challenge: string
@@ -42,6 +43,7 @@ type UiMessages = {
   tips: string
   beforeStart: string
   tipsMuseumLead: string
+  tipsStationLead: string
   tipsClubLead: string
   tipsControls: string
   tipsControlsTouch: string
@@ -53,6 +55,7 @@ type UiMessages = {
   noTimerReady: string
   loading: string
   loadingMuseum: string
+  loadingStation: string
   loadingClub: string
   loadingAvatar: string
   startingSoon: string
@@ -98,6 +101,7 @@ type UiMessages = {
   afterHoursClear: string
   youFoundIt: string
   conqueredMuseum: string
+  conqueredStation: string
   ownedNight: string
   finalTarget: string
   finalTargetHash: (n: number) => string
@@ -106,6 +110,7 @@ type UiMessages = {
   nextColon: (label: string, desc: string) => string
   nextStageNpcs: (n: number) => string
   conqueredMuseumBody: (n: number) => string
+  conqueredStationBody: (n: number) => string
   conqueredClubBody: (n: number) => string
   newVenue: string
   afterHoursUnlocked: string
@@ -128,10 +133,12 @@ type UiMessages = {
   tipRedClub: string
   tipNpcTitle: string
   tipNpcMuseum: string
+  tipNpcStation: string
   tipNpcClubTitle: string
   tipNpcClub: string
   tipTargetTitle: string
   tipTargetMuseum: string
+  tipTargetStation: string
   tipTargetClub: string
   langEn: string
   langJa: string
@@ -153,6 +160,7 @@ const en: UiMessages = {
   museumHunt: 'Meebits Museum Hunt',
   afterHours: 'After Hours',
   museum: 'Museum',
+  station: 'Space Station',
   club: 'Club',
   gameMode: 'Game Mode',
   challenge: 'Challenge',
@@ -195,6 +203,7 @@ const en: UiMessages = {
   tips: 'Tips',
   beforeStart: 'Before you start',
   tipsMuseumLead: 'A few things that help in the museum.',
+  tipsStationLead: 'A few things that help aboard the station.',
   tipsClubLead: 'A few things that help in After Hours.',
   tipsControls: 'Press E to talk to a nearby Meebit',
   tipsControlsTouch: 'Tap Talk when you are near a Meebit',
@@ -206,6 +215,7 @@ const en: UiMessages = {
   noTimerReady: 'No timer — start when nearby avatars are ready.',
   loading: 'Loading',
   loadingMuseum: 'Loading the museum',
+  loadingStation: 'Loading the station',
   loadingClub: 'Loading the club',
   loadingAvatar: 'Loading your Meebit...',
   startingSoon: 'Starting Soon',
@@ -258,6 +268,7 @@ const en: UiMessages = {
   afterHoursClear: 'After Hours Clear',
   youFoundIt: 'You found it.',
   conqueredMuseum: 'You conquered the museum.',
+  conqueredStation: 'You conquered the Space Station.',
   ownedNight: 'You owned the night.',
   finalTarget: 'Final Target',
   finalTargetHash: (n) => `Final #${n}`,
@@ -266,6 +277,7 @@ const en: UiMessages = {
   nextColon: (label, desc) => `Next: ${label} — ${desc}`,
   nextStageNpcs: (n) => `Next: ${n} Meebits.`,
   conqueredMuseumBody: (n) => `Cleared Semi, Final, Grand Final at ${n} Meebits.`,
+  conqueredStationBody: (n) => `Cleared all 3 trait stages, the last one among ${n} Meebits.`,
   conqueredClubBody: (n) => `Cleared all 5 After Hours stages. Last Call at ${n}.`,
   newVenue: 'New Venue',
   afterHoursUnlocked: 'After Hours Unlocked!',
@@ -288,10 +300,12 @@ const en: UiMessages = {
   tipRedClub: 'Walk up to a Meebit on the floor. A red dot above them means you can talk.',
   tipNpcTitle: 'Friendly NPCs',
   tipNpcMuseum: 'Everyone in the museum is on your team. Chat often — someone may surprise you with a hint.',
+  tipNpcStation: 'Everyone aboard is on your team. Chat often — someone may surprise you with a hint. Floor colors tell you which room you are in.',
   tipNpcClubTitle: 'Club crowd',
   tipNpcClub:
-    'Everyone in After Hours is fair game to chat with. Someone near the bar, DJ booth, or VIP lounge might drop a hint.',
+    'Everyone in After Hours is fair game to chat with. Learn the floor by color: the dance floor, the Red and Blue Lounges, and the bars in the back.',
   tipTargetTitle: 'Find your target',
+  tipTargetStation: 'Check the trait shown in the corner and talk to a Meebit that has it. Wrong one? Keep searching.',
   tipTargetMuseum: 'Match the target shown in the corner. Wrong Meebit? Keep searching and keep talking.',
   tipTargetClub: 'Match the target in the corner. Wrong face? Keep moving through the lights and keep talking.',
   langEn: 'EN',
@@ -315,6 +329,7 @@ const ja: UiMessages = {
   museumHunt: 'Meebits Museum Hunt',
   afterHours: 'After Hours',
   museum: 'Museum',
+  station: '宇宙ステーション',
   club: 'Club',
   gameMode: 'モード',
   challenge: 'チャレンジ',
@@ -357,6 +372,7 @@ const ja: UiMessages = {
   tips: 'ヒント',
   beforeStart: 'はじめる前に',
   tipsMuseumLead: 'ターゲットを見つけるための基本操作とヒントです。',
+  tipsStationLead: 'ターゲットを見つけるための基本操作とヒントです。',
   tipsClubLead: 'After Hoursでターゲットを見つけるためのヒントです。',
   tipsControls: '近くのMeebitにEキーで話しかけます。',
   tipsControlsTouch: '近くのMeebitに「話す」をタップして話しかけます。',
@@ -368,6 +384,7 @@ const ja: UiMessages = {
   noTimerReady: '近くにいるアバターの準備が完了すると、探索を始められます。時間制限はありません。',
   loading: '読込中',
   loadingMuseum: 'Museumを準備中',
+  loadingStation: '宇宙ステーションを準備中',
   loadingClub: 'Clubを準備中',
   loadingAvatar: 'あなたのMeebitを読込中…',
   startingSoon: 'まもなく',
@@ -420,6 +437,7 @@ const ja: UiMessages = {
   afterHoursClear: 'After Hours クリア',
   youFoundIt: '見つけた！',
   conqueredMuseum: 'Museumを制覇した。',
+  conqueredStation: 'ステーションを制覇した。',
   ownedNight: '夜を制した。',
   finalTarget: '最終ターゲット',
   finalTargetHash: (n) => `最終 #${n}`,
@@ -428,6 +446,7 @@ const ja: UiMessages = {
   nextColon: (label, desc) => `次: ${label} — ${desc}`,
   nextStageNpcs: (n) => `次: ${n}体。`,
   conqueredMuseumBody: (n) => `セミファイナル、ファイナル、グランドファイナル（${n}体）をクリア。`,
+  conqueredStationBody: (n) => `全3ステージをクリア。最後は${n}体の中から見つけた。`,
   conqueredClubBody: (n) => `After Hours全5クリア。ラストコール ${n}体。`,
   newVenue: '新会場',
   afterHoursUnlocked: 'After Hours 解放！',
@@ -450,9 +469,11 @@ const ja: UiMessages = {
   tipRedClub: 'フロアにいるMeebitへ近づくと、頭上に赤い点が表示されます。赤い点が出ている相手には話しかけられます。',
   tipNpcTitle: 'Meebitと会話する',
   tipNpcMuseum: 'Meebitには積極的に話しかけてみましょう。ターゲットの居場所についてヒントをくれることがあります。',
+  tipNpcStation: 'Meebitには積極的に話しかけてみましょう。ターゲットの居場所についてヒントをくれることがあります。いまいる部屋は床の色で分かります。',
   tipNpcClubTitle: 'クラブのMeebitと会話する',
-  tipNpcClub: 'バー、DJブース、VIPラウンジの近くにいるMeebitは、ターゲットのヒントを知っているかもしれません。',
+  tipNpcClub: 'クラブのMeebitは、ターゲットの居場所を知っているかもしれません。ダンスフロア、赤と青のラウンジ、奥のバーと、床の色で場所を見分けましょう。',
   tipTargetTitle: 'ターゲットを探す',
+  tipTargetStation: '画面右上に表示される特徴を確認して、同じ特徴を持つMeebitを見つけて話しかけてください。',
   tipTargetMuseum: '画面右上に表示されるターゲット画像とMeebit番号を見比べて、同じアバターを見つけてください。',
   tipTargetClub: '画面右上に表示されるターゲット画像とMeebit番号を見比べて、同じアバターを見つけてください。',
   langEn: 'EN',

@@ -261,7 +261,8 @@ export function applyVRMDjPose(
     return
   }
 
-  const t = options.elapsedTime + (options.idleOffset ?? 0) * 0.07
+  // 負になると microStep が範囲外 → 姿勢が NaN になり、以後ずっと表示されなくなる
+  const t = Math.max(0, options.elapsedTime + (options.idleOffset ?? 0) * 0.07)
   const beatStep = Math.floor(t * 2.6)
   const beatFlip = beatStep % 2 === 0 ? 1 : -0.55
   const microStep = Math.floor(t * 5.2) % 3

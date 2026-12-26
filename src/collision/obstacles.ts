@@ -3,10 +3,11 @@ import {
   getPlazaGlassCornerPosts,
   getPlazaGlassWallSegments,
 } from '../world/plazaGlassWallConfig'
+import { DISPLAY_WALLS } from '../world/museumGalleries'
 import {
   BENCH_POSITIONS,
   RULE_BOARD,
-  SCULPTURE_POSITIONS,
+  SCULPTURE_PLACEMENTS,
   SIGNBOARD_POSITION,
   STAGE,
   VRM_SCULPTURE_PLACEMENTS,
@@ -14,9 +15,11 @@ import {
 import {
   CLUB_BAR_PLACEMENTS,
   CLUB_COLLISION,
-  CLUB_COUCH_PLACEMENTS,
+  CLUB_ENTRANCE_SIGN,
+  CLUB_FEATURES,
+  CLUB_LOUNGE_PLACEMENTS,
+  CLUB_ROOM,
   CLUB_DJ_BOOTH_POSITION,
-  CLUB_PARTITION_PLACEMENTS,
   CLUB_SPEAKER_PLACEMENTS,
   CLUB_VRM_SCULPTURE_PLACEMENTS,
   clubWorldFootprint,
@@ -65,13 +68,6 @@ function splitBoxesFromCenter(
   ]
 }
 
-const museumBuildingDefs: Array<{ position: [number, number, number]; size: [number, number, number] }> = [
-  { position: [-32, 0.625, -27], size: [15, 1.25, 4] },
-  { position: [32, 0.75, -26], size: [14, 1.5, 4] },
-  { position: [-36, 0.575, 29], size: [16, 1.15, 4] },
-  { position: [35, 0.675, 30], size: [15, 1.35, 4] },
-]
-
 function clubOrientedObstacle(
   centerX: number,
   centerZ: number,
@@ -113,18 +109,26 @@ function buildClubDjBoothObstacles(): ObstacleBox[] {
   ]
 }
 
+/** 部屋の壁の外側をふさぐ厚み。外に人が立たないようにする */
+const CLUB_WALL_THICKNESS = 20
+
 function buildClubObstacles(): ObstacleBox[] {
+  const { halfX, backZ, frontZ } = CLUB_ROOM
+  const t = CLUB_WALL_THICKNESS
+  const depth = frontZ - backZ + t * 2
+  const midZ = (frontZ + backZ) / 2
+  const sign = CLUB_ENTRANCE_SIGN
   return [
-    ...CLUB_PARTITION_PLACEMENTS.map(({ position, size }) =>
-      boxFromCenter(position[0], position[2], size[0], size[2], 0.08),
-    ),
-    ...CLUB_COUCH_PLACEMENTS.map(({ position, footprint, rotationY }) =>
-      clubOrientedObstacle(position[0], position[2], footprint[0], footprint[1], rotationY, 0.06),
-    ),
-    ...CLUB_SPEAKER_PLACEMENTS.map(({ position, footprint, rotationY }) =>
-      clubOrientedObstacle(position[0], position[2], footprint[0], footprint[1], rotationY, 0.06),
-    ),
-    ...CLUB_BAR_PLACEMENTS.map(({ position, footprint, rotationY }) =>
+    boxFromCenter(0, backZ - t / 2, halfX * 2 + t * 2, t, 0.5),
+    boxFromCenter(-halfX - t / 2, midZ, t, depth, 0.5),
+    boxFromCenter(halfX + t / 2, midZ, t, depth, 0.5),
+    ...splitBoxesFromCenter(sign.z, sign.gap + sign.width * 2, sign.depth, sign.gap, 0.08),
+    ...[
+      ...CLUB_LOUNGE_PLACEMENTS,
+      ...CLUB_SPEAKER_PLACEMENTS,
+      ...CLUB_BAR_PLACEMENTS,
+      ...CLUB_FEATURES,
+    ].map(({ position, footprint, rotationY }) =>
       clubOrientedObstacle(position[0], position[2], footprint[0], footprint[1], rotationY, 0.08),
     ),
     ...CLUB_VRM_SCULPTURE_PLACEMENTS.map(({ position }) =>
@@ -136,13 +140,9 @@ function buildClubObstacles(): ObstacleBox[] {
 
 function buildMuseumObstacles(): ObstacleBox[] {
   return [
-    ...museumBuildingDefs.map((building) =>
-      boxFromCenter(building.position[0], building.position[2], building.size[0], building.size[2], 0.1),
-    ),
-    ...splitBoxesFromCenter(-43, 28, 3.5, CENTER_CORRIDOR_GAP, 0.1),
-    ...splitBoxesFromCenter(44, 28, 3.5, CENTER_CORRIDOR_GAP, 0.1),
+    ...DISPLAY_WALLS.map(({ x, z, width, depth }) => boxFromCenter(x, z, width, depth, 0.1)),
     ...BENCH_POSITIONS.map((position) => boxFromCenter(position[0], position[2], 3.2, 0.8, 0.05)),
-    ...SCULPTURE_POSITIONS.map((position) => boxFromCenter(position[0], position[2], 2.8, 2.8, 0.1)),
+    ...SCULPTURE_PLACEMENTS.map(({ position }) => boxFromCenter(position[0], position[2], 2.8, 2.8, 0.1)),
     ...VRM_SCULPTURE_PLACEMENTS.map(({ position }) =>
       boxFromCenter(position[0], position[2], 2.8, 2.8, 0.1),
     ),

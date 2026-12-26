@@ -1,4 +1,4 @@
-import type { VenueId } from '../game/venueConfig'
+import { isMatchHallVenue, type VenueId } from '../game/venueConfig'
 import { ui } from '../i18n/ui'
 
 export type GameTip = {
@@ -19,8 +19,8 @@ export function getGameTipsForVenue(venueId: VenueId): GameTip[] {
 
   return [
     { title: t.tipRedTitle, body: t.tipRedMuseum },
-    { title: t.tipNpcTitle, body: t.tipNpcMuseum },
-    { title: t.tipTargetTitle, body: t.tipTargetMuseum },
+    { title: t.tipNpcTitle, body: isMatchHallVenue(venueId) ? t.tipNpcStation : t.tipNpcMuseum },
+    { title: t.tipTargetTitle, body: isMatchHallVenue(venueId) ? t.tipTargetStation : t.tipTargetMuseum },
   ]
 }
 
@@ -28,5 +28,6 @@ export function getGameTipsForVenue(venueId: VenueId): GameTip[] {
 export const GAME_TIPS = getGameTipsForVenue('museum')
 
 export function getLoadingLabelForVenue(venueId: VenueId) {
-  return venueId === 'club' ? ui().loadingClub : ui().loadingMuseum
+  if (venueId === 'club') return ui().loadingClub
+  return isMatchHallVenue(venueId) ? ui().loadingStation : ui().loadingMuseum
 }

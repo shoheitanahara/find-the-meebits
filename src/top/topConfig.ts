@@ -479,7 +479,7 @@ export const TOP_ATTRACTIONS: Attraction[] = [
     id: 'traits',
     zoneId: 'astro',
     title: 'TRAIT HUNT',
-    subtitle: 'The Match Hall',
+    subtitle: 'The Space Station',
     description: {
       en: 'Compare hats, hair, glasses.\nFind the matching trait.',
       ja: '帽子や髪、眼鏡を見くらべて、\n同じ特徴の Meebit を探そう。',

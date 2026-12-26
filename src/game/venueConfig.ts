@@ -21,7 +21,7 @@ export type VenueTheme = {
   }>
 }
 
-/** Museum 外周〜プラザの表面色（v1 / Trait Hunt で切替） */
+/** Museum 外周〜プラザの表面色 */
 export type MuseumSurfaceLook = {
   oceanColor: string
   oceanRoughness: number
@@ -32,7 +32,6 @@ export type MuseumSurfaceLook = {
   plazaBaseColor: string
   plazaTileA: string
   plazaTileB: string
-  plazaFrameColor: string
 }
 
 const MUSEUM_THEME: VenueTheme = {
@@ -49,38 +48,38 @@ const MUSEUM_THEME: VenueTheme = {
   pointLights: [],
 }
 
-/** Trait Hunt (/v2): Museum レイアウトのまま Match Hall 雰囲気へ（彫刻が読める明るさ） */
+/** Trait Hunt (/v2): 宇宙ステーション。設備の灯りは床の光だまりで見せ、点光源は中央の 1 つだけ */
 const MATCH_HALL_THEME: VenueTheme = {
-  backgroundColor: '#152836',
-  fogColor: '#1e3a4c',
-  fogNear: 62,
-  fogFar: 145,
-  ambientIntensity: 0.78,
-  hemisphereSky: '#8ec8dc',
-  hemisphereGround: '#2a4558',
-  hemisphereIntensity: 0.95,
-  directionalIntensity: 1.35,
+  backgroundColor: '#060a14',
+  fogColor: '#0c1626',
+  fogNear: 75,
+  fogFar: 175,
+  ambientIntensity: 0.8,
+  hemisphereSky: '#d6e8f7',
+  hemisphereGround: '#3f5163',
+  hemisphereIntensity: 1,
+  directionalIntensity: 1.5,
   directionalPosition: [14, 26, 10],
-  pointLights: [
-    { color: '#b8f0ff', intensity: 55, position: [0, 10, 0], distance: 58 },
-    { color: '#ff8eb0', intensity: 32, position: [-22, 8, -18], distance: 40 },
-    { color: '#ffe8a0', intensity: 28, position: [22, 8, 18], distance: 38 },
-    { color: '#c4b0ff', intensity: 30, position: [18, 8, -20], distance: 38 },
-  ],
+  pointLights: [{ color: '#cfeaff', intensity: 50, position: [0, 10, -8], distance: 50 }],
 }
 
+/** 点光源は 3 つだけ。場所ごとの明るさは床の光だまり（modelKit の pool）で見せる */
 const CLUB_THEME: VenueTheme = {
-  backgroundColor: '#1e1430',
-  fogColor: '#2a1d42',
-  fogNear: 48,
-  fogFar: 110,
-  ambientIntensity: 0.3,
-  hemisphereSky: '#3b1f52',
-  hemisphereGround: '#2a1d42',
-  hemisphereIntensity: 0.42,
-  directionalIntensity: 0.22,
-  directionalPosition: [0, 18, 0],
-  pointLights: [],
+  backgroundColor: '#0d0912',
+  fogColor: '#150f1e',
+  fogNear: 58,
+  fogFar: 130,
+  ambientIntensity: 0.75,
+  hemisphereSky: '#d9c4f0',
+  hemisphereGround: '#4a3350',
+  hemisphereIntensity: 0.95,
+  directionalIntensity: 1,
+  directionalPosition: [9, 24, 14],
+  pointLights: [
+    { color: '#c08bff', intensity: 60, position: [0, 6, 2], distance: 34 },
+    { color: '#ff7ab8', intensity: 45, position: [-28, 4.5, -33], distance: 24 },
+    { color: '#6fbcff', intensity: 45, position: [28, 4.5, -33], distance: 24 },
+  ],
 }
 
 const MUSEUM_SURFACE: MuseumSurfaceLook = {
@@ -93,20 +92,6 @@ const MUSEUM_SURFACE: MuseumSurfaceLook = {
   plazaBaseColor: '#a59e94',
   plazaTileA: '#d6d0c6',
   plazaTileB: '#c6bfb4',
-  plazaFrameColor: '#a8a29e',
-}
-
-const MATCH_HALL_SURFACE: MuseumSurfaceLook = {
-  oceanColor: '#0a2430',
-  oceanRoughness: 0.5,
-  oceanMetalness: 0.18,
-  groundOuterColor: '#1c3a4c',
-  groundInnerColor: '#254858',
-  groundJointColor: '#14303f',
-  plazaBaseColor: '#12222c',
-  plazaTileA: '#2a4554',
-  plazaTileB: '#20394a',
-  plazaFrameColor: '#5ee0ff',
 }
 
 export function isMatchHallVenue(venueId: VenueId = 'museum') {
@@ -119,12 +104,12 @@ export function getVenueTheme(venueId: VenueId): VenueTheme {
   return MUSEUM_THEME
 }
 
-export function getMuseumSurfaceLook(venueId: VenueId = 'museum'): MuseumSurfaceLook {
-  return isMatchHallVenue(venueId) ? MATCH_HALL_SURFACE : MUSEUM_SURFACE
+export function getMuseumSurfaceLook(): MuseumSurfaceLook {
+  return MUSEUM_SURFACE
 }
 
 export function getVenueLabel(venueId: VenueId) {
   if (venueId === 'club') return 'After Hours'
-  if (isMatchHallVenue(venueId)) return 'Match Hall'
+  if (isMatchHallVenue(venueId)) return 'Space Station'
   return 'Museum'
 }

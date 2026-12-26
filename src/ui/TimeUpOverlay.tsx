@@ -7,6 +7,7 @@ import { getNpcById } from '../npc/npcData'
 import { getRemainingTargetNpcIds, useGameStore } from '../stores/gameStore'
 import { usePlayerStore } from '../stores/playerStore'
 import { SP_MINI_MAP_BOTTOM_OFFSET, SP_MINI_MAP_LEFT_OFFSET, SP_MINI_MAP_OUTER_WIDTH } from './MiniMap'
+import { getHuntTimeUpTheme } from './huntPanelTheme'
 import { TargetPreview } from './TargetPreview'
 import { playSfx, unlockAudioIfNeeded } from './sfx'
 
@@ -48,6 +49,7 @@ export function TimeUpOverlay() {
     .map((id) => getNpcById(id))
     .filter((npc): npc is NonNullable<typeof npc> => npc !== null)
   const t = ui()
+  const theme = getHuntTimeUpTheme(venueId)
   const step = getProgressionStep(progressionIndex, venueId)
   const stageLabel = step ? getStageLabel(step) : t.stage
   const isVisible = gamePhase === 'timedOut' && targetNpcs.length > 0
@@ -103,24 +105,24 @@ export function TimeUpOverlay() {
           left: `calc(${SP_MINI_MAP_LEFT_OFFSET} + ${SP_MINI_MAP_OUTER_WIDTH} + 0.5rem)`,
         }}
       >
-        <section className="pointer-events-auto w-[min(46vw,13.5rem)] rounded-2xl border border-amber-300/35 bg-neutral-950/88 px-3.5 py-3 text-white shadow-lg backdrop-blur-md phone-land:w-[min(42vw,16rem)]">
+        <section className={`pointer-events-auto w-[min(46vw,13.5rem)] rounded-2xl border px-3.5 py-3 shadow-lg backdrop-blur-md phone-land:w-[min(42vw,16rem)] ${theme.panel}`}>
           <p className="text-[0.6rem] font-semibold uppercase tracking-[0.18em] text-amber-300/95">
             {t.timeUpAnswerReveal}
           </p>
-          <p className="mt-1 text-xs leading-snug text-neutral-300">
+          <p className={`mt-1 text-xs leading-snug ${theme.body}`}>
             <span className="font-bold text-amber-200">{targetNumbersLabel}</span> {t.timeUpMobileHint}
           </p>
           <div className="mt-2.5 flex gap-2">
             <button
               type="button"
-              className="flex-1 rounded-full bg-amber-400 px-2.5 py-2 text-[0.65rem] font-black uppercase tracking-[0.1em] text-neutral-950 transition active:bg-amber-300"
+              className={`flex-1 rounded-full px-2.5 py-2 text-[0.65rem] font-black uppercase tracking-[0.1em] transition ${theme.primary}`}
               onClick={handleRetry}
             >
               {t.retry}
             </button>
             <button
               type="button"
-              className="flex-1 rounded-full border border-white/25 px-2.5 py-2 text-[0.65rem] font-black uppercase tracking-[0.1em] text-white transition active:bg-white/10"
+              className={`flex-1 rounded-full border px-2.5 py-2 text-[0.65rem] font-black uppercase tracking-[0.1em] transition ${theme.outline}`}
               onClick={handleBackToTitle}
             >
               {t.titleBtn}
@@ -130,7 +132,7 @@ export function TimeUpOverlay() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 hidden justify-center p-4 sm:p-6 lg:flex">
-        <section className="pointer-events-auto grid w-full max-w-3xl items-start gap-4 rounded-[2rem] border border-amber-300/35 bg-neutral-950/92 p-5 text-white shadow-2xl backdrop-blur-md sm:grid-cols-[auto_1fr] sm:p-6">
+        <section className={`pointer-events-auto grid w-full max-w-3xl items-start gap-4 rounded-[2rem] border p-5 shadow-2xl backdrop-blur-md sm:grid-cols-[auto_1fr] sm:p-6 ${theme.panel}`}>
           <div className={`${previewLayout.gridClass} ${previewLayout.containerClass} shrink-0`}>
             {targetNpcs.map((npc, index) => (
               <div
@@ -156,7 +158,7 @@ export function TimeUpOverlay() {
           <div className="text-left">
             <p className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-300/90">{t.timeUp}</p>
             <h2 className="mt-2 text-4xl font-black">{t.answerReveal}</h2>
-            <p className="mt-3 text-sm leading-relaxed text-neutral-300">
+            <p className={`mt-3 text-sm leading-relaxed ${theme.body}`}>
               {t.stageWithMeebits(stageLabel, activeNpcCount)}
               {t.sentenceEnd}{' '}
               {targetNpcs.length > 1 ? (
@@ -179,14 +181,14 @@ export function TimeUpOverlay() {
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 type="button"
-                className="rounded-full bg-amber-400 px-6 py-3 text-sm font-black uppercase tracking-[0.2em] text-neutral-950 transition hover:bg-amber-300"
+                className={`rounded-full px-6 py-3 text-sm font-black uppercase tracking-[0.2em] transition ${theme.primary}`}
                 onClick={handleRetry}
               >
                 {t.retryStage}
               </button>
               <button
                 type="button"
-                className="rounded-full border border-white/25 px-6 py-3 text-sm font-black uppercase tracking-[0.2em] text-white transition hover:border-white hover:bg-white/10"
+                className={`rounded-full border px-6 py-3 text-sm font-black uppercase tracking-[0.2em] transition ${theme.outline}`}
                 onClick={handleBackToTitle}
               >
                 {t.titleBtn}

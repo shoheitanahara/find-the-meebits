@@ -57,7 +57,8 @@ export function getStageVrmReadiness(
     nearCount: nearRing.nearCount,
     nearReady: nearRing.nearReady,
     isReady:
-      readyCount >= getStageReadyMinCount() &&
+      // 出現位置は毎回ちがうので、近くにいる人数が目標に届かないこともある。その場合は全員ぶん読めればよい
+      readyCount >= Math.min(getStageReadyMinCount(), activeIds.size) &&
       ratio >= getStageReadyRatio() &&
       nearRing.isComplete,
   }

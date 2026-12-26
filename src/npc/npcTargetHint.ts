@@ -2,15 +2,33 @@ import type { Vector3Tuple } from '../types/game'
 import type { VenueId } from '../game/venueConfig'
 import { isJapanese } from '../i18n/locale'
 import { LANDMARK_PHRASE_JA } from '../i18n/dialogue/landmarkPhrasesJa'
+import { getGalleryAt, isOutsideHall, type GalleryId } from '../world/museumGalleries'
+import { getClubZone } from '../world/clubLandmarks'
 import { buildHintLandmarksForVenue } from '../world/worldLandmarks'
 import { getVenueHintPhrases, type MapZone } from './npcTargetHintPhrases'
 
 /** かなり近いときだけ「すぐ近く」ヒント */
 const VERY_CLOSE_DISTANCE = 14
-/** ランドマーク（木・彫刻・ベンチ）— エリア内の目印 */
+/** ランドマーク（彫刻など）— エリア内の目印 */
 const LANDMARK_RADIUS = 10
 /** 別エリアかつ遠いときは、エリア名だけに留める */
 const FAR_ACROSS_VENUE = 48
+/** 目印の名前まで教える割合。残りは部屋の名前だけ（毎回場所が決まると簡単すぎる） */
+const LANDMARK_HINT_RATE = 0.75
+
+const GALLERY_ZONE: Record<GalleryId, MapZone> = {
+  entrance: 'entrance',
+  yellow: 'front',
+  center: 'center',
+  green: 'back',
+  blue: 'west',
+  red: 'east',
+}
+
+/** 床の色が変わる境目で分ける */
+function getZone(venueId: VenueId, x: number, z: number): MapZone {
+  return venueId === 'museum' ? GALLERY_ZONE[getGalleryAt(x, z)] : getClubZone(x, z)
+}
 
 export function buildTargetLocationHint(
   playerPosition: Vector3Tuple,
@@ -31,15 +49,23 @@ export function buildTargetLocationHint(
     return ja ? `${prefix}ターゲットは${phrase}。` : `${prefix} your target is ${phrase}.`
   }
 
-  const landmarkPhrase = getNearestLandmarkPhrase(targetX, targetZ, seed + 2, landmarks)
+  const targetZone = getZone(venueId, targetX, targetZ)
+  if (venueId === 'museum' && isOutsideHall(targetX, targetZ)) {
+    const phrase = pickFrom(phrases.outside[targetZone], seed + 6)
+    return ja ? `${prefix}ターゲットは${phrase}。` : `${prefix} your target is ${phrase}.`
+  }
+
+  const namesLandmark = seededUnit(seed + 5) < LANDMARK_HINT_RATE
+  const landmarkPhrase = namesLandmark
+    ? getNearestLandmarkPhrase(targetX, targetZ, seed + 2, landmarks)
+    : null
   if (landmarkPhrase) {
     return ja
       ? `${prefix}ターゲットは${landmarkPhrase}。`
       : `${prefix} your target is ${landmarkPhrase}.`
   }
 
-  const targetZone = classifyZone(targetX, targetZ)
-  const playerZone = classifyZone(playerPosition[0], playerPosition[2])
+  const playerZone = getZone(venueId, playerPosition[0], playerPosition[2])
 
   if (targetZone === playerZone) {
     const phrase = pickFrom(phrases.sameZone[targetZone], seed + 3)
@@ -53,30 +79,6 @@ export function buildTargetLocationHint(
 
   const phrase = pickFrom(phrases.zone[targetZone], seed + 4)
   return ja ? `${prefix}ターゲットは${phrase}。` : `${prefix} your target is ${phrase}.`
-}
-
-export function classifyZone(x: number, z: number): MapZone {
-  if (x < -26) {
-    return 'west'
-  }
-
-  if (x > 26) {
-    return 'east'
-  }
-
-  if (z > 36) {
-    return 'entrance'
-  }
-
-  if (z < -26) {
-    return 'back'
-  }
-
-  if (z > 6) {
-    return 'front'
-  }
-
-  return 'center'
 }
 
 function getNearestLandmarkPhrase(
@@ -114,4 +116,9 @@ function localizeLandmarkPhrase(phrase: string) {
 function pickFrom<T>(options: T[], seed: number) {
   const index = Math.abs(Math.floor(Math.sin(seed * 12.9898) * 43758.5453)) % options.length
   return options[index]
+}
+
+function seededUnit(seed: number) {
+  const value = Math.sin(seed * 12.9898) * 43758.5453
+  return value - Math.floor(value)
 }

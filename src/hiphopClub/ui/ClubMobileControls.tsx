@@ -1,4 +1,5 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { MobileActionCluster } from '../../concession/MobileActionCluster'
 import { useTouchControlsStore } from '../../stores/touchControlsStore'
 import { PHONE_LAND_MOBILE_BAR } from '../../ui/phoneLandscape'
 import { ClubDanceButton } from './ClubDanceButton'
@@ -9,7 +10,7 @@ const JOYSTICK_RADIUS = 44
 const BASE_SIZE = 112
 const KNOB_SIZE = 44
 
-/** モバイル: ジョイスティック左 + Seek / Dance / Sound 右下（座る UI なし） */
+/** モバイル: ジョイスティック左、右は上から Sound / Seek / Dance + Talk */
 export function ClubMobileControls() {
   return (
     <div
@@ -17,15 +18,11 @@ export function ClubMobileControls() {
     >
       <div className="flex items-end justify-between gap-3">
         <VirtualJoystick />
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex items-end gap-2">
-            <ClubSeekButtons variant="mobile" />
-          </div>
-          <div className="flex items-end gap-2">
-            <ClubDanceButton variant="mobile" />
-            <ClubSoundToggleButton variant="mobile" />
-          </div>
-        </div>
+        <MobileActionCluster
+          sound={<ClubSoundToggleButton variant="mobile" />}
+          seek={<ClubSeekButtons variant="mobile" />}
+          action={<ClubDanceButton variant="mobile" />}
+        />
       </div>
     </div>
   )

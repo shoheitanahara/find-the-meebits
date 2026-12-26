@@ -200,7 +200,8 @@ npm run build
 - `hiphopClub/show/ClubAudience.tsx`: 踊る（14〜28 秒）→ 歩いて場所を変える、の繰り返し＋ときどき立ち話（`npcSocial` を `chatOnly`・同時 2 組）。振り付けは `clubDance.ts` の 6 種で全員共通の拍（YouTube の曲とは同期しない）。画面外の人は骨の計算を止める（`npcView`）
 - プレイヤーの踊り: `ClubDanceButton`（F キー / 丸ボタン）→ `store.dance()` → `ClubPlayer` が `applySoloDance`。押すたびにランダムで別の踊り、16 拍で自動でも変わる。歩く・売店で話すとやめる。拍は NPC と共通
 - `world/staticGeometry.ts`: 床以外の動かない箱ものは `staticBox` + `mergeStatic` でまとめる
-- `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。`SCULPTURE_POSITIONS` の偶数番＝黒・奇数番＝白は会話ヒントと対応するので崩さない
+- `world/sculptures/`: 彫刻は数式（SDF・回転体）から実行時に 1 回生成。陰は頂点カラー。配置は `SCULPTURE_PLACEMENTS`。形は 8 体とも別で、呼び名（`hint`）が会場で 1 つに決まるようにする。棚の小品には同じ形を使わない
+- 美術館 / Trait Hunt の展示室: `world/museumGalleries.ts`（青＝西、赤＝東、緑＝奥、黄＝手前、中央ホール、入口）。床・展示壁の色、壁の文字、案内図、会話のヒントが同じ境目を使う。絵は裏の人の頭が隠れない高さに収める
 - `Lighting.tsx`: 影の範囲はプレイヤー周辺だけ（追従）。点光源は増やさず床の光だまりで見せる
 - `npcStore.setNpcPosition` は値を直接書き換え、購読側への通知は 100ms ごと
 
@@ -269,3 +270,8 @@ npm run build
 - 8th Street の街並みは `src/eightStreet/world/`。`streetLayout.ts`（壁・街灯・店先の配置）→ `streetModel.ts`（窓・ドア・店構えなどの形）→ `StreetDressing.tsx`（素材ごとに 1 メッシュ）。窓とドアは壁を実際に切り抜いて奥にはめる。窓明かりは光源を使わず、描いた絵を明るさのまま表示する。当たり判定は `config.ts` の `clampToAlley` のままで、見た目とは独立。切り替え部の霧は `FogVeil.tsx`（面ごとに次の面・壁・地面までの霧の量を計算。歩行者が消える z=10 が見えない濃さを保つこと）
 
 - 風船: 動きは `src/top/treats/balloonPhysics.ts`（浮力・空気抵抗・ひもの張り・体を避ける。固定刻み）、ひもは `balloonString.ts`（カメラを向く帯・1 描画）。左腕の構えは `usePopcornCarry.ts` の `applyCarryArmPose` をプレイヤー・NPC・Photo Booth で共用。`TetheredBalloon` は持ち主のポーズ更新より後に動くよう 1 回遅れて取り付ける
+- After Hours（`world/Club*.tsx`）と宇宙ステーション（`world/StationWorld.tsx`、Trait Hunt 専用）の内装は `world/modelKit.tsx` の `KitModel` で組む。部品をいくつ足しても描画は最大 4 回。明るさは点光源を増やさず `pool`（床の光だまり）で足す。色の違う面を同じ平面に重ねない（ちらつく）
+- Trait Hunt の当たり判定は Museum と共通（`DISPLAY_WALLS`・`SCULPTURE_PLACEMENTS`）。どちらかの配置を動かすと両方に効く
+- ステージの準備完了は「目標の体数か、近くにいる全員」が読めたら（`vrmLodState.ts`）。出現位置しだいで近くの人数が目標に届かないことがある
+- 開始前メニューの配色は `ui/huntPanelTheme.ts`
+- シアター・クラブのスマホ右下のボタンは `concession/MobileActionCluster.tsx`。角は Talk / Next / Done 専用、左隣に 座る / 踊る、上に ±30 とミュート

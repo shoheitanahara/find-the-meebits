@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { MobileActionCluster } from '../../concession/MobileActionCluster'
 import { getLocale } from '../../i18n/locale'
 import { useTouchControlsStore } from '../../stores/touchControlsStore'
 import { playSfx, unlockAudioIfNeeded } from '../../ui/sfx'
@@ -16,21 +17,17 @@ const copy = {
   ja: { sit: '座る', stand: '立つ', key: 'E' },
 } as const
 
-/** モバイル: ジョイスティック左 + Sound / Sit 右下 */
+/** モバイル: ジョイスティック左、右は上から Sound / Seek / Sit + Talk */
 export function JazzBarMobileControls() {
   return (
     <div className={`pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-[calc(max(1rem,env(safe-area-inset-bottom))_+_1.5rem)] lg:hidden ${PHONE_LAND_MOBILE_BAR}`}>
       <div className="flex items-end justify-between gap-3">
         <VirtualJoystick />
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex items-end gap-2">
-            <JazzBarSeekButtons variant="mobile" />
-          </div>
-          <div className="flex items-end gap-2.5">
-            <JazzBarSoundToggleButton variant="mobile" />
-            <JazzBarSitButton />
-          </div>
-        </div>
+        <MobileActionCluster
+          sound={<JazzBarSoundToggleButton variant="mobile" />}
+          seek={<JazzBarSeekButtons variant="mobile" />}
+          action={<JazzBarSitButton />}
+        />
       </div>
     </div>
   )
