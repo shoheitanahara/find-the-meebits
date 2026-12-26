@@ -1,6 +1,7 @@
 /**
  * 動物をなでる仕草（パークのプレイヤー）。
- * 右手を動物の頭のてっぺんへ伸ばし、前後にゆっくりなでる。頭は少しうつむいて動物を見る。
+ * 右手を上から頭へ伸ばし、頭に沿ってゆっくりなで、少し浮かせて戻す（時間割は jungleAnimalPet）。
+ * 上体を少しかがめ、頭はうつむいて動物を見る。小さな動物には片膝をつく。
  *
  * 腕は「肩・肘・手首」の2本の骨として、横から見た面（体の前後と上下）だけで届かせる。
  * 立ち位置は jungleAnimalPet で、右肩が頭の正面に来るように決めてある。
@@ -12,12 +13,25 @@
  */
 import { VRMHumanBoneName, type VRM } from '@pixiv/three-vrm'
 import { MathUtils, Vector3, type Object3D } from 'three'
-import { KNEEL_SPECIES, getPetHandWeight, junglePetSession, parkPlayerRig } from './jungleAnimalPet'
+import {
+  getPetKneel,
+  getPetReach,
+  getPetStroke,
+  junglePetSession,
+  PET_GROUND_Y,
+  PET_STYLES,
+  parkPlayerRig,
+} from './jungleAnimalPet'
 
 const RIGHT_ARM_DOWN_Z = -1.56
-/** なでる速さ（往復/秒）と、前後の幅（m） */
-const STROKE_RATE = 1.4
-const STROKE_FORWARD = 0.07
+const LEFT_ARM_DOWN_Z = 1.56
+/** 手首から手のひらの中心までの長さと、手の厚みの半分（m） */
+const PALM_LENGTH = 0.06
+const PALM_THICKNESS = 0.05
+/** 戻すときに手を浮かせる高さ（m） */
+const STROKE_LIFT = 0.06
+/** 手首を反らす最大の角度 */
+const WRIST_MAX = 0.6
 
 const shoulder = new Vector3()
 const knee = new Vector3()
@@ -84,8 +98,9 @@ function measureRig(vrm: VRM, root: Object3D) {
 /**
  * 歩行・待機ポーズのあとに毎フレーム呼ぶ。なでていないときは寸法を測るだけ。
  * root はプレイヤーの root（位置と向きだけ。拡大なし）。
+ * keepLeftArm: 左手にポップコーンなどを持っているときは、左腕を触らない。
  */
-export function applyPetGesture(vrm: VRM | null, root: Object3D | null) {
+export function applyPetGesture(vrm: VRM | null, root: Object3D | null, keepLeftArm: boolean) {
   if (!vrm || !root) return
   const hips = bone(vrm, VRMHumanBoneName.Hips)
   if (hips && !hipsRestY.has(vrm)) hipsRestY.set(vrm, hips.position.y)
@@ -94,9 +109,11 @@ export function applyPetGesture(vrm: VRM | null, root: Object3D | null) {
     measureRig(vrm, root)
     return
   }
-  const weight = getPetHandWeight(junglePetSession.elapsed)
-  if (KNEEL_SPECIES.has(junglePetSession.species)) applyKneel(vrm, hips, weight)
-  if (weight < 0.001) return
+  const style = PET_STYLES[junglePetSession.species]
+  const kneel = getPetKneel()
+  if (kneel > 0.001) applyKneel(vrm, hips, kneel)
+  const reach = getPetReach()
+  if (reach < 0.001 && kneel < 0.001) return
 
   const upper = bone(vrm, VRMHumanBoneName.RightUpperArm)
   const lower = bone(vrm, VRMHumanBoneName.RightLowerArm)
@@ -106,73 +123,102 @@ export function applyPetGesture(vrm: VRM | null, root: Object3D | null) {
   const head = bone(vrm, VRMHumanBoneName.Head)
   if (!upper || !lower || !hand) return
 
+  // 腰から上を少しかがめて、動物を見る。首だけを深く折らない
+  const lean = style.lean * reach
+  // （歩行側は前フレームの角度から補間するので、足さずに重みで置き換える）
+  const engage = MathUtils.smoothstep(Math.max(reach, kneel), 0, 0.12)
+  const setPitch = (node: Object3D | null, x: number) => {
+    if (node) node.rotation.x = MathUtils.lerp(node.rotation.x, x, engage)
+  }
+  setPitch(spine, -lean * 0.6)
+  setPitch(chest, -lean * 0.4)
+  setPitch(head, -0.05 * reach - 0.08 * kneel)
+  if (!keepLeftArm) applyLeftArm(vrm, lean, kneel, engage)
+  if (reach < 0.001) return
+
   root.updateWorldMatrix(true, false)
-  target.set(junglePetSession.headX, junglePetSession.headY, junglePetSession.headZ)
-  root.worldToLocal(target)
-
-  // 腕だけで届かない・頭が低いときは、少し前かがみになる
-  // 膝をついているときは、肩がすねの長さぶん低い
-  const kneelDrop = KNEEL_SPECIES.has(junglePetSession.species) ? parkPlayerRig.shinLength * weight : 0
-  const shoulderToHead = parkPlayerRig.shoulderY - kneelDrop - target.y
-  const reachNeeded = Math.hypot(target.z, shoulderToHead)
-  const lean =
-    MathUtils.clamp(
-      (reachNeeded - parkPlayerRig.armLength * 0.9) * 1.4 + Math.max(0, shoulderToHead - 0.2) * 0.4,
-      0,
-      0.32,
-    ) * weight
-  if (spine) spine.rotation.x = MathUtils.lerp(spine.rotation.x, -lean * 0.6, weight)
-  if (chest) chest.rotation.x = MathUtils.lerp(chest.rotation.x, -lean * 0.4, weight)
-  if (head) head.rotation.x = MathUtils.lerp(head.rotation.x, -0.12 - lean * 0.8, weight)
-
-  // 前後になでる（なで始めは手を置くところから）
-  const strokeTime = Math.max(0, junglePetSession.elapsed - 0.5)
-  target.z += Math.sin(strokeTime * Math.PI * 2 * STROKE_RATE) * STROKE_FORWARD
-
   // 姿勢を変えたあとの肩の位置（前かがみを反映）。骨の長さは向きに関係ないのでワールドで測る
   upper.getWorldPosition(shoulder)
   lower.getWorldPosition(elbow)
   hand.getWorldPosition(wrist)
   const upperLength = shoulder.distanceTo(elbow)
   const lowerLength = elbow.distanceTo(wrist)
+  const armLength = upperLength + lowerLength
   root.worldToLocal(shoulder)
 
-  // 横から見た面での、肩 → 頭の向き（0 = 真下、π/2 = 真正面）と距離
-  const forward = Math.max(0.05, target.z - shoulder.z)
-  const down = shoulder.y - target.y
-  const reachMin = Math.abs(upperLength - lowerLength) + 0.02
-  const reachMax = (upperLength + lowerLength) * 0.999
-  const distance = MathUtils.clamp(Math.hypot(forward, down), reachMin, reachMax)
+  // 手のひらが触れる点（頭の表面）
+  const { along, lift } = getPetStroke()
+  const onHead = MathUtils.lerp(style.start.forward, style.end.forward, along)
+  const height = MathUtils.lerp(style.start.y, style.end.y, along)
+  const { animalX, animalZ, animalYaw } = junglePetSession
+  target.set(animalX + Math.sin(animalYaw) * onHead, PET_GROUND_Y + height, animalZ + Math.cos(animalYaw) * onHead)
+  root.worldToLocal(target)
+  // 手首の位置。てっぺんなら手前の上、正面（牛）なら手前の下に置く
+  if (style.surface === 'top') {
+    target.z -= PALM_LENGTH
+    target.y += PALM_THICKNESS + lift * STROKE_LIFT
+  } else {
+    target.z -= PALM_THICKNESS + 0.03 + lift * STROKE_LIFT
+    target.y -= PALM_LENGTH
+  }
+
+  // 下ろした手 → 体の前へ持ち上げる → 上から頭へ、の弧で動かす（顔を突き抜けない）
+  const restZ = shoulder.z + 0.04
+  const restY = shoulder.y - armLength * 0.98
+  const viaZ = shoulder.z + armLength * 0.36
+  const viaY = target.y + (style.surface === 'top' ? 0.16 : 0.02)
+  const inv = 1 - reach
+  const handZ = inv * inv * restZ + 2 * inv * reach * viaZ + reach * reach * target.z
+  const handY = inv * inv * restY + 2 * inv * reach * viaY + reach * reach * target.y
+
+  // 横から見た面での、肩 → 手首の向き（0 = 真下、π/2 = 真正面）と距離
+  const forward = Math.max(0.03, handZ - shoulder.z)
+  const down = shoulder.y - handY
+  const distance = MathUtils.clamp(
+    Math.hypot(forward, down),
+    Math.abs(upperLength - lowerLength) + 0.02,
+    armLength * 0.995,
+  )
   const direction = Math.atan2(forward, down)
   // 余弦定理で、上腕の振り上げ角と肘の曲げ角を出す
   const shoulderAngle = Math.acos(
     MathUtils.clamp(
-      (upperLength * upperLength + distance * distance - lowerLength * lowerLength) /
-        (2 * upperLength * distance),
+      (upperLength * upperLength + distance * distance - lowerLength * lowerLength) / (2 * upperLength * distance),
       -1,
       1,
     ),
   )
   const elbowInner = Math.acos(
     MathUtils.clamp(
-      (upperLength * upperLength + lowerLength * lowerLength - distance * distance) /
-        (2 * upperLength * lowerLength),
+      (upperLength * upperLength + lowerLength * lowerLength - distance * distance) / (2 * upperLength * lowerLength),
       -1,
       1,
     ),
   )
-  const upperX = direction - shoulderAngle
+  const upperAngle = direction - shoulderAngle
   const bend = Math.PI - elbowInner
+  // 手のひらを頭に沿わせる（てっぺんは水平、正面は指を上へ）
+  const palm = style.surface === 'top' ? Math.PI / 2 : Math.PI * 0.85
+  const wristBend = MathUtils.clamp(palm - (upperAngle + bend), -WRIST_MAX, WRIST_MAX) * reach
 
-  upper.rotation.x = MathUtils.lerp(upper.rotation.x, upperX, weight)
-  upper.rotation.y = MathUtils.lerp(upper.rotation.y, 0, weight)
-  upper.rotation.z = MathUtils.lerp(upper.rotation.z, RIGHT_ARM_DOWN_Z, weight)
-  lower.rotation.x = MathUtils.lerp(lower.rotation.x, 0, weight)
-  lower.rotation.y = MathUtils.lerp(lower.rotation.y, bend, weight)
-  lower.rotation.z = MathUtils.lerp(lower.rotation.z, 0, weight)
-  hand.rotation.set(
-    MathUtils.lerp(hand.rotation.x, 0, weight),
-    MathUtils.lerp(hand.rotation.y, 0, weight),
-    MathUtils.lerp(hand.rotation.z, 0, weight),
-  )
+  // 動き始めだけ歩き・待機の腕から混ぜ、あとは弧に任せる
+  const weight = MathUtils.smoothstep(reach, 0, 0.12)
+  const mix = (from: number, to: number) => MathUtils.lerp(from, to, weight)
+  // 上体の前かがみぶん、腕の角度を戻す
+  upper.rotation.set(mix(upper.rotation.x, upperAngle + lean), 0, mix(upper.rotation.z, RIGHT_ARM_DOWN_Z))
+  // 肘の Y は歩行側が触らないので、0 から混ぜる（終わったあとに曲がったまま残さない）
+  lower.rotation.set(mix(lower.rotation.x, 0), bend * weight, mix(lower.rotation.z, 0))
+  hand.rotation.set(0, wristBend, 0)
+}
+
+/** 左手。立っているときは自然に垂らし、膝をついたら立てた膝に置く */
+function applyLeftArm(vrm: VRM, lean: number, kneel: number, engage: number) {
+  const upper = bone(vrm, VRMHumanBoneName.LeftUpperArm)
+  const lower = bone(vrm, VRMHumanBoneName.LeftLowerArm)
+  if (upper) {
+    upper.rotation.x = MathUtils.lerp(upper.rotation.x, MathUtils.lerp(lean, -0.12, kneel), engage)
+    upper.rotation.z = MathUtils.lerp(upper.rotation.z, LEFT_ARM_DOWN_Z, kneel)
+  }
+  // 左の LowerArm は Y 負 = 肘を前へ曲げる
+  if (lower) lower.rotation.y = -1.2 * kneel
 }

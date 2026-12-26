@@ -3,7 +3,7 @@
  *
  * - target: いまなでられる動物（近くにいて、来場者よりも近いとき）。UI のボタン表示に使う
  * - junglePetSession: なでている最中の様子（毎フレーム読むので zustand にしない）
- *   - プレイヤーは動物の頭の前へ少し歩み寄り、右手で頭をなでる（petGesture.ts）
+ *   - プレイヤーは動物の頭の前へ歩み寄り、右手で頭をなでる（petGesture.ts）
  *   - カメラは話しかけたときと同じように、プレイヤーと動物へ寄る（TopFollowCamera）
  *   - 動物は立ち止まってプレイヤーのほうを向き、じっとなでられる（JungleAnimals）
  */
@@ -38,40 +38,46 @@ export const useJunglePetStore = create<JunglePetState>((set) => ({
   setPetting: (petting) => set({ petting }),
 }))
 
-/** なでる長さ（秒）。歩み寄る → なでる → 手を戻す */
-export const PET_DURATION = 3.0
-
 /** 動物の足元の高さ（JungleAnimals の GROUND_Y） */
-const ANIMAL_GROUND_Y_FOR_PIN = 0.12
+export const PET_GROUND_Y = 0.12
 
 /**
- * 頭の寸法（足元が原点、体の中心から前方向の距離）。jungleAnimalModels のボクセルから測った値。
- * - y: 頭のてっぺんの高さ / forward: てっぺんの中心 / front: 鼻先
+ * なで方。寸法は jungleAnimalModels のボクセルから測った値（足元が原点、forward は体の中心から前）。
+ * 手は start → end へ頭に沿ってなで、少し浮かせて start へ戻る。
  */
-const HEAD_TOP: Record<AnimalSpecies, { y: number; forward: number; front: number }> = {
-  pig: { y: 0.97, forward: 0.66, front: 0.9 },
-  cow: { y: 1.25, forward: 0.88, front: 1.24 },
-  sheep: { y: 0.98, forward: 0.64, front: 0.88 },
-  // 頭のてっぺん（耳は除く）。半分の大きさ
-  meepet: { y: 0.55, forward: 0.28, front: 0.44 },
+type PetStyle = {
+  /** 鼻先（体がめり込まない立ち位置に使う） */
+  front: number
+  /** 手のひらが触れる場所（頭の表面） */
+  start: { forward: number; y: number }
+  end: { forward: number; y: number }
+  /** top = 頭のてっぺん / face = 額から鼻すじ（牛は頭が肩より高いので正面からなでる） */
+  surface: 'top' | 'face'
+  /** 1 往復の長さ（秒）と回数 */
+  strokeSec: number
+  strokes: number
+  /** 上体の前かがみ（rad） */
+  lean: number
+  /** 膝をついてなでる */
+  kneel?: boolean
+}
+export const PET_STYLES: Record<AnimalSpecies, PetStyle> = {
+  pig: { front: 0.9, start: { forward: 0.75, y: 0.95 }, end: { forward: 0.57, y: 0.96 }, surface: 'top', strokeSec: 0.95, strokes: 3, lean: 0.26 },
+  cow: { front: 1.24, start: { forward: 1.14, y: 1.05 }, end: { forward: 1.14, y: 0.93 }, surface: 'face', strokeSec: 1.05, strokes: 3, lean: 0.1 },
+  sheep: { front: 0.88, start: { forward: 0.74, y: 0.98 }, end: { forward: 0.56, y: 0.99 }, surface: 'top', strokeSec: 0.95, strokes: 3, lean: 0.26 },
+  // 耳のあいだは手より狭いので、耳の手前のおでこを小刻みにかく
+  meepet: { front: 0.44, start: { forward: 0.41, y: 0.55 }, end: { forward: 0.365, y: 0.55 }, surface: 'top', strokeSec: 0.5, strokes: 6, lean: 0.16, kneel: true },
 }
 /** なでられる動物の上に出す赤いマーカーの高さ（頭のてっぺんの少し上。来場者と同じくらいの間） */
 export const JUNGLE_PET_PIN_Y: Record<AnimalSpecies, number> = {
-  pig: ANIMAL_GROUND_Y_FOR_PIN + 0.97 + 0.42,
-  cow: ANIMAL_GROUND_Y_FOR_PIN + 1.25 + 0.42,
-  sheep: ANIMAL_GROUND_Y_FOR_PIN + 0.98 + 0.42,
+  pig: PET_GROUND_Y + 0.97 + 0.42,
+  cow: PET_GROUND_Y + 1.25 + 0.42,
+  sheep: PET_GROUND_Y + 0.98 + 0.42,
   // とがった耳の上
-  meepet: ANIMAL_GROUND_Y_FOR_PIN + 0.68 + 0.3,
+  meepet: PET_GROUND_Y + 0.68 + 0.3,
 }
-/** なでる手を、頭のてっぺんの中心からどれだけ前（おでこ寄り）に置くか */
-const HAND_ON_FOREHEAD = 0.1
 /** 鼻先からプレイヤーの体の中心までの最小距離（体が顔にめり込まない） */
 const BODY_CLEARANCE = 0.26
-/** 動物の足元の高さ（JungleAnimals の GROUND_Y） */
-const ANIMAL_GROUND_Y = 0.12
-/** 手首を頭のてっぺんからどれだけ上に置くか（手のひらの厚みぶん） */
-const HAND_ABOVE_HEAD = 0.07
-
 /**
  * プレイヤーの体の寸法（TopPlayer が VRM の骨から毎フレーム測って書き込む）。
  * 立ち位置を決めるのに使う。読み込み前は Meebit のだいたいの値。
@@ -86,8 +92,16 @@ export const parkPlayerRig = {
   shinLength: 0.4,
 }
 
-/** 膝をついてなでる小さな動物 */
-export const KNEEL_SPECIES: ReadonlySet<AnimalSpecies> = new Set(['meepet'])
+/** 歩み寄る速さ（m/s）と、かける時間の範囲 */
+const STEP_SPEED = 1.7
+const STEP_MIN_SEC = 0.3
+const STEP_MAX_SEC = 0.95
+/** 膝をつく・手を伸ばす・手を戻す時間（秒） */
+const KNEEL_SEC = 0.5
+const REACH_SEC = 0.55
+const RETRACT_SEC = 0.5
+/** 立ち位置がふさがっているとき、動物のまわりを回って探す角度 */
+const STAND_TRY_ANGLES = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]
 
 export const junglePetSession = {
   active: false,
@@ -98,16 +112,20 @@ export const junglePetSession = {
   animalX: 0,
   animalZ: 0,
   animalYaw: 0,
-  /** 手を置く頭のてっぺん（ワールド） */
-  headX: 0,
-  headY: 0,
-  headZ: 0,
+  /** 歩み寄る前の位置と向き */
+  fromX: 0,
+  fromZ: 0,
+  fromYaw: 0,
+  /** 時間割（秒）: 歩み寄り終わり / 手を伸ばし始め / なで始め / なで終わり / 全体 */
+  stepEnd: 0,
+  reachStart: 0,
+  strokeStart: 0,
+  strokeEnd: 0,
+  duration: 0,
   /** プレイヤーの立ち位置と向き */
   standX: 0,
   standZ: 0,
   standYaw: 0,
-  /** 立ち位置が障害物に重なるなら、その場から動かない */
-  canStand: false,
 }
 
 const PET_SFX = {
@@ -125,36 +143,40 @@ export function petNearestJungleAnimal(): boolean {
   const target = useJunglePetStore.getState().target
   if (!target) return false
 
-  const head = HEAD_TOP[target.species]
+  const style = PET_STYLES[target.species]
+  const fromX = parkPlayerWorld.x
+  const fromZ = parkPlayerWorld.z
   // 動物 → プレイヤーの向き。動物はこちらを向くので、頭はこの線の上に来る
-  let ux = parkPlayerWorld.x - target.x
-  let uz = parkPlayerWorld.z - target.z
-  const length = Math.hypot(ux, uz) || 1
-  ux /= length
-  uz /= length
+  const baseAngle = Math.atan2(fromX - target.x, fromZ - target.z)
 
-  const handForward = head.forward + HAND_ON_FOREHEAD
-  const headX = target.x + ux * handForward
-  const headZ = target.z + uz * handForward
-  const headY = ANIMAL_GROUND_Y + head.y + HAND_ABOVE_HEAD
+  // 肘が軽く曲がる距離に立つ。ただし顔にはめり込まない（残りは前かがみで補う）
+  const handForward = (style.start.forward + style.end.forward) / 2
+  const forward = Math.max(style.front + BODY_CLEARANCE - handForward, parkPlayerRig.armLength * 0.78)
 
-  // 肩から頭までが、腕を少し曲げて届く距離になる位置に立つ。ただし顔にはめり込まない
-  // （届かないぶんは petGesture で前かがみになって補う）
-  // 小さい動物（Meepet）は膝をついてなでるので、肩はすねの長さぶん低い
-  const kneel = KNEEL_SPECIES.has(target.species)
-  const drop = parkPlayerRig.shoulderY - (kneel ? parkPlayerRig.shinLength : 0) - headY
-  const reach = parkPlayerRig.armLength * 0.88
-  const forward = Math.max(
-    head.front + BODY_CLEARANCE - handForward,
-    Math.sqrt(Math.max(0.12 * 0.12, reach * reach - drop * drop)),
-  )
-  // プレイヤーの向きは動物のほう（-u）。ローカル +X（体の左）のワールド方向は (cos, -sin)
-  const standYaw = Math.atan2(-ux, -uz)
-  const leftX = Math.cos(standYaw)
-  const leftZ = -Math.sin(standYaw)
-  // 右肩が頭の正面に来るよう、体の中心を横へずらす
-  const standX = headX + ux * forward - leftX * parkPlayerRig.shoulderX
-  const standZ = headZ + uz * forward - leftZ * parkPlayerRig.shoulderX
+  // その場から近い順に、障害物に重ならない立ち位置を探す
+  let stand = null as { x: number; z: number; yaw: number; animalYaw: number } | null
+  for (const offset of STAND_TRY_ANGLES) {
+    const angle = baseAngle + offset
+    const ux = Math.sin(angle)
+    const uz = Math.cos(angle)
+    // プレイヤーの向きは動物のほう（-u）。ローカル +X（体の左）のワールド方向は (cos, -sin)
+    const yaw = Math.atan2(-ux, -uz)
+    // 右肩が頭の正面に来るよう、体の中心を横へずらす
+    const x = target.x + ux * (handForward + forward) - Math.cos(yaw) * parkPlayerRig.shoulderX
+    const z = target.z + uz * (handForward + forward) + Math.sin(yaw) * parkPlayerRig.shoulderX
+    if (collidesWithParkObstacles(x, z, PLAYER_COLLISION_RADIUS)) continue
+    stand = { x, z, yaw, animalYaw: angle }
+    break
+  }
+  // どこにも立てなければ、その場でなでる
+  const goal = stand ?? { x: fromX, z: fromZ, yaw: baseAngle + Math.PI, animalYaw: baseAngle }
+
+  const distance = Math.hypot(goal.x - fromX, goal.z - fromZ)
+  const stepEnd = Math.min(STEP_MAX_SEC, Math.max(STEP_MIN_SEC, distance / STEP_SPEED))
+  // 歩き終わるころに手を伸ばし始める。膝をつくときは、しゃがみかけてから
+  const reachStart = style.kneel ? stepEnd + KNEEL_SEC * 0.6 : stepEnd * 0.8
+  const strokeStart = reachStart + REACH_SEC
+  const strokeEnd = strokeStart + style.strokes * style.strokeSec
 
   Object.assign(junglePetSession, {
     active: true,
@@ -163,14 +185,18 @@ export function petNearestJungleAnimal(): boolean {
     elapsed: 0,
     animalX: target.x,
     animalZ: target.z,
-    animalYaw: Math.atan2(ux, uz),
-    headX,
-    headY,
-    headZ,
-    standX,
-    standZ,
-    standYaw,
-    canStand: !collidesWithParkObstacles(standX, standZ, PLAYER_COLLISION_RADIUS),
+    animalYaw: goal.animalYaw,
+    fromX,
+    fromZ,
+    fromYaw: parkPlayerWorld.rotationY,
+    stepEnd,
+    reachStart,
+    strokeStart,
+    strokeEnd,
+    duration: strokeEnd + RETRACT_SEC + (style.kneel ? KNEEL_SEC * 0.5 : 0),
+    standX: goal.x,
+    standZ: goal.z,
+    standYaw: goal.yaw,
   })
   usePlayerStore.getState().setMovementLocked(true)
   useJunglePetStore.getState().setTarget(null)
@@ -194,13 +220,56 @@ export function getJunglePetFocus(): { x: number; z: number } | null {
   return { x: junglePetSession.animalX, z: junglePetSession.animalZ }
 }
 
+const smooth = (t: number) => {
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * (3 - 2 * c)
+}
+
+/** 歩み寄っている最中か（歩くモーションを出す） */
+export function isPetStepping() {
+  const s = junglePetSession
+  return s.active && s.elapsed < s.stepEnd && Math.hypot(s.standX - s.fromX, s.standZ - s.fromZ) > 0.12
+}
+
+/** 歩み寄りの進み具合（0〜1） */
+export function getPetStepProgress() {
+  return smooth(junglePetSession.elapsed / junglePetSession.stepEnd)
+}
+
+/** 手の伸ばし具合（0 = 下ろしている / 1 = 頭に触れている） */
+export function getPetReach() {
+  const s = junglePetSession
+  if (!s.active) return 0
+  return Math.min(smooth((s.elapsed - s.reachStart) / REACH_SEC), smooth((s.strokeEnd + RETRACT_SEC - s.elapsed) / RETRACT_SEC))
+}
+
+/** 膝のつき具合（0〜1） */
+export function getPetKneel() {
+  const s = junglePetSession
+  if (!s.active || !PET_STYLES[s.species].kneel) return 0
+  return Math.min(smooth((s.elapsed - s.stepEnd * 0.8) / KNEEL_SEC), smooth((s.duration - s.elapsed) / KNEEL_SEC))
+}
+
+/** 1 往復のうち、頭に触れてなでている割合（残りは浮かせて戻す） */
+const STROKE_CONTACT = 0.64
+
 /**
- * なでる手の重み（0〜1）。歩み寄るあいだに上げ、最後に下ろす。
- * 歩み寄り 0.35 秒 → 手を伸ばす 0.3 秒 → なでる → 手を戻す 0.35 秒。
+ * なでる手の動き。along = 0〜1（start → end）、lift = 0〜1（頭からの浮き）。
+ * ゆっくりなでて、少し浮かせて前へ戻す。最後は戻さず、なで終わった所で手を離す。
  */
-export function getPetHandWeight(elapsed: number) {
-  const raise = Math.min(1, Math.max(0, (elapsed - 0.2) / 0.3))
-  const lower = Math.min(1, Math.max(0, (PET_DURATION - elapsed) / 0.35))
-  const w = Math.min(raise, lower)
-  return w * w * (3 - 2 * w)
+export function getPetStroke() {
+  const s = junglePetSession
+  const { strokeSec, strokes } = PET_STYLES[s.species]
+  const t = Math.min(strokes - (1 - STROKE_CONTACT), Math.max(0, (s.elapsed - s.strokeStart) / strokeSec))
+  const phase = t - Math.floor(t)
+  if (phase <= STROKE_CONTACT) return { along: smooth(phase / STROKE_CONTACT), lift: 0 }
+  const back = (phase - STROKE_CONTACT) / (1 - STROKE_CONTACT)
+  return { along: 1 - smooth(back), lift: Math.sin(back * Math.PI) }
+}
+
+/** なでる手の押し具合（-1〜1）。動物が頭を手に合わせて揺らすのに使う */
+export function getPetPress() {
+  if (!junglePetSession.active) return 0
+  const { along, lift } = getPetStroke()
+  return (along - 0.5) * 2 * (1 - lift * 0.4) * getPetReach()
 }

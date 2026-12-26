@@ -275,3 +275,4 @@ npm run build
 - ステージの準備完了は「目標の体数か、近くにいる全員」が読めたら（`vrmLodState.ts`）。出現位置しだいで近くの人数が目標に届かないことがある
 - 開始前メニューの配色は `ui/huntPanelTheme.ts`
 - シアター・クラブのスマホ右下のボタンは `concession/MobileActionCluster.tsx`。角は Talk / Next / Done と 座る / 踊る が同じ場所を使い、Talk 系が優先。その左にミュート、上に ±30
+- Jungle の動物をなでる動き: 時間割・なで方は `top/jungle/jungleAnimalPet.ts`（`PET_STYLES`）、骨の動きは `petGesture.ts`。歩いて近づく → 手を弧で上から伸ばす → 頭に沿ってなで、浮かせて戻す。牛は頭が肩より高いので額から鼻すじ、Meepet は片膝をついておでこ。歩行側は前フレームの角度から補間するため、骨には足し算せず重みで置き換える

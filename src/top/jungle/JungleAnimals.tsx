@@ -20,8 +20,10 @@ import { OCCLUDER_USER_DATA } from '../../world/CameraOcclusionFader'
 import { buildAnimalModel, type AnimalLeg, type AnimalModel } from './jungleAnimalModels'
 import {
   endJunglePetSession,
+  getPetPress,
+  getPetReach,
+  getPetStepProgress,
   junglePetSession,
-  PET_DURATION,
   useJunglePetStore,
   type JunglePetTarget,
 } from './jungleAnimalPet'
@@ -45,8 +47,8 @@ const WALK_MAX = 8
 const PET_REACH = 1.3
 /** 立ち止まってプレイヤーのほうを向く速さ（rad/s） */
 const ATTEND_TURN_RATE = 3.2
-/** なでられたプレイヤーが歩み寄る速さ（1/s） */
-const STEP_IN_RATE = 9
+/** なでられたとき、手に合わせて頭を寄せる傾き（rad） */
+const PET_NOD = 0.03
 
 /** 種類ごとの体の半径（障害物・他の動物との間隔） */
 const BODY_RADIUS: Record<AnimalSpecies, number> = {
@@ -204,8 +206,8 @@ export function JungleAnimals() {
     const session = junglePetSession
     if (session.active) {
       session.elapsed += delta
-      stepPlayerIn(delta)
-      if (session.elapsed >= PET_DURATION) endJunglePetSession()
+      stepPlayerIn()
+      if (session.elapsed >= session.duration) endJunglePetSession()
     }
 
     for (let index = 0; index < all.length; index += 1) {
@@ -235,7 +237,10 @@ export function JungleAnimals() {
       const body = bodyRefs.current[index]
       if (body) {
         body.position.y = Math.abs(Math.sin(state.phase)) * BODY_BOB * state.gait
-        body.rotation.z = getPetSway(state.petTime)
+        // なでられているあいだは、頭を手へ寄せて、手の動きに合わせてゆっくり揺れる
+        const petted = state.mode === 'pet' && index === session.index
+        body.rotation.x = petted ? -PET_NOD * (getPetReach() * 0.4 + getPetPress() * 0.6) : 0
+        body.rotation.z = petted ? Math.sin(state.petTime * 2.6) * 0.025 * getPetReach() : 0
       }
       const legs = legRefs.current[index]
       for (let i = 0; i < legs.length; i += 1) {
@@ -357,29 +362,23 @@ function updatePetted(state: AnimalState, delta: number, stillNear: boolean) {
   state.petTime += delta
   state.gait = Math.max(0, state.gait - delta * 6)
   turnToward(state, junglePetSession.animalYaw, ATTEND_TURN_RATE * 1.5, delta)
-  if (state.petTime >= PET_DURATION) {
+  if (!junglePetSession.active) {
     state.petTime = -1
     state.mode = stillNear ? 'attend' : 'idle'
     state.timer = randomIn(1, 2.5)
   }
 }
 
-/** なでられているあいだ、ほんの少しだけ体を傾ける（気持ちよさそうに） */
-function getPetSway(petTime: number) {
-  if (petTime < 0) return 0
-  const fade = Math.min(1, petTime / 0.6, Math.max(0, (PET_DURATION - petTime) / 0.6))
-  return Math.sin(petTime * 2.6) * 0.025 * fade
-}
-
 /** なでる人が、動物の頭の前の立ち位置へ歩み寄る */
-function stepPlayerIn(delta: number) {
+function stepPlayerIn() {
   const session = junglePetSession
-  const k = 1 - Math.exp(-delta * STEP_IN_RATE)
-  if (session.canStand) {
-    parkPlayerWorld.x += (session.standX - parkPlayerWorld.x) * k
-    parkPlayerWorld.z += (session.standZ - parkPlayerWorld.z) * k
-  }
-  parkPlayerWorld.rotationY += wrapAngle(session.standYaw - parkPlayerWorld.rotationY) * k
+  const k = getPetStepProgress()
+  parkPlayerWorld.x = session.fromX + (session.standX - session.fromX) * k
+  parkPlayerWorld.z = session.fromZ + (session.standZ - session.fromZ) * k
+  // 向きは歩き始めのうちに変え終える
+  const turn = Math.min(1, session.elapsed / Math.min(0.35, session.stepEnd))
+  parkPlayerWorld.rotationY =
+    session.fromYaw + wrapAngle(session.standYaw - session.fromYaw) * turn * turn * (3 - 2 * turn)
 }
 
 /** 進む方向のすぐ先に他の動物がいるか */

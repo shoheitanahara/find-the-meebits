@@ -78,7 +78,7 @@ import { ParkBackdrop } from './ParkBackdrop'
 import { CameraOcclusionFader, OCCLUDER_USER_DATA } from '../world/CameraOcclusionFader'
 import { JungleDistrictGround } from './JungleDistrictGround'
 import { JungleAnimals } from './jungle/JungleAnimals'
-import { getJunglePetFocus, JUNGLE_PET_PIN_Y, useJunglePetStore } from './jungle/jungleAnimalPet'
+import { getJunglePetFocus, isPetStepping, JUNGLE_PET_PIN_Y, useJunglePetStore } from './jungle/jungleAnimalPet'
 import { applyPetGesture } from './jungle/petGesture'
 import { isJungleConifer } from './jungle/jungleConfig'
 import { buildParkGroveTreeModel, buildParkPineTreeModel } from './landmarks/parkTreeModel'
@@ -510,7 +510,9 @@ function TopFollowCamera() {
           const travelCost = dialogueCandidatePosition.distanceToSquared(camera.position)
           const cameraSideBias =
             dialogueCandidatePosition.z < midpoint.z ? 18 : dialogueCandidatePosition.z > midpoint.z ? -2 : 0
-          const score = travelCost + cameraSideBias
+          // なでるのは右手なので、プレイヤーの右側（sideSign -1）から映すほうを選びやすくする
+          const petHandBias = pet && sideSign > 0 ? 12 : 0
+          const score = travelCost + cameraSideBias + petHandBias
 
           if (score < bestScore) {
             bestScore = score
@@ -2373,7 +2375,8 @@ function TopPlayer() {
     }
     applyVRMLocomotion(vrmRef.current, {
       elapsedTime: state.clock.elapsedTime,
-      isMoving: parkPlayerWorld.isMoving,
+      // 動物へ歩み寄る数歩は、走らずに歩く
+      isMoving: parkPlayerWorld.isMoving || isPetStepping(),
       isRunning: parkPlayerWorld.isMoving,
     })
     popcorn.applyArm(vrmRef.current, delta)
@@ -2385,7 +2388,7 @@ function TopPlayer() {
       : 0
     applyHeadTurn(vrmRef.current, headTurnRef.current, headTarget, Math.min(delta, 0.05))
     // Jungle で動物をなでる仕草（右手）。なでていないときは立ち位置用に腕の長さを測るだけ
-    applyPetGesture(vrmRef.current, rootRef.current)
+    applyPetGesture(vrmRef.current, rootRef.current, popcorn.holding || popcorn.drink != null || popcorn.balloon != null)
     update(delta)
     popcorn.follow(vrmRef.current, rootRef.current)
   })
