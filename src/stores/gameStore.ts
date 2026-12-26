@@ -310,7 +310,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     const nextIndex = state.progressionIndex + 1
     const nextStep = getProgressionStep(nextIndex, state.venueId)
     const clearedStageNumber = state.stage
-    const huntEdition = getCachedAppEdition() === 'v2' ? 'traits' : 'find'
+    const huntEdition =
+      getCachedAppEdition() === 'v2' ? 'traits' : state.venueId === 'club' ? 'afterHours' : 'find'
     recordHuntStageClear({
       edition: huntEdition,
       stageNumber: clearedStageNumber,

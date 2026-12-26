@@ -1,9 +1,7 @@
 import { create } from 'zustand'
 import type { MeebitTraitMap } from '../data/meebitTraits'
-import { getLocale } from '../i18n/locale'
 import { recordRunwayVisit } from '../park/dailyRecords'
 import type { DailyThemeTrait } from '../top/dailyFeatured'
-import { formatRunwayThemeLabel } from './dailyRunway'
 
 export type RunwayPhase = 'title' | 'playing'
 
@@ -53,7 +51,8 @@ export const useRunwayStore = create<RunwayState>((set, get) => ({
   playerSeatIndex: null,
   nearestEmptySeatIndex: null,
   start: ({ themeTrait, matchingIds, audienceIds, emptySeatIndices, roamerIds }) => {
-    recordRunwayVisit(formatRunwayThemeLabel(themeTrait, getLocale()))
+    // 来場証には種類名を付けず、テーマの値だけ残す（Visited · Black）
+    recordRunwayVisit(themeTrait.traitValue)
     set({
       phase: 'playing',
       themeTrait,

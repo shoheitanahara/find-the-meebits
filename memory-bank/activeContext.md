@@ -22,6 +22,7 @@
 - **日替わり色**: `visitPassTheme.ts`（5テーマ・UTC日付固定）。DEV でテーマピッカー可
 - **QR**: 右上配置
 - **クリスマス装飾**（11–12月 / `isParkChristmasSeason`）: 画素リース（中央上）・サイドストライプ・丸い降雪（写真枠と非重複）。DEV で Auto/On/Off
+- **並び**: 17 行（After Hours は隠しステージなので、遊んだ日だけ加わり 18 行）を 6 行 × 3 列。ゲームの記録 → 訪問した場所の順。After Hours は Find と別の行・別の保存キー。訪問系は `Visited` だけ、Runway のみ `Visited · テーマ名`
 - **クリア数 off-by-one 修正**: Mt. Meeb / Jerry は全クリア後 `unlockedStage = COUNT+1` を保存。来場証は `unlocked - 1`。旧セーブ（unlocked=20 頭打ち）は高度 ≥1000m なら 20クリア扱い（`dailyRecords.climbDetail`）
 - 記録集約: `src/park/dailyRecords.ts`
 

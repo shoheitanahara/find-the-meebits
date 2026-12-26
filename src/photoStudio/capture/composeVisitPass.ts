@@ -96,6 +96,8 @@ export async function composeVisitPass(
 
   paintPaper(ctx, theme)
   paintOuterFrame(ctx, theme)
+  // 雪は文字や QR に重ならないよう、紙のすぐ上に描く
+  if (christmas) paintChristmasFallingSnow(ctx)
   paintHeader(ctx, locale, theme)
   paintHeaderQr(ctx, qr, theme)
   paintPhoto(ctx, source, sw, sh, theme)
@@ -136,7 +138,7 @@ function paintPaper(ctx: CanvasRenderingContext2D, theme: VisitPassTheme) {
  * クリスマス装飾
  * - 中央上: 大きめリース
  * - 左右: 枠の内側に寄せた赤／緑／金ストライプ
- * - 背景色を残しつつ雪（降雪＋下辺の積雪）
+ * - 下辺の積雪（降る雪は文字の下に敷くため composeVisitPass で先に描く）
  */
 function paintPixelChristmasDecor(ctx: CanvasRenderingContext2D, _locale: 'en' | 'ja') {
   const px = 5
@@ -146,7 +148,6 @@ function paintPixelChristmasDecor(ctx: CanvasRenderingContext2D, _locale: 'en' |
   paintChristmasSnowDrift(ctx)
   paintChristmasSideStripes(ctx, px)
   paintPixelWreath(ctx, CARD_W * 0.5, 48, px)
-  paintChristmasFallingSnow(ctx)
 
   ctx.restore()
 }

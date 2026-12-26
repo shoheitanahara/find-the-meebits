@@ -1,4 +1,5 @@
 import { getLocale } from '../i18n/locale'
+import { ui } from '../i18n/ui'
 import { getRatingId as getShootingRatingId } from '../shootingGallery/config'
 import { shootingGalleryUi } from '../shootingGallery/i18n'
 import { getRatingId as getShoreFishingRatingId } from '../shoreFishing/config'
@@ -19,6 +20,7 @@ export type VisitPassLine = {
 const KEYS = {
   street: 'meebits-8th-street-daily-v1',
   find: 'meebits-find-daily-v1',
+  afterHours: 'meebits-after-hours-daily-v1',
   traits: 'meebits-traits-daily-v1',
   runway: 'meebits-runway-daily-v1',
   closet: 'meebits-closet-daily-v1',
@@ -42,6 +44,7 @@ type ScorePayload = DailyEnvelope & { score: number }
 type HeightPayload = DailyEnvelope & { heightBestM?: number; unlockedStage?: number }
 type StreetPayload = DailyEnvelope & { cleared: true; clearTimeSeconds: number }
 type HuntPayload = DailyEnvelope & { stageNumber: number; clearTimeSeconds: number | null }
+type HuntEdition = 'find' | 'afterHours' | 'traits'
 type RunwayPayload = DailyEnvelope & { visited: true; themeLabel?: string }
 type ClosetPayload = DailyEnvelope & { meebitNumber: number }
 type SergitoPayload = DailyEnvelope & { talked: true }
@@ -95,13 +98,13 @@ export function recordStreetClear(clearTimeSeconds: number | null) {
   writeDailyJson(KEYS.street, { dateKey: getUtcDateKey(), cleared: true, clearTimeSeconds: time })
 }
 
-/** Find / Trait Hunt: 最高ステージ優先、同ステージなら短いクリアタイム。 */
+/** Find / After Hours / Trait Hunt: 最高ステージ優先、同ステージなら短いクリアタイム。 */
 export function recordHuntStageClear(options: {
-  edition: 'find' | 'traits'
+  edition: HuntEdition
   stageNumber: number
   clearTimeSeconds: number | null
 }) {
-  const key = options.edition === 'traits' ? KEYS.traits : KEYS.find
+  const key = KEYS[options.edition]
   const prev = readDailyJson<HuntPayload>(key)
   const stageNumber = Math.max(1, Math.floor(options.stageNumber))
   const clearTimeSeconds =
@@ -219,19 +222,37 @@ function climbDetail(payload: HeightPayload | null, locale: 'en' | 'ja') {
   return parts.join(' · ')
 }
 
-function huntDetail(payload: HuntPayload | null, locale: 'en' | 'ja') {
+/** 終盤のステージはゲーム内と同じ呼び名にする */
+function huntStageLabel(edition: HuntEdition, stageNumber: number) {
+  const t = ui()
+  if (edition === 'find') {
+    if (stageNumber === 6) return t.semifinal
+    if (stageNumber === 7) return t.final
+    if (stageNumber === 8) return t.grandFinal
+  }
+  if (edition === 'afterHours' && stageNumber === 5) return t.lastCall
+  return t.stageN(stageNumber)
+}
+
+function huntDetail(edition: HuntEdition) {
+  const payload = readDailyJson<HuntPayload>(KEYS[edition])
   if (!payload) return null
-  const stage =
-    locale === 'ja' ? `ステージ ${payload.stageNumber}` : `Stage ${payload.stageNumber}`
+  const stage = huntStageLabel(edition, payload.stageNumber)
   if (payload.clearTimeSeconds == null) return stage
   return `${stage} · ${formatClearTimeDetail(payload.clearTimeSeconds)}`
 }
 
 const EMPTY = '—'
 
+/** 釣りの称号はゲーム内で全部大文字なので、ほかの称号に合わせる（ANGLER → Angler） */
+function toTitleCase(text: string) {
+  return text.toLowerCase().replace(/\b[a-z]/g, (char) => char.toUpperCase())
+}
+
 /**
- * 来場証用: 全アトラクションを固定順で返す（未プレイは —）。
+ * 来場証用: 全アトラクションを固定順で返す（未プレイは —。隠しの After Hours だけは行ごと出さない）。
  * Photo Booth 自身は含めない。
+ * 左の列から順に、記録が残るゲーム → 訪問した場所の順で並べる（6 行 × 3 列）。
  * スコア系は称号、登山はクリアステージも併記する。
  */
 export function collectVisitPassLines(): VisitPassLine[] {
@@ -243,8 +264,7 @@ export function collectVisitPassLines(): VisitPassLine[] {
   const mountain = readDailyJson<HeightPayload>(KEYS.mountain)
   const neon = readDailyJson<HeightPayload>(KEYS.neon)
   const street = readDailyJson<StreetPayload>(KEYS.street)
-  const find = readDailyJson<HuntPayload>(KEYS.find)
-  const traits = readDailyJson<HuntPayload>(KEYS.traits)
+  const afterHours = huntDetail('afterHours')
   const runway = readDailyJson<RunwayPayload>(KEYS.runway)
   const closet = readDailyJson<ClosetPayload>(KEYS.closet)
   const sergito = readDailyJson<SergitoPayload>(KEYS.sergito)
@@ -276,7 +296,7 @@ export function collectVisitPassLines(): VisitPassLine[] {
       : ''
   const fishingRating =
     fishing && fishing.score > 0
-      ? shoreFishingRatingLabel(getShoreFishingRatingId(fishing.score))
+      ? toTitleCase(shoreFishingRatingLabel(getShoreFishingRatingId(fishing.score)))
       : ''
 
   return [
@@ -284,31 +304,6 @@ export function collectVisitPassLines(): VisitPassLine[] {
       'starlight',
       locale === 'ja' ? 'スターライト・ラッシュ' : 'Starlight Rush',
       starlight ? scoreWithRatingDetail(starlight.score, starlightRating, locale) : null,
-    ),
-    line(
-      'cinema',
-      locale === 'ja' ? 'ミービット・シネマ' : 'Meebit Cinema',
-      cinema?.visited ? 'Visited · Meebit Origins' : null,
-    ),
-    line(
-      'podcast',
-      locale === 'ja' ? 'ミービッツ・ポッドキャスト' : 'Meebits Podcast',
-      podcast?.visited ? 'Visited · The Meebits Podcast' : null,
-    ),
-    line(
-      'hiphop',
-      locale === 'ja' ? 'ヒップホップクラブ' : 'Hip Hop Club',
-      hiphop?.visited ? 'Visited · Dance Floor' : null,
-    ),
-    line(
-      'learnArt',
-      'Learn Art',
-      learnArt?.visited ? 'Visited · Street Art Boy' : null,
-    ),
-    line(
-      'jazzBar',
-      'Jazz Bar',
-      jazzBar?.visited ? 'Visited · Live Playlist' : null,
     ),
     line(
       'shooting',
@@ -335,11 +330,13 @@ export function collectVisitPassLines(): VisitPassLine[] {
           : `Clear ${formatClearTimeDetail(street.clearTimeSeconds)}`
         : null,
     ),
-    line('find', 'Find the Meebit', huntDetail(find, locale)),
+    line('find', 'Find the Meebit', huntDetail('find')),
+    // 隠しステージなので、今日の記録があるときだけ行を出す
+    ...(afterHours ? [line('afterHours', 'After Hours', afterHours)] : []),
     line(
       'traits',
       locale === 'ja' ? 'トレイトハント' : 'Trait Hunt',
-      huntDetail(traits, locale),
+      huntDetail('traits'),
     ),
     line(
       'runway',
@@ -360,6 +357,31 @@ export function collectVisitPassLines(): VisitPassLine[] {
       'sergito',
       'Meet Sergito',
       sergito?.talked ? 'Visited' : null,
+    ),
+    line(
+      'cinema',
+      locale === 'ja' ? 'ミービット・シネマ' : 'Meebit Cinema',
+      cinema?.visited ? 'Visited' : null,
+    ),
+    line(
+      'podcast',
+      locale === 'ja' ? 'ミービッツ・ポッドキャスト' : 'Meebits Podcast',
+      podcast?.visited ? 'Visited' : null,
+    ),
+    line(
+      'hiphop',
+      locale === 'ja' ? 'ヒップホップクラブ' : 'Hip Hop Club',
+      hiphop?.visited ? 'Visited' : null,
+    ),
+    line(
+      'learnArt',
+      'Learn Art',
+      learnArt?.visited ? 'Visited' : null,
+    ),
+    line(
+      'jazzBar',
+      'Jazz Bar',
+      jazzBar?.visited ? 'Visited' : null,
     ),
     line(
       'opensea',
