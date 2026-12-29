@@ -10,6 +10,7 @@ import {
   waitForElement,
   type YtPlayer,
 } from '../youtube/ytApi'
+import { createUnplayableSkipper } from '../youtube/skipUnplayable'
 import { PODCAST_YOUTUBE_PLAYLIST_ID, PODCAST_YOUTUBE_VIDEO_ID } from './config'
 
 export const PODCAST_YT_PLAYER_ELEMENT_ID = 'meebits-podcast-yt-player'
@@ -172,6 +173,8 @@ export async function mountPodcastYoutubePlayer(size: { width: number; height: n
             readyListeners = []
             resolve(event.target)
           },
+          // 年齢制限などで再生できない動画は飛ばす
+          onError: createUnplayableSkipper(() => generation === mountGeneration),
           onStateChange: (event) => {
             if (event.data === playing || event.data === cued) {
               disableYoutubeCaptions(event.target)

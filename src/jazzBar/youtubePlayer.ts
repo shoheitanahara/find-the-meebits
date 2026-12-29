@@ -10,6 +10,7 @@ import {
   waitForElement,
   type YtPlayer,
 } from '../youtube/ytApi'
+import { createUnplayableSkipper } from '../youtube/skipUnplayable'
 import { JAZZ_BAR_YOUTUBE_PLAYLIST_ID, JAZZ_BAR_YOUTUBE_VIDEO_ID } from './config'
 
 export const JAZZ_BAR_YT_PLAYER_ELEMENT_ID = 'jazz-bar-yt-player'
@@ -243,6 +244,8 @@ export async function mountJazzBarYoutubePlayer(size: { width: number; height: n
             readyListeners = []
             resolve(event.target)
           },
+          // 年齢制限などで再生できない動画は飛ばす
+          onError: createUnplayableSkipper(() => generation === mountGeneration),
           onStateChange: (event) => {
             if (event.data === playing || event.data === cued) {
               disableYoutubeCaptions(event.target)

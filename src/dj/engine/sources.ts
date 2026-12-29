@@ -1,4 +1,5 @@
 import type { TrackSource } from '../types'
+import { isYoutubeUnplayableError } from '../../youtube/skipUnplayable'
 import { loadYoutubeApi, type YtPlayer } from '../../youtube/ytApi'
 
 /** デッキ 1 枚ぶんの再生ソース。ローカル音源と YouTube を同じ操作で扱う */
@@ -143,6 +144,7 @@ type YtHost = {
   player: YtDjPlayer | null
   ready: Promise<YtDjPlayer>
   stateListener: ((state: number) => void) | null
+  errorListener: ((code: number) => void) | null
 }
 
 const ytHosts = new Map<string, YtHost>()
@@ -162,6 +164,7 @@ function ensureYtHost(key: string, container: HTMLElement): YtHost {
   const host: YtHost = {
     player: null,
     stateListener: null,
+    errorListener: null,
     ready: null as unknown as Promise<YtDjPlayer>,
   }
   host.ready = loadYoutubeApi('dj').then(
@@ -185,6 +188,7 @@ function ensureYtHost(key: string, container: HTMLElement): YtHost {
               resolve(host.player)
             },
             onStateChange: (event) => host.stateListener?.(event.data),
+            onError: (event) => host.errorListener?.(event.data),
           },
         })
         void created
@@ -208,6 +212,9 @@ export function destroyYtHost(key: string) {
 const YT_ENDED = 0
 const YT_PLAYING = 1
 const YT_BUFFERING = 3
+
+/** 年齢制限などで、この動画だけ再生できない */
+export class YoutubeUnplayableError extends Error {}
 
 export class YoutubeSource implements DeckSource {
   readonly kind = 'youtube' as const
@@ -241,6 +248,7 @@ export class YoutubeSource implements DeckSource {
     onTitle: (title: string, author: string) => void,
     autoplay = false,
     onDuration?: (duration: number) => void,
+    onUnplayable?: () => void,
   ) {
     const host = ensureYtHost(key, container)
     const player = await host.ready
@@ -248,6 +256,13 @@ export class YoutubeSource implements DeckSource {
     source.onDuration = onDuration ?? null
     source.listener = (state) => source.handleState(state)
     host.stateListener = source.listener
+    source.errorListener = (code) => {
+      if (source.destroyed || source.unplayable || !isYoutubeUnplayableError(code)) return
+      source.unplayable = true
+      // 読み込み中なら create が例外で知らせる
+      if (!source.priming) onUnplayable?.()
+    }
+    host.errorListener = source.errorListener
     if (autoplay) {
       // すぐ再生：読み込みと同時に再生を始め、長さは取れ次第知らせる
       source.wantPlaying = true
@@ -263,6 +278,10 @@ export class YoutubeSource implements DeckSource {
       source.safe(() => player.mute(), undefined)
       player.loadVideoById(videoId, 0)
       await source.waitForDuration()
+      if (source.unplayable) {
+        source.destroy()
+        throw new YoutubeUnplayableError(videoId)
+      }
       source.safe(() => player.pauseVideo(), undefined)
       source.safe(() => player.seekTo(0, true), undefined)
       source.priming = false
@@ -283,10 +302,12 @@ export class YoutubeSource implements DeckSource {
   }
 
   private listener: ((state: number) => void) | null = null
+  private errorListener: ((code: number) => void) | null = null
+  private unplayable = false
 
   private async waitForDuration() {
     // cue 直後は duration が 0。メタデータが取れるまで少し待つ
-    for (let i = 0; i < 60; i += 1) {
+    for (let i = 0; i < 60 && !this.unplayable; i += 1) {
       const d = this.safe(() => this.player.getDuration(), 0)
       if (d > 0) {
         this.setDuration(d)
@@ -409,6 +430,7 @@ export class YoutubeSource implements DeckSource {
     window.clearInterval(this.watchdog)
     // 後から読み込んだ別の曲のリスナーは消さない
     if (this.host.stateListener === this.listener) this.host.stateListener = null
+    if (this.host.errorListener === this.errorListener) this.host.errorListener = null
     this.safe(() => this.player.pauseVideo(), undefined)
   }
 }

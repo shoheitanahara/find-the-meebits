@@ -10,6 +10,7 @@ import {
   waitForElement,
   type YtPlayer,
 } from '../youtube/ytApi'
+import { createUnplayableSkipper } from '../youtube/skipUnplayable'
 import { LEARN_ART_YOUTUBE_PLAYLIST_ID, LEARN_ART_YOUTUBE_VIDEO_ID } from './config'
 
 export const LEARN_ART_YT_PLAYER_ELEMENT_ID = 'learn-art-yt-player'
@@ -247,6 +248,8 @@ export async function mountLearnArtYoutubePlayer(size: { width: number; height: 
             readyListeners = []
             resolve(event.target)
           },
+          // 年齢制限などで再生できない動画は飛ばす
+          onError: createUnplayableSkipper(() => generation === mountGeneration),
           onStateChange: (event) => {
             if (event.data === playing || event.data === cued) {
               disableYoutubeCaptions(event.target)

@@ -40,6 +40,7 @@ export type YtNamespace = {
       events?: {
         onReady?: (event: { target: YtPlayer }) => void
         onStateChange?: (event: { data: number; target: YtPlayer }) => void
+        onError?: (event: { data: number; target: YtPlayer }) => void
       }
     },
   ) => YtPlayer

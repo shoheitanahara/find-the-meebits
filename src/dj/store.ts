@@ -17,6 +17,7 @@ import {
 import {
   LocalSource,
   YoutubeSource,
+  YoutubeUnplayableError,
   fetchYoutubeMeta,
   fetchYoutubePlaylistIds,
   parseYoutubeInput,
@@ -901,6 +902,29 @@ function onSourceEnded(deck: DeckId, token: number) {
   if (!handedOver && firstPlayableQueueItem(deck)) void playNextFromQueue(deck)
 }
 
+/** 年齢制限などで再生できない曲。印を付けて次の曲へ進む（次がなければエラー表示で止まる） */
+function skipUnplayableTrack(deck: DeckId, token: number, trackId: string) {
+  const rt = runtime[deck]
+  if (rt.loadToken !== token) return
+  const autoplay = isDeckLive(deck)
+  patchTrack(trackId, { status: 'error' })
+
+  if (firstPlayableQueueItem(deck)) {
+    void loadFromQueue(deck, undefined, { autoplay })
+    return
+  }
+  const next = get().automix && queuesUnused() ? findNextTrack(trackId) : null
+  if (next) {
+    void loadTrack(deck, next.id, null, { autoplay })
+    return
+  }
+  rt.loadToken += 1
+  rt.source?.destroy()
+  rt.source = null
+  rt.autoplay = false
+  patchDeck(deck, { loading: false, playing: false, error: 'load' })
+}
+
 /** A・B どちらのリストも使っていない（オートミックスはプレイリストを順に流す） */
 function queuesUnused() {
   const { queues } = get()
@@ -1116,6 +1140,7 @@ export async function loadTrack(
           patchDeck(deck, { duration })
           patchTrack(trackId, { duration })
         },
+        () => skipUnplayableTrack(deck, token, trackId),
       )
       if (rt.loadToken !== token) {
         yt.destroy()
@@ -1144,6 +1169,10 @@ export async function loadTrack(
   } catch (error) {
     console.warn('[dj] load failed', error)
     if (rt.loadToken !== token) return
+    if (error instanceof YoutubeUnplayableError) {
+      skipUnplayableTrack(deck, token, trackId)
+      return
+    }
     rt.autoplay = false
     patchDeck(deck, { loading: false, error: 'load' })
   }

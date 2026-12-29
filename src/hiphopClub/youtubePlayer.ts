@@ -9,6 +9,7 @@ import {
   waitForElement,
   type YtPlayer,
 } from '../youtube/ytApi'
+import { createUnplayableSkipper } from '../youtube/skipUnplayable'
 import { CLUB_YOUTUBE_PLAYLIST_ID, CLUB_YOUTUBE_VIDEO_ID } from './config'
 
 export const CLUB_YT_PLAYER_ELEMENT_ID = 'meebits-hiphop-yt-player'
@@ -168,6 +169,8 @@ export async function mountClubYoutubePlayer(size: { width: number; height: numb
             readyListeners = []
             resolve(event.target)
           },
+          // 年齢制限などで再生できない動画は飛ばす
+          onError: createUnplayableSkipper(() => generation === mountGeneration),
           onStateChange: (event) => {
             if (event.data === playing || event.data === cued) {
               disableYoutubeCaptions(event.target)
