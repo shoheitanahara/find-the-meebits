@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Mesh, MeshStandardMaterial, PerspectiveCamera, type Group, type Object3D, type Vector3 } from 'three'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
-import { clearHandPropArmFitCache } from '../../avatar/vrmHandPropFit'
+import { measureHandPropFit } from '../../avatar/vrmHandPropFit'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { getBackground, PHOTO_STUDIO } from '../../photoStudio/config'
 import { resetCustomPoseBones } from '../../photoStudio/customPose/customPoseModel'
@@ -110,18 +110,26 @@ export function GifPlayer({ onStatus }: { onStatus: (status: LoadingStatus) => v
     [vrmRef, camera, text, isBackdrop],
   )
 
-  useEffect(() => {
+  // 測り終わる前のコマを出さないよう、描画より先に済ませる
+  useLayoutEffect(() => {
     onStatus(status)
     const vrm = vrmRef.current
     if (status !== 'ready' || !vrm) return
-    clearHandPropArmFitCache(vrm)
     applyStudioVrmShading(vrm)
     removeGloss(vrm.scene)
     attachContactShade(vrm.scene)
     resetCustomPoseBones(vrm)
     vrm.update(0)
+    const root = rootRef.current
+    if (!root) return
+    // 前の Meebit の動きの途中で入れ替わっても、体型はいつも同じ姿勢・同じ向きで測る
+    root.position.x = 0
+    bodyRef.current?.position.set(0, 0, 0)
+    if (flipRef.current) flipRef.current.rotation.x = 0
+    // 腕の長さ。ここで全部の行列も更新される（SkinnedMesh の変形は updateMatrixWorld を通さないと古いまま）
+    measureHandPropFit(vrm, root, GIF_GENERATOR.defaultStage.yaw)
     headTopRef.current = measureHeadTop(vrm)
-    if (rootRef.current) mouthRef.current = measureMouth(vrm, rootRef.current)
+    mouthRef.current = measureMouth(vrm, root)
   }, [status, vrmRef, vrmScene, onStatus, attachContactShade])
 
   useEffect(() => {

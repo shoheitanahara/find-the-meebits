@@ -90,8 +90,19 @@ export function getHandPropArmFitScale(vrm: VRM | null): number {
   return getFit(vrm).scale
 }
 
-export function clearHandPropArmFitCache(vrm: VRM | null) {
-  if (vrm) _fitCache.delete(vrm)
+/**
+ * 決まった向きで体型を測り直す。幅はワールド軸で測るため、回した状態で測ると値が変わる。
+ * Meebit を入れ替えたときに 1 回呼べば、そのとき何度回っていても同じ値になる。
+ */
+export function measureHandPropFit(vrm: VRM, root: Object3D, yaw: number) {
+  const { y } = root.rotation
+  root.rotation.y = yaw
+  root.updateWorldMatrix(true, false)
+  root.updateMatrixWorld(true)
+  _fitCache.delete(vrm)
+  getFit(vrm)
+  root.rotation.y = y
+  root.updateMatrixWorld(true)
 }
 
 type ApplyHandPropFitOptions = {

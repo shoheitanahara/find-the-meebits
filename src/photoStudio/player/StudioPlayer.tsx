@@ -5,7 +5,7 @@ import type { VRM } from '@pixiv/three-vrm'
 import { followRightHandProp } from '../../avatar/followRightHandProp'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
-import { clearHandPropArmFitCache } from '../../avatar/vrmHandPropFit'
+import { getHandPropArmFitScale, measureHandPropFit } from '../../avatar/vrmHandPropFit'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { ShootingPistol } from '../../shootingGallery/world/ShootingPistol'
 import { getBackground, PHOTO_STUDIO } from '../config'
@@ -50,6 +50,10 @@ function enableStudioShadows(root: Object3D) {
     obj.receiveShadow = false
   })
 }
+
+/** これより腕が短い体型は、マグを親指の高さまで下げて持つ */
+const SHORT_ARM_FIT_SCALE = 0.93
+const SHORT_ARM_GM_MUG = { ...PHOTO_STUDIO.gmMug, handOffsetY: PHOTO_STUDIO.gmMug.shortArmHandOffsetY }
 
 /** スタジオ中央のプレイヤー Meebit（位置固定・ドラッグで回転）。 */
 export function StudioPlayer() {
@@ -100,7 +104,7 @@ export function StudioPlayer() {
 
   useEffect(() => {
     if (status !== 'ready' || !vrmRef.current) return
-    clearHandPropArmFitCache(vrmRef.current)
+    if (rootRef.current) measureHandPropFit(vrmRef.current, rootRef.current, PHOTO_STUDIO.orbit.defaultYaw)
     applyStudioVrmShading(vrmRef.current)
     enableStudioShadows(vrmRef.current.scene)
     attachContactShade(vrmRef.current.scene)
@@ -133,7 +137,7 @@ export function StudioPlayer() {
         vrmRef.current,
         mugAnchorRef.current,
         rootRef.current,
-        PHOTO_STUDIO.gmMug,
+        getHandPropArmFitScale(vrmRef.current) < SHORT_ARM_FIT_SCALE ? SHORT_ARM_GM_MUG : PHOTO_STUDIO.gmMug,
       )
     } else if (isPopcorn) {
       // カップはパークと同じく左手

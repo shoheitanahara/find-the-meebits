@@ -276,7 +276,10 @@ export const PHOTO_STUDIO = {
     scale: 1.5,
     /** 掌に収まるよう少し内側・低め・手前寄り */
     handOffsetX: 0.1,
-    handOffsetY: -0.08,
+    /** 取っ手の下側が親指に乗る高さ */
+    handOffsetY: -0.045,
+    /** 腕の短い体型（#375 など）は親指が低い位置にあるので、そのぶん下げる */
+    shortArmHandOffsetY: -0.13,
     handOffsetZ: 0.06,
     fallbackPosition: [0.26, 1.02, 0.3] as const,
     /** マグ直立（取っ手はメッシュ側で -X＝体側） */

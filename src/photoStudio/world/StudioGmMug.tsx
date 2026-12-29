@@ -9,7 +9,19 @@ type StudioGmMugProps = {
   colorId: PhotoStudioGmMugColorId
 }
 
-/** 縦長に伸ばした太字 GM（マグ面にフィットさせる） */
+/** GIF の文字（Press Start 2P）と同じドットの形 */
+const GM_DOTS = [
+  '..#####.##...##',
+  '.##.....###.###',
+  '##......#######',
+  '##..###.#######',
+  '##...##.##.#.##',
+  '.##..##.##...##',
+  '..#####.##...##',
+]
+/** 1 ドットの幅と高さ（px）。小さい GIF でも読めるよう、少し縦長にする */
+const DOT = { width: 31, height: 42 }
+
 function createGmLabelTexture(letterColor: string) {
   const size = 512
   const canvas = document.createElement('canvas')
@@ -20,20 +32,18 @@ function createGmLabelTexture(letterColor: string) {
     return new CanvasTexture(canvas)
   }
 
-  ctx.clearRect(0, 0, size, size)
+  const left = Math.round((size - GM_DOTS[0].length * DOT.width) / 2)
+  const top = Math.round((size - GM_DOTS.length * DOT.height) / 2)
   ctx.fillStyle = letterColor
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.save()
-  ctx.translate(size / 2, size / 2)
-  // 横を少し圧縮・縦を伸ばして縦長フォント感
-  ctx.scale(0.68, 2.0)
-  ctx.font = '900 220px "Arial Black", Impact, "Helvetica Neue", Arial, sans-serif'
-  ctx.fillText('GM', 0, 8)
-  ctx.restore()
+  GM_DOTS.forEach((row, y) => {
+    for (let x = 0; x < row.length; x += 1) {
+      if (row[x] === '#') ctx.fillRect(left + x * DOT.width, top + y * DOT.height, DOT.width, DOT.height)
+    }
+  })
 
   const tex = new CanvasTexture(canvas)
   tex.colorSpace = SRGBColorSpace
+  tex.anisotropy = 8
   tex.needsUpdate = true
   return tex
 }
