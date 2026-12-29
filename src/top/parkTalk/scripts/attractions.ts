@@ -1,7 +1,7 @@
 /**
  * アトラクションの体験談（2026-11 追加）。
  *
- * - 18 のアトラクション × 10 の性格で 1 本ずつ。
+ * - 18 のアトラクション × 10 の性格で 1 本ずつ。フォトブースだけ、GIF の話がもう 1 本ずつある。
  * - どのエリアでも話せる「行ってきた話／これから行く話」。そのアトラクションがあるエリアでは
  *   選ばれやすい（selectParkTalk の重み）。ほかのエリアから話すこともあるので、場所はエリア名を添えて言う。
  * - Bible（memory-bank/parkNpcDialogue.md）どおり、名前と何をする場所かを本人の体験として言う。
@@ -785,7 +785,57 @@ const ROBOT: AttractionLines = {
   },
 }
 
+// ── フォトブースの GIF（2026-12 追加）──────────────────
+// 建物は写真と同じフォトブース。動きは GIF ジェネレーターに実際にあるものだけを話す
+const PHOTO_BOOTH_GIF: Record<PersonalityId, Line> = {
+  street: {
+    ja: ['フォトブースで、動くやつも作ってきた。GIF ってやつ。', '俺がコーヒー飲んでるだけなんだけど、', 'ずっと見てられるんだよな、これが。'],
+    en: ['Made a moving one at the Photo Booth. A GIF.', 'It’s just me sipping coffee,', 'but I could watch it all day.'],
+  },
+  sporty: {
+    ja: ['フォトブースで、バク宙の GIF を作ったぜ！', '何回見ても、ちゃんと着地してる！', '本物のオレより成功率が高い！'],
+    en: ['Got a GIF of my backflip at the Photo Booth!', 'I stick the landing every single time!', 'Better record than the real me!'],
+  },
+  cool: {
+    ja: ['フォトブースで、GIF を作った。', 'うなずくだけのやつだ。', '…返事は、あれで足りる。'],
+    en: ['I made a GIF at the Photo Booth.', 'It’s just me nodding.', '…Covers most of my replies.'],
+  },
+  photographer: {
+    ja: ['フォトブースで、写真じゃなくて GIF を作ってみたんだ。', '手を振ってるだけなのに、写真よりその子らしさが出るね。', 'ボク、ちょっとくやしかったよ。'],
+    en: ['I tried a GIF at the Photo Booth instead of a photo.', 'It’s only a wave, but it shows more of who you are than a still does.', 'As a photo person, that stung a little.'],
+  },
+  stylish: {
+    ja: ['フォトブースで、くるっと一周する GIF を作ったの。', '後ろ姿まで映るから、髪もちゃんと整えて行ったわ。', 'おしゃれは、背中にも出るのよ。'],
+    en: ['I made a GIF at the Photo Booth where I turn all the way around.', 'It shows the back too, so I fixed my hair first.', 'Style shows from behind, you know.'],
+  },
+  bubbly: {
+    ja: ['フォトブースでね、踊ってる GIF 作ったよっ！', '止まらないの！ ずーっと踊ってるの！', '見てたら、あたしも一緒に踊っちゃった！'],
+    en: ['I made a dancing GIF at the Photo Booth!', 'It never stops! I just keep dancing!', 'I started dancing along with myself!'],
+  },
+  sisterly: {
+    ja: ['フォトブースで、おじぎの GIF を作ったんだ。', 'お礼を言いたいときに、見せようと思って。', '…うち、口で言うのは照れるからさ。'],
+    en: ['I made a GIF of me bowing at the Photo Booth.', 'Figured I’d show it when I want to say thanks.', '…I get shy saying it out loud.'],
+  },
+  explorer: {
+    ja: ['フォトブースで、歩いてる GIF を作ったよ。', 'どこまで歩いても、着かないんだ。', 'わたしは、そういう道もきらいじゃない。'],
+    en: ['Made a GIF of me walking at the Photo Booth.', 'I walk and walk and never get there.', 'I don’t mind a road like that.'],
+  },
+  sage: {
+    ja: ['フォトブースで、動く画像も作ってもらいました。GIF というものです。', '首を横に振っているだけなのですが、終わりがないんです。', '何をそんなに断っているのか、自分でも気になってきました。'],
+    en: ['I had a moving picture made at the Photo Booth. A GIF, they call it.', 'I’m only shaking my head, but it never ends.', 'I’ve started to wonder what I’m refusing so firmly.'],
+  },
+  robot: {
+    ja: ['フォトブースで、本機の GIF を作りました。', '同じ動きを、正確にくり返します。', 'とても親しみを感じます。'],
+    en: ['I made a GIF of this unit at the Photo Booth.', 'It repeats the same motion with perfect accuracy.', 'I feel a strong kinship with it.'],
+  },
+}
+
+const GIF_SCRIPTS = (Object.keys(PHOTO_BOOTH_GIF) as PersonalityId[]).map((p) =>
+  scriptMaker(p)('attr-pfp-gif', 'topic', PHOTO_BOOTH_GIF[p].ja, PHOTO_BOOTH_GIF[p].en, { attraction: 'pfp' }),
+)
+
 export const ATTRACTION_SCRIPTS: readonly TalkScript[] = [
+  ...GIF_SCRIPTS,
   ...build('street', STREET),
   ...build('sporty', SPORTY),
   ...build('cool', COOL),
