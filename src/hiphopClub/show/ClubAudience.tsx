@@ -5,6 +5,7 @@ import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocom
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import { isNpcInView, setNpcRendered, updateNpcView } from '../../npc/npcView'
 import {
   endNpcSocial,
@@ -113,6 +114,10 @@ function FloorGuest({ spawn, index, spots }: { spawn: ClubNpcSpawn; index: numbe
   const localTimeRef = useRef(index * 0.37)
   const posedFramesRef = useRef(0)
   const socialId = `club-guest-${index}`
+  useEffect(() => {
+    reportNpcPosition(socialId, spawn.x, spawn.z)
+    return () => removeNpcPosition(socialId)
+  }, [socialId, spawn.x, spawn.z])
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
   const { vrmRef, vrmScene, update } = useVRMModel(spawn.meebitNumber, true, 120 + index, true, true)
   /** 持ち物は 1 人 1 つまで（ポップコーン・缶・風船のどれか。番号ごとに固定） */
@@ -165,11 +170,20 @@ function FloorGuest({ spawn, index, spots }: { spawn: ClubNpcSpawn; index: numbe
         } else {
           rotationYRef.current = turnToward(rotationYRef.current, Math.atan2(tx, tz), safeDelta, 5)
           const step = Math.min(distance, NPC_WALK_SPEED * safeDelta)
-          const nextX = position.x + (tx / distance) * step
-          const nextZ = position.z + (tz / distance) * step
-          if (isClubPositionWalkable(nextX, nextZ)) {
-            position.x = nextX
-            position.z = nextZ
+          const next = stepAvoidingNpcs(
+            socialId,
+            position.x,
+            position.z,
+            (tx / distance) * step,
+            (tz / distance) * step,
+            safeDelta,
+            (x, z) => isClubPositionWalkable(x, z),
+            interaction.ids[role === 0 ? 1 : 0],
+          )
+          // 間に人が入って進めないときは、立ち話をあきらめる
+          if (next && !next.blocked) {
+            position.x = next.x
+            position.z = next.z
             moving = true
           } else {
             endNpcSocial(socialId, now)
@@ -208,12 +222,21 @@ function FloorGuest({ spawn, index, spots }: { spawn: ClubNpcSpawn; index: numbe
       rotationYRef.current = turnToward(rotationYRef.current, targetRotationYRef.current, safeDelta, 2.4)
       // 踊りの動きが落ち着いてから歩き出す
       if (!isDancingRef.current && danceWeightRef.current < 0.3) {
-        const nextX = position.x + Math.sin(rotationYRef.current) * NPC_WALK_SPEED * safeDelta
-        const nextZ = position.z + Math.cos(rotationYRef.current) * NPC_WALK_SPEED * safeDelta
+        const next = stepAvoidingNpcs(
+          socialId,
+          position.x,
+          position.z,
+          Math.sin(rotationYRef.current) * NPC_WALK_SPEED * safeDelta,
+          Math.cos(rotationYRef.current) * NPC_WALK_SPEED * safeDelta,
+          safeDelta,
+          (x, z) => isClubPositionWalkable(x, z),
+        )
         moving = true
-        if (isClubPositionWalkable(nextX, nextZ)) {
-          position.x = nextX
-          position.z = nextZ
+        if (next) {
+          position.x = next.x
+          position.z = next.z
+          rotationYRef.current += next.turn
+          targetRotationYRef.current += next.turn
         } else {
           rotationYRef.current += MathUtils.randFloat(Math.PI * 0.55, Math.PI * 1.15)
           targetRotationYRef.current = rotationYRef.current
@@ -221,6 +244,7 @@ function FloorGuest({ spawn, index, spots }: { spawn: ClubNpcSpawn; index: numbe
       }
     }
 
+    reportNpcPosition(socialId, position.x, position.z)
     spots[index].x = position.x
     spots[index].z = position.z
     danceWeightRef.current = MathUtils.clamp(

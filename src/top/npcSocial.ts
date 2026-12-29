@@ -11,6 +11,8 @@
  * Meet Sergito の工房（WorkshopWalkers） と Hip Hop Club（ClubAudience）も、立ち話だけに絞って使う。
  */
 
+import { hasNpcSpace } from '../npc/npcAvoidance'
+
 export type NpcSocialKind = 'chat' | 'wave' | 'jog'
 
 type Agent = {
@@ -246,7 +248,7 @@ function tryCreate(
       { x: mx - ux * half, z: mz - uz * half },
       { x: mx + ux * half, z: mz + uz * half },
     ]
-    if (!slots.every((s) => isWalkable(s.x, s.z))) return null
+    if (!slots.every((s) => isWalkable(s.x, s.z) && hasNpcSpace(s.x, s.z, base.ids))) return null
     return { ...base, kind, duration: rand(CONFIG.duration.chat[0], CONFIG.duration.chat[1]), slots }
   }
 
@@ -266,7 +268,7 @@ function tryCreate(
   const ok = slots.every((s) =>
     [0.33, 0.66, 1].every((f) => isWalkable(s.x + rx * reach * f, s.z + rz * reach * f)),
   )
-  if (!ok || !slots.every((s) => isWalkable(s.x, s.z))) return null
+  if (!ok || !slots.every((s) => isWalkable(s.x, s.z) && hasNpcSpace(s.x, s.z, base.ids))) return null
   return { ...base, kind, duration, slots, runYaw }
 }
 

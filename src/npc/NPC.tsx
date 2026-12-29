@@ -22,6 +22,7 @@ import { useGameStore } from '../stores/gameStore'
 import { useNpcStore } from '../stores/npcStore'
 import { clampFrameDeltaAfterTabResume, getTabResumeGeneration } from '../systems/tabPause'
 import type { NPCProfile } from './npcTypes'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from './npcAvoidance'
 import { registerCrowdMember } from './NpcCrowdInstances'
 import { isNpcInView, setNpcRendered } from './npcView'
 import { TargetAnswerGlow } from './TargetAnswerGlow'
@@ -94,6 +95,7 @@ export function NPC({ profile }: NPCProps) {
     playerPauseUntilRef.current = 0
     storeUpdateTimerRef.current = 0
     useNpcStore.getState().setNpcPosition(profile.id, [profile.position[0], 0, profile.position[2]])
+    reportNpcPosition(profile.id, profile.position[0], profile.position[2])
 
     if (rootRef.current) {
       rootRef.current.position.set(profile.position[0], profile.position[1], profile.position[2])
@@ -126,6 +128,8 @@ export function NPC({ profile }: NPCProps) {
     setNpcVrmReady(profile.id, shouldLoadVRM && status === 'error')
     return () => setNpcVrmReady(profile.id, false)
   }, [profile.id, shouldLoadVRM, status, vrmScene, npcResetVersion])
+
+  useLayoutEffect(() => () => removeNpcPosition(profile.id), [profile.id])
 
   const posedFramesRef = useRef(0)
   useLayoutEffect(() => {
@@ -218,7 +222,11 @@ export function NPC({ profile }: NPCProps) {
           directionRef.current += Math.PI + (turnSeed - 0.5) * 0.8
         } else if (actionSeed > 0.66) {
           directionRef.current += (turnSeed > 0.5 ? 1 : -1) * (Math.PI * 0.55 + turnSeed * 0.55)
-        } else if (actionSeed < RANDOM_PAUSE_CHANCE) {
+        } else if (
+          actionSeed < RANDOM_PAUSE_CHANCE &&
+          // 人のすぐそばでは立ち止まらない
+          hasNpcSpace(currentPosition.x, currentPosition.z, [profile.id])
+        ) {
           pauseUntilRef.current =
             state.clock.elapsedTime +
             MIN_RANDOM_PAUSE_SECONDS +
@@ -232,25 +240,26 @@ export function NPC({ profile }: NPCProps) {
 
       steerTowardCenterNearBoundary(currentPosition, directionRef)
 
-      const previousX = currentPosition.x
-      const previousZ = currentPosition.z
-      currentPosition.x += Math.sin(directionRef.current) * WALK_SPEED * frameDelta
-      currentPosition.z += Math.cos(directionRef.current) * WALK_SPEED * frameDelta
-      clampToGallerySquare(currentPosition, directionRef)
-
-      if (
-        collidesWithObstacles(
-          currentPosition.x,
-          currentPosition.z,
-          NPC_COLLISION_RADIUS,
-          useGameStore.getState().venueId,
-        )
-      ) {
-        currentPosition.x = previousX
-        currentPosition.z = previousZ
+      const next = stepAvoidingNpcs(
+        profile.id,
+        currentPosition.x,
+        currentPosition.z,
+        Math.sin(directionRef.current) * WALK_SPEED * frameDelta,
+        Math.cos(directionRef.current) * WALK_SPEED * frameDelta,
+        frameDelta,
+        (x, z) => !collidesWithObstacles(x, z, NPC_COLLISION_RADIUS, venueId),
+      )
+      if (next) {
+        currentPosition.x = next.x
+        currentPosition.z = next.z
+        directionRef.current += next.turn
+        clampToGallerySquare(currentPosition, directionRef)
+      } else {
         directionRef.current += Math.PI * 0.55 + seededNoise(profile.meebitNumber + state.clock.elapsedTime) * 0.9
       }
     }
+
+    reportNpcPosition(profile.id, currentPosition.x, currentPosition.z)
 
     if (vrmRef.current && (inView || posedFramesRef.current < INITIAL_POSE_FRAMES)) {
       posedFramesRef.current += 1

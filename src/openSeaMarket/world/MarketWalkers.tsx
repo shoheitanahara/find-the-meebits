@@ -7,6 +7,7 @@ import { useVRMModel } from '../../avatar/useVRMModel'
 import { NpcCarryProps, WALKER_CARRY_RATES, useNpcCarry } from '../../top/treats/npcCarry'
 import { useDialogueStore } from '../../dialogue/dialogueStore'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import {
   findMarketWalkerClearYaw,
   isMarketWalkerPositionWalkable,
@@ -121,6 +122,7 @@ function MarketWalker({
   index: number
 }) {
   const groupRef = useRef<Group>(null)
+  const avoidId = `market-walker-${spawn.meebitId}`
   const localTimeRef = useRef(index * 0.37)
   const isWalkingRef = useRef(true)
   const behaviorTimerRef = useRef(MathUtils.randFloat(2, 5))
@@ -128,6 +130,8 @@ function MarketWalker({
   const targetRotationYRef = useRef(spawn.rotationY)
   const playerPauseUntilRef = useRef(0)
   const blockedFramesRef = useRef(0)
+  /** 人に道をふさがれて立ち止まっているフレーム数（足踏みに見えないよう待機ポーズにする） */
+  const waitingFramesRef = useRef(0)
   const walkPattern = WALKER_PATTERNS[spawn.walkPattern]
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
   const setWalkerVrmReady = useOpenSeaMarketStore((s) => s.setWalkerVrmReady)
@@ -157,10 +161,12 @@ function MarketWalker({
 
   useEffect(() => {
     marketNpcPositions.set(spawn.meebitId, { x: spawn.x, z: spawn.z })
+    reportNpcPosition(avoidId, spawn.x, spawn.z)
     return () => {
+      removeNpcPosition(avoidId)
       marketNpcPositions.delete(spawn.meebitId)
     }
-  }, [spawn.meebitId, spawn.x, spawn.z])
+  }, [avoidId, spawn.meebitId, spawn.x, spawn.z])
 
   const nearestTalkTokenId = useOpenSeaMarketStore((s) => s.nearestTalkTokenId)
   const nearestTalkKind = useOpenSeaMarketStore((s) => s.nearestTalkKind)
@@ -194,6 +200,7 @@ function MarketWalker({
       x: group.position.x,
       z: group.position.z,
     })
+    reportNpcPosition(avoidId, group.position.x, group.position.z)
 
     const dialogue = useDialogueStore.getState()
     const isTalkingWithThis =
@@ -236,6 +243,15 @@ function MarketWalker({
     }
 
     behaviorTimerRef.current -= safeDelta
+    if (
+      behaviorTimerRef.current <= 0 &&
+      isWalkingRef.current &&
+      !hasNpcSpace(group.position.x, group.position.z, [avoidId])
+    ) {
+      // 人のすぐそばでは立ち止まらず、もう少し歩く
+      behaviorTimerRef.current = 0.5
+    }
+
     if (behaviorTimerRef.current <= 0) {
       isWalkingRef.current = !isWalkingRef.current
       behaviorTimerRef.current = isWalkingRef.current
@@ -273,15 +289,27 @@ function MarketWalker({
       group.rotation.y = rotationYRef.current
 
       const step = OPEN_SEA_MARKET.npcWalkSpeed * safeDelta
-      const moved = resolveMarketWalkerStep(
-        group.position.x,
-        group.position.z,
-        rotationYRef.current,
-        step,
-        WALKER_RADIUS,
-      )
+      const { x: fromX, z: fromZ } = group.position
+      const avoidStep = (stepX: number, stepZ: number) =>
+        stepAvoidingNpcs(avoidId, fromX, fromZ, stepX, stepZ, safeDelta, (x, z) =>
+          isMarketWalkerPositionWalkable(x, z, WALKER_RADIUS),
+        )
+      let avoided = avoidStep(Math.sin(rotationYRef.current) * step, Math.cos(rotationYRef.current) * step)
+      if (!avoided) {
+        // 台座や壁に当たるときは壁ぞいにすべらせる（その先に人がいれば、そこもよける）
+        const slide = resolveMarketWalkerStep(fromX, fromZ, rotationYRef.current, step, WALKER_RADIUS)
+        if (!slide.blocked) avoided = avoidStep(slide.x - fromX, slide.z - fromZ)
+      }
+      const moved = avoided
+        ? { x: avoided.x, z: avoided.z, blocked: false }
+        : { x: fromX, z: fromZ, blocked: true }
       group.position.x = moved.x
       group.position.z = moved.z
+      waitingFramesRef.current = avoided?.blocked ? waitingFramesRef.current + 1 : 0
+      if (avoided) {
+        rotationYRef.current += avoided.turn
+        targetRotationYRef.current += avoided.turn
+      }
 
       if (moved.blocked) {
         blockedFramesRef.current += 1
@@ -319,7 +347,7 @@ function MarketWalker({
     group.position.y = groundY
     applyVRMLocomotion(vrmRef.current, {
       elapsedTime: localTimeRef.current,
-      isMoving: walking && blockedFramesRef.current < 8,
+      isMoving: walking && blockedFramesRef.current < 8 && waitingFramesRef.current < 8,
       isRunning: false,
       idleOffset: index * 0.61,
       walkPhaseOffset,

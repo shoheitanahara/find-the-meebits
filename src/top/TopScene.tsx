@@ -124,6 +124,7 @@ import {
   tickNpcSocial,
 } from './npcSocial'
 import { applySocialChat, applySocialWave, relaxSocialGesture } from './npcSocialGestures'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../npc/npcAvoidance'
 
 const MOVE_SPEED = 7
 const ENTRANCE_HALF_WIDTH = 1.45
@@ -1788,6 +1789,8 @@ function PopcornVendorNpc({ meebitNumber, zoneId }: { meebitNumber: number; zone
     useNpcStore
       .getState()
       .setNpcPosition(npcId, [vendorPosition[0], 0, vendorPosition[2]])
+    reportNpcPosition(npcId, vendorPosition[0], vendorPosition[2])
+    return () => removeNpcPosition(npcId)
   }, [npcId, vendorPosition])
 
   useFrame((_, delta) => {
@@ -1844,6 +1847,7 @@ function ParkCreatorNpc() {
   const targetRotationYRef = useRef(PARK_CREATOR_ROTATION_Y)
   const localTimeRef = useRef(0.4)
   const walkPhaseOffset = getNpcWalkPhaseOffset(7)
+  useEffect(() => () => removeNpcPosition(npcId), [npcId])
   const { vrmRef, vrmScene, update } = useVRMModel(
     CREATOR_MEEBIT_ID,
     true,
@@ -1859,6 +1863,7 @@ function ParkCreatorNpc() {
 
     if (group) {
       useNpcStore.getState().setNpcPosition(npcId, [group.position.x, 0, group.position.z])
+      reportNpcPosition(npcId, group.position.x, group.position.z)
     }
 
     const dx = group ? parkPlayerWorld.x - group.position.x : 0
@@ -1892,6 +1897,16 @@ function ParkCreatorNpc() {
 
     behaviorTimerRef.current -= safeDelta
 
+    if (
+      behaviorTimerRef.current <= 0 &&
+      isWalkingRef.current &&
+      group &&
+      !hasNpcSpace(group.position.x, group.position.z, [npcId])
+    ) {
+      // 人のすぐそばでは立ち止まらず、もう少し歩く
+      behaviorTimerRef.current = 0.5
+    }
+
     if (behaviorTimerRef.current <= 0) {
       isWalkingRef.current = !isWalkingRef.current
       behaviorTimerRef.current = isWalkingRef.current
@@ -1910,14 +1925,21 @@ function ParkCreatorNpc() {
       )
       rotationYRef.current += angleDelta * (1 - Math.exp(-safeDelta * 2.4))
 
-      const nextX =
-        group.position.x + Math.sin(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta
-      const nextZ =
-        group.position.z + Math.cos(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta
-
-      if (isTopNpcPositionWalkable(nextX, nextZ, useTopStore.getState().activeZoneId)) {
-        group.position.x = nextX
-        group.position.z = nextZ
+      const zoneId = useTopStore.getState().activeZoneId
+      const next = stepAvoidingNpcs(
+        npcId,
+        group.position.x,
+        group.position.z,
+        Math.sin(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta,
+        Math.cos(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta,
+        safeDelta,
+        (x, z) => isTopNpcPositionWalkable(x, z, zoneId),
+      )
+      if (next) {
+        group.position.x = next.x
+        group.position.z = next.z
+        rotationYRef.current += next.turn
+        targetRotationYRef.current += next.turn
       } else {
         rotationYRef.current += MathUtils.randFloat(Math.PI * 0.55, Math.PI * 1.15)
         targetRotationYRef.current = rotationYRef.current
@@ -1976,6 +1998,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
   const wasSocialRef = useRef(false)
   const localTimeRef = useRef(index * 0.37)
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
+  useEffect(() => () => removeNpcPosition(npcId), [npcId])
   const breathParams = useMemo(() => getAudienceBreathParams(spawn.meebitNumber), [spawn.meebitNumber])
   /** 座っている人の顔の向き（話しかけられたとき、左右 30° までこちらを見る） */
   const headTurnRef = useRef(createHeadTurn())
@@ -2032,6 +2055,7 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
 
     if (group) {
       useNpcStore.getState().setNpcPosition(npcId, [group.position.x, 0, group.position.z])
+      reportNpcPosition(npcId, group.position.x, group.position.z)
     }
 
     // ベンチに座っている人は、話しかけられても座ったまま（向きも変えない）
@@ -2149,11 +2173,21 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
         } else {
           rotationYRef.current = turnToward(rotationYRef.current, Math.atan2(tx, tz), safeDelta, 5)
           const step = Math.min(d, TOP_NPC_WALK_SPEED * safeDelta)
-          const nx = group.position.x + (tx / d) * step
-          const nz = group.position.z + (tz / d) * step
-          if (isTopNpcPositionWalkable(nx, nz, useTopStore.getState().activeZoneId)) {
-            group.position.x = nx
-            group.position.z = nz
+          const zoneId = useTopStore.getState().activeZoneId
+          const next = stepAvoidingNpcs(
+            npcId,
+            group.position.x,
+            group.position.z,
+            (tx / d) * step,
+            (tz / d) * step,
+            safeDelta,
+            (x, z) => isTopNpcPositionWalkable(x, z, zoneId),
+            interaction.ids[role === 0 ? 1 : 0],
+          )
+          // 間に人が入って進めないときは、交流をあきらめる
+          if (next && !next.blocked) {
+            group.position.x = next.x
+            group.position.z = next.z
             moving = true
           } else {
             endNpcSocial(npcId, now)
@@ -2163,11 +2197,20 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
         // 少しだけ向きをそろえてから、並んで走る
         rotationYRef.current = turnToward(rotationYRef.current, interaction.runYaw, safeDelta, 7)
         if (actTime > 0.55) {
-          const nx = group.position.x + Math.sin(interaction.runYaw) * NPC_JOG_SPEED * safeDelta
-          const nz = group.position.z + Math.cos(interaction.runYaw) * NPC_JOG_SPEED * safeDelta
-          if (isTopNpcPositionWalkable(nx, nz, useTopStore.getState().activeZoneId)) {
-            group.position.x = nx
-            group.position.z = nz
+          const zoneId = useTopStore.getState().activeZoneId
+          const next = stepAvoidingNpcs(
+            npcId,
+            group.position.x,
+            group.position.z,
+            Math.sin(interaction.runYaw) * NPC_JOG_SPEED * safeDelta,
+            Math.cos(interaction.runYaw) * NPC_JOG_SPEED * safeDelta,
+            safeDelta,
+            (x, z) => isTopNpcPositionWalkable(x, z, zoneId),
+            interaction.ids[role === 0 ? 1 : 0],
+          )
+          if (next && !next.blocked) {
+            group.position.x = next.x
+            group.position.z = next.z
             moving = true
             running = true
           } else {
@@ -2214,6 +2257,16 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
 
     behaviorTimerRef.current -= safeDelta
 
+    if (
+      behaviorTimerRef.current <= 0 &&
+      isWalkingRef.current &&
+      group &&
+      !hasNpcSpace(group.position.x, group.position.z, [npcId])
+    ) {
+      // 人のすぐそばでは立ち止まらず、もう少し歩く
+      behaviorTimerRef.current = 0.5
+    }
+
     if (behaviorTimerRef.current <= 0) {
       isWalkingRef.current = !isWalkingRef.current
       behaviorTimerRef.current = isWalkingRef.current
@@ -2232,14 +2285,21 @@ function TopNpc({ spawn, index }: { spawn: TopNpcSpawn; index: number }) {
       )
       rotationYRef.current += angleDelta * (1 - Math.exp(-safeDelta * 2.4))
 
-      const nextX =
-        group.position.x + Math.sin(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta
-      const nextZ =
-        group.position.z + Math.cos(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta
-
-      if (isTopNpcPositionWalkable(nextX, nextZ, useTopStore.getState().activeZoneId)) {
-        group.position.x = nextX
-        group.position.z = nextZ
+      const zoneId = useTopStore.getState().activeZoneId
+      const next = stepAvoidingNpcs(
+        npcId,
+        group.position.x,
+        group.position.z,
+        Math.sin(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta,
+        Math.cos(rotationYRef.current) * TOP_NPC_WALK_SPEED * safeDelta,
+        safeDelta,
+        (x, z) => isTopNpcPositionWalkable(x, z, zoneId),
+      )
+      if (next) {
+        group.position.x = next.x
+        group.position.z = next.z
+        rotationYRef.current += next.turn
+        targetRotationYRef.current += next.turn
       } else {
         rotationYRef.current += MathUtils.randFloat(Math.PI * 0.55, Math.PI * 1.15)
         targetRotationYRef.current = rotationYRef.current

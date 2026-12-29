@@ -1,0 +1,140 @@
+/**
+ * NPC どうしが重ならないように歩くための、軽いよけ合い。
+ *
+ * プレイヤーとの当たり判定ではない（プレイヤーはこれまでどおり NPC を通り抜けられる）。
+ * - 前に人がいたら、早めに少しずつ向きを変えてよける
+ * - 近づきすぎたら、相手へ向かう分の動きだけを消して、横をすり抜ける
+ * - すでに重なっていたら、歩いている側がゆっくり離れる
+ * 立ち止まっている人は動かさない（足がすべって見えるため）。よけるのは歩いている人だけ。
+ */
+
+type Point = { x: number; z: number }
+
+const positions = new Map<string, Point>()
+
+/** これより近づかない距離（中心間, m）。立ち話 1.15・ジョグ 1.0 の間隔より小さくする */
+const PERSONAL_DISTANCE = 0.95
+/** この距離から、前にいる人をよけ始める（m） */
+const LOOK_AHEAD = 2.6
+/** すれ違うときに空けたい横の幅（m） */
+const PASSING_WIDTH = 1.15
+/** よけるときに向きを変える速さの上限（rad/s） */
+const MAX_TURN_RATE = 1.8
+/** 重なったとき離れる速さの上限（m/s） */
+const MAX_PUSH_SPEED = 0.7
+
+export function reportNpcPosition(id: string, x: number, z: number) {
+  const point = positions.get(id)
+  if (point) {
+    point.x = x
+    point.z = z
+  } else {
+    positions.set(id, { x, z })
+  }
+}
+
+export function removeNpcPosition(id: string) {
+  positions.delete(id)
+}
+
+/** (x, z) のまわりに、ignoreIds 以外の NPC がいないか */
+export function hasNpcSpace(x: number, z: number, ignoreIds: readonly string[], distance = PERSONAL_DISTANCE) {
+  for (const [id, point] of positions) {
+    if (ignoreIds.includes(id)) continue
+    if (Math.hypot(point.x - x, point.z - z) < distance) return false
+  }
+  return true
+}
+
+export type NpcAvoidStep = {
+  /** 実際に進む位置 */
+  x: number
+  z: number
+  /** このフレームで足す向き（rad） */
+  turn: number
+  /** ほとんど進めなかった */
+  blocked: boolean
+}
+
+/**
+ * 1 歩（stepX, stepZ）を、まわりの NPC をよけた 1 歩に直す。
+ * 壁などで歩けないときは null（呼び出し側がこれまでどおり向きを変える）。
+ */
+export function stepAvoidingNpcs(
+  id: string,
+  x: number,
+  z: number,
+  stepX: number,
+  stepZ: number,
+  dt: number,
+  isWalkable: (x: number, z: number) => boolean,
+  ignoreId?: string,
+): NpcAvoidStep | null {
+  const length = Math.hypot(stepX, stepZ)
+  if (length < 1e-6) return { x, z, turn: 0, blocked: false }
+  const forwardX = stepX / length
+  const forwardZ = stepZ / length
+
+  let moveX = stepX
+  let moveZ = stepZ
+  let pushX = 0
+  let pushZ = 0
+  let steer = 0
+
+  for (const [otherId, other] of positions) {
+    if (otherId === id || otherId === ignoreId) continue
+    const dx = other.x - x
+    const dz = other.z - z
+    if (Math.abs(dx) > LOOK_AHEAD || Math.abs(dz) > LOOK_AHEAD) continue
+    const distance = Math.hypot(dx, dz)
+    if (distance > LOOK_AHEAD) continue
+
+    const ahead = dx * forwardX + dz * forwardZ
+    // 正 = 相手は「向きを増やす側」にいる
+    const lateral = dx * forwardZ - dz * forwardX
+    if (ahead > 0 && Math.abs(lateral) < PASSING_WIDTH) {
+      // 真正面のときは必ず同じ側へよける（向かい合った 2 人が逆側に分かれる）
+      const side = lateral > -0.02 ? -1 : 1
+      steer += side * (1 - Math.abs(lateral) / PASSING_WIDTH) * (1 - distance / LOOK_AHEAD) * 3
+    }
+
+    if (distance < PERSONAL_DISTANCE) {
+      // ぴったり同じ場所なら、自分の後ろへ離れる
+      const nx = distance > 1e-4 ? dx / distance : forwardX
+      const nz = distance > 1e-4 ? dz / distance : forwardZ
+      const toward = moveX * nx + moveZ * nz
+      if (toward > 0) {
+        moveX -= nx * toward
+        moveZ -= nz * toward
+      }
+      const push = (1 - distance / PERSONAL_DISTANCE) * MAX_PUSH_SPEED * 2 * dt
+      pushX -= nx * push
+      pushZ -= nz * push
+    }
+  }
+
+  const pushLength = Math.hypot(pushX, pushZ)
+  const maxPush = MAX_PUSH_SPEED * dt
+  if (pushLength > maxPush) {
+    pushX *= maxPush / pushLength
+    pushZ *= maxPush / pushLength
+  }
+
+  const blocked = Math.hypot(moveX, moveZ) < length * 0.25
+  // 左右を人にふさがれて進めないときは、迷わず片側へ回る
+  const turnRate = blocked ? -MAX_TURN_RATE : Math.max(-1, Math.min(1, steer)) * MAX_TURN_RATE
+  const turn = turnRate * dt
+
+  if (isWalkable(x + moveX + pushX, z + moveZ + pushZ)) {
+    return { x: x + moveX + pushX, z: z + moveZ + pushZ, turn, blocked }
+  }
+  // 壁ぎわで壁へ押されているだけなら、離れる動きをやめて進む
+  if (isWalkable(x + moveX, z + moveZ)) {
+    return { x: x + moveX, z: z + moveZ, turn, blocked }
+  }
+  // 行く手をふさいでいるのが壁ではなく人なら、その場でゆっくり向きを変える（くるくる回らないように）
+  if (isWalkable(x + stepX, z + stepZ)) {
+    return { x, z, turn: -MAX_TURN_RATE * dt, blocked: true }
+  }
+  return null
+}

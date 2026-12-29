@@ -7,6 +7,7 @@ import { useVRMModel } from '../../avatar/useVRMModel'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { distanceToSergito, isWorkshopPositionWalkable, isWorkshopWalkerPositionWalkable } from '../collisions'
 import { MEET_SERGITO } from '../config'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import {
   endNpcSocial,
   getNpcSocial,
@@ -108,6 +109,10 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
   const targetRotationYRef = useRef(spawn.rotationY)
   const localTimeRef = useRef(index * 0.37)
   const socialId = `workshop-walker-${index}`
+  useEffect(() => {
+    reportNpcPosition(socialId, spawn.x, spawn.z)
+    return () => removeNpcPosition(socialId)
+  }, [socialId, spawn.x, spawn.z])
   /** 前のフレームで立ち話をしていたか（終わったら歩き出す） */
   const wasSocialRef = useRef(false)
   const walkPhaseOffset = getNpcWalkPhaseOffset(spawn.walkPattern)
@@ -125,6 +130,7 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
     const safeDelta = Math.min(Math.max(delta, 0), 0.05)
     const group = groupRef.current
     localTimeRef.current += safeDelta
+    if (group) reportNpcPosition(socialId, group.position.x, group.position.z)
 
     // 本人の見た目が出ている人だけ、立ち話の候補にする
     const now = state.clock.elapsedTime
@@ -149,11 +155,20 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
         } else {
           rotationYRef.current = turnToward(rotationYRef.current, Math.atan2(tx, tz), safeDelta, 5)
           const step = Math.min(distance, WALKER_WALK_SPEED * safeDelta)
-          const nextX = group.position.x + (tx / distance) * step
-          const nextZ = group.position.z + (tz / distance) * step
-          if (canWalkerStep(group.position.x, group.position.z, nextX, nextZ)) {
-            group.position.x = nextX
-            group.position.z = nextZ
+          const next = stepAvoidingNpcs(
+            socialId,
+            group.position.x,
+            group.position.z,
+            (tx / distance) * step,
+            (tz / distance) * step,
+            safeDelta,
+            (x, z) => canWalkerStep(group.position.x, group.position.z, x, z),
+            interaction.ids[role === 0 ? 1 : 0],
+          )
+          // 間に人が入って進めないときは、立ち話をあきらめる
+          if (next && !next.blocked) {
+            group.position.x = next.x
+            group.position.z = next.z
             moving = true
           } else {
             endNpcSocial(socialId, now)
@@ -196,6 +211,16 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
 
     behaviorTimerRef.current -= safeDelta
 
+    if (
+      behaviorTimerRef.current <= 0 &&
+      isWalkingRef.current &&
+      group &&
+      !hasNpcSpace(group.position.x, group.position.z, [socialId])
+    ) {
+      // 人のすぐそばでは立ち止まらず、もう少し歩く
+      behaviorTimerRef.current = 0.5
+    }
+
     if (behaviorTimerRef.current <= 0) {
       isWalkingRef.current = !isWalkingRef.current
       behaviorTimerRef.current = isWalkingRef.current
@@ -214,12 +239,20 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
       )
       rotationYRef.current += angleDelta * (1 - Math.exp(-safeDelta * 2.4))
 
-      const nextX = group.position.x + Math.sin(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta
-      const nextZ = group.position.z + Math.cos(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta
-
-      if (canWalkerStep(group.position.x, group.position.z, nextX, nextZ)) {
-        group.position.x = nextX
-        group.position.z = nextZ
+      const next = stepAvoidingNpcs(
+        socialId,
+        group.position.x,
+        group.position.z,
+        Math.sin(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta,
+        Math.cos(rotationYRef.current) * WALKER_WALK_SPEED * safeDelta,
+        safeDelta,
+        (x, z) => canWalkerStep(group.position.x, group.position.z, x, z),
+      )
+      if (next) {
+        group.position.x = next.x
+        group.position.z = next.z
+        rotationYRef.current += next.turn
+        targetRotationYRef.current += next.turn
       } else {
         rotationYRef.current += MathUtils.randFloat(Math.PI * 0.55, Math.PI * 1.15)
         targetRotationYRef.current = rotationYRef.current

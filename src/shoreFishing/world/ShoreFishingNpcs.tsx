@@ -8,6 +8,7 @@ import {
 } from '../../avatar/VRMLocomotion'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { getDailyParkLineup } from '../../top/dailyFeatured'
 import { canStandOnIsland, distToWater, getIslandTiles } from '../islandTiles'
@@ -17,6 +18,8 @@ import { FishingRod } from './FishingRod'
 const NPC_RADIUS = 0.38
 const ARRIVE_DIST = 1.15
 const STUCK_SECONDS = 1.6
+/** 釣りを始めるとき、ほかの釣り人とこれだけ離れる（竿が重ならないように, m） */
+const FISHING_SPACE = 1.8
 
 const NPC_PATTERNS = [
   { fishSeconds: [3.5, 7] as const },
@@ -136,6 +139,11 @@ function pickOppositeShoreGoal(
 function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
   const groupRef = useRef<Group>(null)
   const pattern = NPC_PATTERNS[spawn.pattern]
+  const avoidId = `shore-fishing-${index}`
+  useEffect(() => {
+    reportNpcPosition(avoidId, spawn.x, spawn.z)
+    return () => removeNpcPosition(avoidId)
+  }, [avoidId, spawn.x, spawn.z])
   const modeRef = useRef<'walk' | 'fish'>(index % 2 === 0 ? 'fish' : 'walk')
   const fishTimerRef = useRef(MathUtils.randFloat(pattern.fishSeconds[0], pattern.fishSeconds[1]))
   const goalRef = useRef<ShorePoint | null>(null)
@@ -157,7 +165,9 @@ function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
   )
 
   const beginWalkToOpposite = (x: number, z: number) => {
-    const goal = pickOppositeShoreGoal(x, z, waypoints, Math.random)
+    // 先客のいる岸は目的地にしない
+    const open = waypoints.filter((p) => hasNpcSpace(p.x, p.z, [avoidId], FISHING_SPACE + ARRIVE_DIST))
+    const goal = pickOppositeShoreGoal(x, z, open.length > 0 ? open : waypoints, Math.random)
     goalRef.current = goal
     if (goal) {
       targetRotationYRef.current = Math.atan2(goal.x - x, goal.z - z)
@@ -201,7 +211,12 @@ function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
           goal.z - group.position.z,
         )
         if (dist < ARRIVE_DIST) {
-          beginFish(group.position.x, group.position.z)
+          if (hasNpcSpace(group.position.x, group.position.z, [avoidId], FISHING_SPACE)) {
+            beginFish(group.position.x, group.position.z)
+          } else {
+            // 向かっているあいだに先客が来たら、別の岸へ
+            beginWalkToOpposite(group.position.x, group.position.z)
+          }
         }
       }
     }
@@ -216,12 +231,20 @@ function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
     const walking = modeRef.current === 'walk'
     if (walking) {
       const speed = SHORE_FISHING.npcWalkSpeed
-      const nextX = group.position.x + Math.sin(rotationYRef.current) * speed * dt
-      const nextZ = group.position.z + Math.cos(rotationYRef.current) * speed * dt
-
-      if (canStandOnIsland(nextX, nextZ, NPC_RADIUS)) {
-        group.position.x = nextX
-        group.position.z = nextZ
+      const next = stepAvoidingNpcs(
+        avoidId,
+        group.position.x,
+        group.position.z,
+        Math.sin(rotationYRef.current) * speed * dt,
+        Math.cos(rotationYRef.current) * speed * dt,
+        dt,
+        (x, z) => canStandOnIsland(x, z, NPC_RADIUS),
+      )
+      if (next) {
+        group.position.x = next.x
+        group.position.z = next.z
+        rotationYRef.current += next.turn
+        reportNpcPosition(avoidId, next.x, next.z)
         actionRef.current = 'carry'
         stuckTimerRef.current = 0
       } else {

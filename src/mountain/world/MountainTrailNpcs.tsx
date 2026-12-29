@@ -8,6 +8,7 @@ import { MathUtils, type Group } from 'three'
 import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocomotion'
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { preloadVrm } from '../../avatar/vrmInstancePool'
+import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import {
   getMountainColumns,
@@ -144,6 +145,11 @@ export function MountainTrailNpcs() {
 function MountainTrailNpc({ spawn, index }: { spawn: TrailNpcSpawn; index: number }) {
   const groupRef = useRef<Group>(null)
   const homeRef = useRef({ x: spawn.x, z: spawn.z })
+  const avoidId = `mountain-trail-${index}`
+  useEffect(() => {
+    reportNpcPosition(avoidId, spawn.x, spawn.z)
+    return () => removeNpcPosition(avoidId)
+  }, [avoidId, spawn.x, spawn.z])
   const localTimeRef = useRef(index * 0.41)
   const isWalkingRef = useRef((index * 17) % 10 > 2)
   const behaviorTimerRef = useRef(
@@ -169,6 +175,15 @@ function MountainTrailNpc({ spawn, index }: { spawn: TrailNpcSpawn; index: numbe
       return
     }
 
+    if (
+      behaviorTimerRef.current <= 0 &&
+      isWalkingRef.current &&
+      !hasNpcSpace(group.position.x, group.position.z, [avoidId])
+    ) {
+      // 人のすぐそばでは立ち止まらず、もう少し歩く
+      behaviorTimerRef.current = 0.5
+    }
+
     if (behaviorTimerRef.current <= 0) {
       isWalkingRef.current = !isWalkingRef.current
       behaviorTimerRef.current = isWalkingRef.current
@@ -186,14 +201,26 @@ function MountainTrailNpc({ spawn, index }: { spawn: TrailNpcSpawn; index: numbe
       )
       rotationYRef.current += angleDelta * (1 - Math.exp(-safeDelta * 2.6))
 
-      const nextX = group.position.x + Math.sin(rotationYRef.current) * spawn.speed * safeDelta
-      const nextZ = group.position.z + Math.cos(rotationYRef.current) * spawn.speed * safeDelta
-      const distHome = Math.hypot(nextX - homeRef.current.x, nextZ - homeRef.current.z)
-      const nextY = isWalkable(nextX, nextZ, group.position.y)
+      const fromY = group.position.y
+      const next = stepAvoidingNpcs(
+        avoidId,
+        group.position.x,
+        group.position.z,
+        Math.sin(rotationYRef.current) * spawn.speed * safeDelta,
+        Math.cos(rotationYRef.current) * spawn.speed * safeDelta,
+        safeDelta,
+        (x, z) =>
+          Math.hypot(x - homeRef.current.x, z - homeRef.current.z) <= ROAM_RADIUS &&
+          isWalkable(x, z, fromY) !== null,
+      )
+      const nextY = next ? isWalkable(next.x, next.z, fromY) : null
 
-      if (nextY !== null && distHome <= ROAM_RADIUS) {
-        group.position.x = nextX
-        group.position.z = nextZ
+      if (next && nextY !== null) {
+        group.position.x = next.x
+        group.position.z = next.z
+        rotationYRef.current += next.turn
+        targetRotationYRef.current += next.turn
+        reportNpcPosition(avoidId, next.x, next.z)
         // ボクセル上面へ即接地（lerp だと段差・穴際で一瞬浮いて見える）
         group.position.y = nextY
       } else {
