@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
-import { CanvasTexture, DoubleSide, SRGBColorSpace } from 'three'
+import { CanvasTexture, DoubleSide, SRGBColorSpace, Vector2 } from 'three'
 import { PHOTO_STUDIO, getGmMugColorVariant, type PhotoStudioGmMugColorId } from '../config'
+import { getCoffeeTexture } from './coffeeTexture'
 
 type StudioGmMugProps = {
   /** スタジオ背景色。GM 文字に使う */
@@ -36,6 +37,21 @@ function createGmLabelTexture(letterColor: string) {
   tex.needsUpdate = true
   return tex
 }
+
+/** ふちの断面（半径, 高さ）。外側 → 上 → 内側の壁 */
+const LIP_PROFILE = [
+  [0.0545, 0.106],
+  [0.0568, 0.1072],
+  [0.0572, 0.1115],
+  [0.056, 0.115],
+  [0.0535, 0.1162],
+  [0.0512, 0.115],
+  [0.0503, 0.1115],
+  [0.0495, 0.06],
+].map(([radius, height]) => new Vector2(radius, height))
+
+/** 液面。ふちから少し下げて、内側の壁が見えるようにする */
+const COFFEE = { level: 0.1085, radius: 0.0512, roughness: 0.14, reflection: 0.12 }
 
 /** ラベル弧（ラジアン）。+Z 正面を中心にカップ曲面へ沿わせる */
 const LABEL_ARC = 1.35
@@ -77,34 +93,26 @@ export function StudioGmMug({ letterColor, colorId }: StudioGmMugProps) {
           side={DoubleSide}
         />
       </mesh>
-      {/* 内側の壁 */}
-      <mesh position={[0, 0.05, 0]}>
-        <cylinderGeometry args={[0.048, 0.052, 0.09, 16, 1, true]} />
+      {/* ふち〜内側の壁。外壁の上端から折り返して、カップの厚みを見せる */}
+      <mesh castShadow>
+        <latheGeometry args={[LIP_PROFILE, 32]} />
+        <meshStandardMaterial color={colors.rim} roughness={0.6} metalness={0.02} side={DoubleSide} />
+      </mesh>
+      {/* コーヒー液面。端は内側の壁に食い込ませて、すき間を作らない */}
+      <mesh position={[0, COFFEE.level, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[COFFEE.radius, 40]} />
         <meshStandardMaterial
-          color={colors.inside}
-          roughness={0.9}
+          map={getCoffeeTexture()}
+          roughness={COFFEE.roughness}
           metalness={0}
-          side={DoubleSide}
+          // 周りの映り込みが強いと、液面が灰色に見える
+          envMapIntensity={COFFEE.reflection}
         />
       </mesh>
-      {/* コーヒー液面 — リムより凹ませても、中空なので上から見える */}
-      <mesh position={[0, 0.113, 0]}>
-        <cylinderGeometry args={[0.047, 0.047, 0.008, 20]} />
-        <meshStandardMaterial color={colors.coffee} roughness={0.42} metalness={0.08} />
-      </mesh>
-      {/* リム */}
-      <mesh position={[0, 0.111, 0]} castShadow>
-        <cylinderGeometry args={[0.057, 0.057, 0.01, 20]} />
-        <meshStandardMaterial color={colors.rim} roughness={0.6} metalness={0.05} />
-      </mesh>
-      {/* 底（掌に載せる基準）＋カップ内底 */}
+      {/* 底（掌に載せる基準） */}
       <mesh position={[0, 0, 0]} castShadow>
         <cylinderGeometry args={[0.058, 0.058, 0.012, 16]} />
         <meshStandardMaterial color={colors.rim} roughness={0.75} metalness={0.03} />
-      </mesh>
-      <mesh position={[0, 0.01, 0]}>
-        <cylinderGeometry args={[0.05, 0.05, 0.008, 16]} />
-        <meshStandardMaterial color={colors.inside} roughness={0.92} metalness={0} />
       </mesh>
 
       {/*

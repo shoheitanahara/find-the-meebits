@@ -2,6 +2,7 @@ import type { VRM } from '@pixiv/three-vrm'
 import { VRMHumanBoneName } from '@pixiv/three-vrm'
 import { MathUtils, Quaternion, Raycaster, Vector3, type Group, type Object3D } from 'three'
 import { followRightHandProp } from '../../avatar/followRightHandProp'
+import { getHandPropArmFitScale, HAND_PROP_ARM_FIT } from '../../avatar/vrmHandPropFit'
 import { PHOTO_STUDIO } from '../../photoStudio/config'
 
 /**
@@ -25,6 +26,21 @@ const RIM = { height: 0.116 * PHOTO_STUDIO.gmMug.scale, radius: 0.057 * PHOTO_ST
  * 最初の構図は正面なので、文字も正面に見える。カメラや回転には連動させない
  */
 const LABEL_TURN = 0.28
+
+/**
+ * 腕の短い体型（#375 など女の子の体）用。骨の長さは同じでも、見える腕は手首の手前で終わっている。
+ * 骨で合わせると手が取っ手に届かないので、見える手のひらを取っ手に合わせる（m）。
+ */
+const SHORT_ARM = {
+  /** 見える腕がこれより短ければ、この持ち方にする */
+  minShortfall: 0.05,
+  /** ふつうの体型の、手首の骨から指のつけ根まで */
+  palm: 0.1,
+  /** 胸の前で持つときのマグの位置（右肩の骨から）。ふつうの体型と同じ場所 */
+  rest: new Vector3(0.1, -0.13, 0.28),
+  /** 取っ手の、持つところ（マグの座標）。指が手前にかかるよう少し前 */
+  handle: new Vector3(-0.082, 0.088, 0.034).multiplyScalar(PHOTO_STUDIO.gmMug.scale),
+}
 
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
@@ -71,8 +87,8 @@ function aimBone(bone: Object3D, origin: Vector3, current: Vector3, target: Vect
   bone.updateWorldMatrix(false, true)
 }
 
-/** 右手が target（ワールド）に届くよう、肩とひじを曲げる */
-function reachRightHand(vrm: VRM, root: Object3D, target: Vector3) {
+/** 右手が target（ワールド）に届くよう、肩とひじを曲げる。palmOffset は手首の骨から見える手のひらまで（先端向きが正） */
+function reachRightHand(vrm: VRM, root: Object3D, target: Vector3, palmOffset = 0) {
   const upper = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightUpperArm)
   const lower = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightLowerArm)
   const wrist = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightHand)
@@ -81,7 +97,7 @@ function reachRightHand(vrm: VRM, root: Object3D, target: Vector3) {
   lower.getWorldPosition(elbow)
   wrist.getWorldPosition(hand)
   const a = shoulder.distanceTo(elbow)
-  const b = elbow.distanceTo(hand)
+  const b = elbow.distanceTo(hand) + palmOffset
   reach.subVectors(target, shoulder)
   const distance = MathUtils.clamp(reach.length(), Math.abs(a - b) + 0.01, a + b - 0.005)
   reach.normalize()
@@ -115,6 +131,12 @@ export function placeGmMug(
   const head = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head)
   if (!wrist || !head || !mouth) return
 
+  const shortfall = ((1 - getHandPropArmFitScale(vrm)) * HAND_PROP_ARM_FIT.referenceMeshWidth) / 2
+  const isShortArm = shortfall > SHORT_ARM.minShortfall
+  if (isShortArm) {
+    const upper = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightUpperArm)
+    if (upper) mug.position.copy(root.worldToLocal(upper.getWorldPosition(shoulder))).add(SHORT_ARM.rest)
+  }
   restPosition.copy(mug.position)
   wrist.getWorldPosition(hand)
   grip.copy(restPosition).sub(root.worldToLocal(hand))
@@ -129,6 +151,11 @@ export function placeGmMug(
   root.worldToLocal(head.localToWorld(mouthTarget.copy(mouth))).sub(rim)
   mug.position.lerpVectors(restPosition, mouthTarget, sip)
 
+  if (isShortArm) {
+    handTarget.copy(SHORT_ARM.handle).applyQuaternion(mug.quaternion).add(mug.position)
+    reachRightHand(vrm, root, root.localToWorld(handTarget), SHORT_ARM.palm - shortfall)
+    return
+  }
   grip.applyQuaternion(mug.quaternion)
   reachRightHand(vrm, root, root.localToWorld(handTarget.copy(mug.position).sub(grip)))
 }

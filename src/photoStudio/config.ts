@@ -290,8 +290,6 @@ export const PHOTO_STUDIO = {
           body: '#f4eee6',
           rim: '#ebe3d8',
           handle: '#ddd4c8',
-          inside: '#4a3c34',
-          coffee: '#2c211c',
         },
       },
       {
@@ -302,8 +300,6 @@ export const PHOTO_STUDIO = {
           body: '#1c1c1c',
           rim: '#2a2a2a',
           handle: '#141414',
-          inside: '#121212',
-          coffee: '#1a1410',
         },
       },
     ] as const,
