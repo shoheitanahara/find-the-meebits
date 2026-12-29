@@ -1,4 +1,5 @@
-import type { CaptionStyle } from '../caption/drawCaption'
+import type { CaptionPosition, CaptionStyle } from '../caption/drawCaption'
+import { GIF_GENERATOR } from '../config'
 import type { VRM } from '@pixiv/three-vrm'
 import { applyVRMLocomotion } from '../../avatar/VRMLocomotion'
 import { applyClubMove, CLUB_MOVE_LOOP_SECONDS, type ClubMoveId } from '../../hiphopClub/show/clubDance'
@@ -392,7 +393,20 @@ type MotionDef = {
   presetCaption: string
   /** この動きを選んだときの文字の出し方。省略すると頭の上（pop） */
   presetCaptionStyle?: CaptionStyle
+  /** 平らな文字の位置。省略すると上 */
+  presetCaptionPosition?: CaptionPosition
+  /** この動きを選んだときの構図。省略すると defaultStage */
+  presetStage?: GifStagePreset
 }
+
+export type GifStagePreset = { zoom: number; height: number; yaw: number }
+
+/** 歩く・走るで共通の見せ方 */
+const WALK_PRESET = {
+  presetCaptionStyle: 'pixel',
+  presetCaptionPosition: 'bottom',
+  presetStage: GIF_GENERATOR.walkStage,
+} as const
 
 /** 1 ループに n 回、文字が軽くはずむ */
 const pulse = (n: number) => (t: number) => 1 + 0.08 * Math.cos(TAU * n * t)
@@ -516,6 +530,7 @@ export const GIF_MOTIONS = [
     group: 'action',
     label: { en: 'Walk', ja: '歩く' },
     presetCaption: 'ON MY WAY',
+    ...WALK_PRESET,
     seconds: TAU / 7,
     apply: (vrm, t) => applyParkWalk(vrm, t, false),
   },
@@ -524,6 +539,7 @@ export const GIF_MOTIONS = [
     group: 'action',
     label: { en: 'Run', ja: '走る' },
     presetCaption: 'HURRY!',
+    ...WALK_PRESET,
     seconds: TAU / 12,
     apply: (vrm, t) => applyParkWalk(vrm, t, true),
   },
@@ -553,9 +569,15 @@ export function applyMotion(vrm: VRM, id: GifMotionId, t: number, body: MotionBo
   getMotion(id).apply(vrm, wrap01(t), body)
 }
 
-/** この動きを選んだときの文字の出し方 */
-export function getPresetCaptionStyle(id: GifMotionId): CaptionStyle {
-  return getMotion(id).presetCaptionStyle ?? 'pop'
+/** この動きを選んだときの、文字と構図の最初の値 */
+export function getMotionPreset(id: GifMotionId) {
+  const motion = getMotion(id)
+  return {
+    caption: motion.presetCaption,
+    captionStyle: motion.presetCaptionStyle ?? 'pop',
+    captionPosition: motion.presetCaptionPosition ?? 'top',
+    stage: motion.presetStage ?? GIF_GENERATOR.defaultStage,
+  }
 }
 
 /** 文字の大きさの倍率（0 = 隠れている） */

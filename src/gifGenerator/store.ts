@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { GIF_GENERATOR, type GifFps, type GifSize } from './config'
 import { usePhotoStudioStore } from '../photoStudio/store'
 import type { CaptionPosition, CaptionStyle } from './caption/drawCaption'
-import { getMotion, getPresetCaptionStyle, GIF_MOTIONS, type GifMotionId } from './motion/motions'
+import { getMotionPreset, GIF_MOTIONS, type GifMotionId } from './motion/motions'
 
 export type GifResult = { url: string; blob: Blob; filename: string; size: number; frames: number }
 
@@ -31,24 +31,29 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
   fps: GIF_GENERATOR.defaultFps,
   size: GIF_GENERATOR.defaultSize,
   transparent: false,
-  caption: GIF_MOTIONS[0].presetCaption,
-  captionStyle: getPresetCaptionStyle(GIF_MOTIONS[0].id),
+  caption: getMotionPreset(GIF_MOTIONS[0].id).caption,
+  captionStyle: getMotionPreset(GIF_MOTIONS[0].id).captionStyle,
   captionColor: GIF_GENERATOR.captionColors[0].color,
-  captionPosition: 'top',
+  captionPosition: getMotionPreset(GIF_MOTIONS[0].id).captionPosition,
   progress: null,
   failed: false,
   result: null,
-  /** 動きに合う文字もセットで入れる。自分で打った文字は残す */
+  /** 動きに合う文字と構図もセットで入れる。自分で変えたものは、項目ごとに残す */
   selectMotion: (motionId) => {
-    const { motionId: previousId, caption, captionStyle } = get()
-    const isPresetCaption = caption === '' || caption === getMotion(previousId).presetCaption
-    // 自分で選んだ文字の出し方も、文字と同じく変えない
-    const isPresetStyle = captionStyle === getPresetCaptionStyle(previousId)
+    const { motionId: previousId, caption, captionStyle, captionPosition } = get()
+    const previous = getMotionPreset(previousId)
+    const next = getMotionPreset(motionId)
+    const { customZoom, customHeight, rotYaw } = usePhotoStudioStore.getState()
+    const isPresetFraming = customZoom === previous.stage.zoom && customHeight === previous.stage.height
+    const isPresetYaw = isSameYaw(rotYaw, previous.stage.yaw)
     set({
       motionId,
-      caption: isPresetCaption ? getMotion(motionId).presetCaption : caption,
-      captionStyle: isPresetStyle ? getPresetCaptionStyle(motionId) : captionStyle,
+      caption: caption === '' || caption === previous.caption ? next.caption : caption,
+      captionStyle: captionStyle === previous.captionStyle ? next.captionStyle : captionStyle,
+      captionPosition: captionPosition === previous.captionPosition ? next.captionPosition : captionPosition,
     })
+    if (isPresetFraming) resetGifFraming()
+    if (isPresetYaw) resetGifRotation()
   },
   setResult: (result) => {
     const previous = get().result
@@ -57,13 +62,17 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
   },
 }))
 
-/** ズームと上下を、開いたときの構図に戻す */
+/** ズームと上下を、今の動きの最初の構図に戻す */
 export function resetGifFraming() {
-  const { zoom, height } = GIF_GENERATOR.defaultStage
+  const { zoom, height } = getMotionPreset(useGifStore.getState().motionId).stage
   usePhotoStudioStore.setState({ framingId: 'custom', customZoom: zoom, customHeight: height })
 }
 
-/** 左右の向きを、開いたときの向きに戻す */
+/** 左右の向きを、今の動きの最初の向きに戻す */
 export function resetGifRotation() {
-  usePhotoStudioStore.setState({ rotYaw: GIF_GENERATOR.defaultStage.yaw })
+  usePhotoStudioStore.setState({ rotYaw: getMotionPreset(useGifStore.getState().motionId).stage.yaw })
+}
+
+export function isSameYaw(a: number, b: number) {
+  return Math.abs(a - b) <= 0.001
 }

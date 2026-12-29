@@ -18,7 +18,7 @@ meebits-runway の GIF 生成を作り直したもの。専用の建物はなく
 ## 構図
 
 ズームと上下のスライダーだけ（Photo Booth の全身・膝上などの選択肢は出さない）。
-開いたときは全部の動きで `GIF_GENERATOR.defaultStage`（正面・胸から上）。動きを替えても、ユーザーが決めた構図は変えない。
+開いたときは全部の動きで `GIF_GENERATOR.defaultStage`（正面・胸から上）。歩く・走るだけは `walkStage`（全身・ななめ）で、文字は `pixel` を下に置く。動きを替えても、ユーザーが変えた構図・向き・文字は項目ごとに残す（`selectMotion`）。
 カメラの状態は Photo Booth と共用なので、ページを出るときに元の構図へ戻す。
 
 ## GM の一口（`player/gmSip.ts`）

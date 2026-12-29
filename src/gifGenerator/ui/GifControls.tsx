@@ -8,8 +8,8 @@ import { GIF_GENERATOR, getFrameCount } from '../config'
 import { cancelGifExport, exportGif } from '../export/exportGif'
 import { hasCaptionColor, isFlatCaption, type CaptionPosition, type CaptionStyle } from '../caption/drawCaption'
 import { gifUi } from '../i18n'
-import { getMotion, GIF_MOTIONS } from '../motion/motions'
-import { resetGifFraming, resetGifRotation, useGifStore } from '../store'
+import { getMotion, getMotionPreset, GIF_MOTIONS } from '../motion/motions'
+import { isSameYaw, resetGifFraming, resetGifRotation, useGifStore } from '../store'
 
 const LABEL = 'text-[0.6rem] font-bold uppercase tracking-[0.2em] text-white/50'
 const MOTION_GROUPS = ['meebin', 'daily', 'action', 'dance'] as const
@@ -122,8 +122,8 @@ export function GifControls({ ready }: { ready: boolean }) {
   const busy = gif.progress !== null
   const { seconds } = getMotion(gif.motionId)
   const frames = getFrameCount(seconds, gif.speed, gif.fps)
-  const { zoom, height, yaw } = GIF_GENERATOR.defaultStage
-  const rotated = Math.abs(studio.rotYaw - yaw) > 0.001
+  const { zoom, height, yaw } = getMotionPreset(gif.motionId).stage
+  const rotated = !isSameYaw(studio.rotYaw, yaw)
   const reframed = studio.customZoom !== zoom || studio.customHeight !== height
 
   return (
