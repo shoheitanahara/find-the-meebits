@@ -67,8 +67,6 @@ const beckonCurl = (t: number) =>
 export const beckon: PoseFn = (p, t) => {
   const curl = beckonCurl(t)
   const late = beckonCurl(t - 0.03)
-  // 最初の構図は画面の右を向くので、手を出す左側へ体を戻す
-  p.yaw = -0.25
   p.crouch = 0.08 + (1 - curl) * 0.05
   p.spineX = -0.05 + curl * 0.05
   p.chestZ = (curl - 0.5) * 0.04

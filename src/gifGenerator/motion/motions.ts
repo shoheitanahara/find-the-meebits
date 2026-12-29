@@ -1,3 +1,4 @@
+import type { CaptionStyle } from '../caption/drawCaption'
 import type { VRM } from '@pixiv/three-vrm'
 import { applyVRMLocomotion } from '../../avatar/VRMLocomotion'
 import { applyClubMove, CLUB_MOVE_LOOP_SECONDS, type ClubMoveId } from '../../hiphopClub/show/clubDance'
@@ -389,6 +390,8 @@ type MotionDef = {
   caption?: (t: number) => number
   /** 選んだときに入れる文字（Meebin シリーズ） */
   presetCaption: string
+  /** この動きを選んだときの文字の出し方。省略すると頭の上（pop） */
+  presetCaptionStyle?: CaptionStyle
 }
 
 /** 1 ループに n 回、文字が軽くはずむ */
@@ -414,8 +417,9 @@ function fromPose(fn: PoseFn): MotionDef['apply'] {
   }
 }
 
-const dance = (id: ClubMoveId): Pick<MotionDef, 'group' | 'seconds' | 'apply' | 'caption'> => ({
+const dance = (id: ClubMoveId): Pick<MotionDef, 'group' | 'presetCaptionStyle' | 'seconds' | 'apply' | 'caption'> => ({
   group: 'dance',
+  presetCaptionStyle: 'backdrop',
   caption: pulse(2),
   seconds: CLUB_MOVE_LOOP_SECONDS,
   apply: (vrm, t, body) => {
@@ -492,18 +496,19 @@ export const GIF_MOTIONS = [
   {
     id: 'peek',
     group: 'meebin',
-    label: { en: 'Peek', ja: 'ひょっこり' },
+    label: { en: 'Welcome', ja: 'Welcome' },
     seconds: 2.4,
     apply: fromPose(peek),
     caption: peekCaption,
-    presetCaption: 'HELLO',
+    presetCaption: 'WELCOME',
+    presetCaptionStyle: 'backdrop',
   },
   { id: 'wave', group: 'daily', label: { en: 'Wave', ja: '手を振る' }, presetCaption: 'HI!', seconds: 1.4, apply: fromPose(wave), caption: pulse(2) },
-  { id: 'gm', group: 'daily', label: { en: 'GM', ja: 'GM' }, presetCaption: 'GM', seconds: 3.2, apply: fromPose(gm) },
+  { id: 'gm', group: 'daily', label: { en: 'GM', ja: 'GM' }, presetCaption: 'GM', presetCaptionStyle: 'backdrop', seconds: 3.2, apply: fromPose(gm) },
   { id: 'idle', group: 'daily', label: { en: 'Idle', ja: '立ち' }, presetCaption: 'HMM...', seconds: 4, apply: fromPose(idle) },
-  { id: 'nod', group: 'daily', label: { en: 'Yes', ja: 'うなずく' }, presetCaption: 'YES', seconds: 1.6, apply: fromPose(nod), caption: pulse(1) },
-  { id: 'shakeHead', group: 'daily', label: { en: 'No', ja: '首を振る' }, presetCaption: 'NO', seconds: 1.7, apply: fromPose(shakeHead), caption: pulse(1) },
-  { id: 'bow', group: 'daily', label: { en: 'Bow', ja: 'おじぎ' }, presetCaption: 'THANKS', seconds: 2.6, apply: fromPose(bow), caption: popBetween(0.12, 0.86) },
+  { id: 'nod', group: 'daily', label: { en: 'Yes', ja: 'うなずく' }, presetCaption: 'YES', presetCaptionStyle: 'backdrop', seconds: 1.6, apply: fromPose(nod), caption: pulse(1) },
+  { id: 'shakeHead', group: 'daily', label: { en: 'No', ja: '首を振る' }, presetCaption: 'NO', presetCaptionStyle: 'backdrop', seconds: 1.7, apply: fromPose(shakeHead), caption: pulse(1) },
+  { id: 'bow', group: 'daily', label: { en: 'Bow', ja: 'おじぎ' }, presetCaption: 'THANKS', presetCaptionStyle: 'backdrop', seconds: 2.6, apply: fromPose(bow), caption: popBetween(0.12, 0.86) },
   { id: 'point', group: 'daily', label: { en: 'Point', ja: '指差し' }, presetCaption: 'YOU!', seconds: 1.8, apply: fromPose(point), caption: popBetween(0.16, 0.92) },
   { id: 'laugh', group: 'daily', label: { en: 'Laugh', ja: '笑う' }, presetCaption: 'LOL', seconds: 1.5, apply: fromPose(laugh), caption: pulse(4) },
   {
@@ -522,11 +527,11 @@ export const GIF_MOTIONS = [
     seconds: TAU / 12,
     apply: (vrm, t) => applyParkWalk(vrm, t, true),
   },
-  { id: 'jump', group: 'action', label: { en: 'Jump', ja: 'ジャンプ' }, presetCaption: 'LFG', seconds: 1.3, apply: fromPose(jump), caption: popBetween(0.34, 0.98) },
+  { id: 'jump', group: 'action', label: { en: 'Jump', ja: 'ジャンプ' }, presetCaption: 'LFG', presetCaptionStyle: 'backdrop', seconds: 1.3, apply: fromPose(jump), caption: popBetween(0.34, 0.98) },
   { id: 'cheer', group: 'action', label: { en: 'Cheer', ja: '喜ぶ' }, presetCaption: 'YAY!', seconds: 1.2, apply: fromPose(cheer), caption: pulse(2) },
   { id: 'fistPump', group: 'action', label: { en: 'Yes!!', ja: 'ガッツポーズ' }, presetCaption: 'YES!!', seconds: 1.7, apply: fromPose(fistPump), caption: popBetween(0.22, 0.94) },
-  { id: 'backflip', group: 'action', label: { en: 'Backflip', ja: 'バク宙' }, presetCaption: 'WOW', seconds: 1.7, apply: fromPose(backflip), caption: popBetween(0.68, 1.12) },
-  { id: 'turntable', group: 'action', label: { en: '360°', ja: '360°' }, presetCaption: 'MEEBITS', seconds: 3.6, apply: fromPose(turntable) },
+  { id: 'backflip', group: 'action', label: { en: 'Backflip', ja: 'バク宙' }, presetCaption: 'WOW', presetCaptionStyle: 'backdrop', seconds: 1.7, apply: fromPose(backflip), caption: popBetween(0.68, 1.12) },
+  { id: 'turntable', group: 'action', label: { en: '360°', ja: '360°' }, presetCaption: 'MEEBITS', presetCaptionStyle: 'backdrop', seconds: 3.6, apply: fromPose(turntable) },
   { id: 'groove', label: { en: 'Groove', ja: 'グルーヴ' }, presetCaption: 'VIBES', ...dance('groove') },
   { id: 'twoStep', label: { en: 'Two Step', ja: 'ツーステップ' }, presetCaption: 'FRIDAY!', ...dance('twoStep') },
   { id: 'handUp', label: { en: 'Hand Up', ja: 'ハンズアップ' }, presetCaption: 'HANDS UP', ...dance('handUp') },
@@ -546,6 +551,11 @@ export function applyMotion(vrm: VRM, id: GifMotionId, t: number, body: MotionBo
   // 前の動きの向きが残らないよう、毎回まっさらから当てる
   resetCustomPoseBones(vrm)
   getMotion(id).apply(vrm, wrap01(t), body)
+}
+
+/** この動きを選んだときの文字の出し方 */
+export function getPresetCaptionStyle(id: GifMotionId): CaptionStyle {
+  return getMotion(id).presetCaptionStyle ?? 'pop'
 }
 
 /** 文字の大きさの倍率（0 = 隠れている） */

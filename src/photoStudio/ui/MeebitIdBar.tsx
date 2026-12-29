@@ -15,11 +15,11 @@ export function MeebitIdBar({ onEntrance }: { onEntrance: () => void }) {
   const setDraft = usePhotoStudioStore((state) => state.setDraftMeebitInput)
 
   return (
-    // スマホ縦は操作欄が低いので 1 行、左パネルのときは 2 行
-    <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3 lg:flex-col lg:items-stretch phone-land:flex-col phone-land:items-stretch phone-land:px-3 phone-land:py-2">
+    // スマホ縦では画面の一番上に出る。1 行目の右は言語の切り替えが重なるので空けておく
+    <div className="flex shrink-0 flex-col gap-2 border-b border-white/10 px-4 py-2 lg:py-3 phone-land:px-3">
       <button
         type="button"
-        className="shrink-0 self-center rounded-full border border-white/20 px-3 py-1.5 text-[0.65rem] font-bold text-white/75 transition hover:bg-white/10 lg:self-start phone-land:self-start phone-land:py-1"
+        className="shrink-0 self-start rounded-full border border-white/20 px-3 py-1.5 text-[0.65rem] font-bold text-white/75 transition hover:bg-white/10 phone-land:py-1"
         onClick={() => {
           playSfx('uiClick')
           onEntrance()
@@ -39,7 +39,7 @@ export function MeebitIdBar({ onEntrance }: { onEntrance: () => void }) {
         }}
       >
         <label className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="sr-only shrink-0 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-white/50 sm:not-sr-only phone-land:not-sr-only">
+          <span className="shrink-0 text-[0.6rem] font-bold uppercase tracking-[0.2em] text-white/50">
             {t.meebitId}
           </span>
           {/* 16px 未満だと iPhone が入力時に画面を拡大する */}

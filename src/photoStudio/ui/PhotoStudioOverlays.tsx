@@ -250,10 +250,10 @@ export function PhotoStudioControls() {
   if (phase !== 'studio') return null
 
   return (
-    <aside className="pointer-events-auto flex h-full min-h-0 w-full flex-col border-white/10 bg-[#0c121a]/95 lg:w-[22rem] lg:shrink-0 lg:border-r xl:w-[24rem] phone-land:border-r">
+    <aside className="pointer-events-auto contents h-full min-h-0 w-full flex-col border-white/10 bg-[#0c121a]/95 lg:flex lg:w-[22rem] lg:shrink-0 lg:border-r xl:w-[24rem] phone-land:flex phone-land:border-r">
       <MeebitIdBar onEntrance={exitToIdle} />
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 phone-land:space-y-3 phone-land:px-3 phone-land:py-2">
+      <div className="order-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 phone-land:space-y-3 phone-land:px-3 phone-land:py-2">
         <p className="text-[0.65rem] text-white/40">{t.dragHint}</p>
 
         <label className="block">
@@ -622,7 +622,7 @@ function VisitPassIssuePanel() {
   const isDev = import.meta.env.DEV
 
   return (
-    <div className="space-y-2 border-t border-white/10 px-4 py-3 phone-land:px-3 phone-land:py-2">
+    <div className="order-3 shrink-0 space-y-2 border-t border-white/10 px-4 py-3 phone-land:px-3 phone-land:py-2">
       <CaptureButton className="w-full" />
       <VisitPassButton
         className="w-full"

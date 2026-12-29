@@ -21,10 +21,10 @@ const SIP = {
 /** マグの底からふちまでの高さと、ふちの半径（StudioGmMug の形） */
 const RIM = { height: 0.116 * PHOTO_STUDIO.gmMug.scale, radius: 0.057 * PHOTO_STUDIO.gmMug.scale }
 /**
- * マグの GM の文字が向いている角度（StudioGmMug）。最初の構図ではカメラの正面にあたる。
- * この向きへまっすぐ傾けると、飲むときも文字が斜めにならない。カメラや回転には連動させない
+ * StudioGmMug の GM の文字は少し横を向いているので、体の正面を向くまでマグを回す（rad）。
+ * 最初の構図は正面なので、文字も正面に見える。カメラや回転には連動させない
  */
-const LABEL_YAW = -0.28
+const LABEL_TURN = 0.28
 
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
@@ -119,13 +119,13 @@ export function placeGmMug(
   wrist.getWorldPosition(hand)
   grip.copy(restPosition).sub(root.worldToLocal(hand))
 
-  // 文字の向きへまっすぐ傾ける。取っ手の向きは変えない
+  // 文字を正面に向けたまま、まっすぐ奥へ傾ける
   tilt.setFromAxisAngle(X, -SIP.tilt * sip)
-  turn.setFromAxisAngle(Y, LABEL_YAW)
-  mug.quaternion.copy(turn).multiply(tilt).multiply(turn.invert())
+  turn.setFromAxisAngle(Y, LABEL_TURN)
+  mug.quaternion.copy(tilt).multiply(turn)
 
   // 顔に触れるのは、ふちの奥側
-  rim.set(-Math.sin(LABEL_YAW) * RIM.radius, RIM.height, -Math.cos(LABEL_YAW) * RIM.radius).applyQuaternion(mug.quaternion)
+  rim.set(0, RIM.height, -RIM.radius).applyQuaternion(tilt)
   root.worldToLocal(head.localToWorld(mouthTarget.copy(mouth))).sub(rim)
   mug.position.lerpVectors(restPosition, mouthTarget, sip)
 

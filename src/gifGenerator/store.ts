@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { GIF_GENERATOR, type GifFps, type GifSize } from './config'
 import { usePhotoStudioStore } from '../photoStudio/store'
 import type { CaptionPosition, CaptionStyle } from './caption/drawCaption'
-import { getMotion, GIF_MOTIONS, type GifMotionId } from './motion/motions'
+import { getMotion, getPresetCaptionStyle, GIF_MOTIONS, type GifMotionId } from './motion/motions'
 
 export type GifResult = { url: string; blob: Blob; filename: string; size: number; frames: number }
 
@@ -32,7 +32,7 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
   size: GIF_GENERATOR.defaultSize,
   transparent: false,
   caption: GIF_MOTIONS[0].presetCaption,
-  captionStyle: 'pop',
+  captionStyle: getPresetCaptionStyle(GIF_MOTIONS[0].id),
   captionColor: GIF_GENERATOR.captionColors[0].color,
   captionPosition: 'top',
   progress: null,
@@ -40,9 +40,15 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
   result: null,
   /** 動きに合う文字もセットで入れる。自分で打った文字は残す */
   selectMotion: (motionId) => {
-    const { motionId: previousId, caption } = get()
+    const { motionId: previousId, caption, captionStyle } = get()
     const isPresetCaption = caption === '' || caption === getMotion(previousId).presetCaption
-    set({ motionId, caption: isPresetCaption ? getMotion(motionId).presetCaption : caption })
+    // 自分で選んだ文字の出し方も、文字と同じく変えない
+    const isPresetStyle = captionStyle === getPresetCaptionStyle(previousId)
+    set({
+      motionId,
+      caption: isPresetCaption ? getMotion(motionId).presetCaption : caption,
+      captionStyle: isPresetStyle ? getPresetCaptionStyle(motionId) : captionStyle,
+    })
   },
   setResult: (result) => {
     const previous = get().result

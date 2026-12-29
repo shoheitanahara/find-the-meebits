@@ -18,7 +18,7 @@ meebits-runway の GIF 生成を作り直したもの。専用の建物はなく
 ## 構図
 
 ズームと上下のスライダーだけ（Photo Booth の全身・膝上などの選択肢は出さない）。
-開いたときは全部の動きで `GIF_GENERATOR.defaultStage`（少し画面の右を向いたななめ・胸から上）。`beckon` だけは原作に合わせて体を手のほうへ戻す（`p.yaw`）。動きを替えても、ユーザーが決めた構図は変えない。
+開いたときは全部の動きで `GIF_GENERATOR.defaultStage`（正面・胸から上）。動きを替えても、ユーザーが決めた構図は変えない。
 カメラの状態は Photo Booth と共用なので、ページを出るときに元の構図へ戻す。
 
 ## GM の一口（`player/gmSip.ts`）
@@ -41,6 +41,7 @@ meebits-runway の GIF 生成を作り直したもの。専用の建物はなく
 
 GIPHY の Meebits 公式コレクション（https://giphy.com/Meebits/community-gifs）の YOOO! / MEEBIN / Happy / NICE を参考にした動き。
 文字（`presetCaption`）をセットで入れる（全部の動きにある。1 行に収まる 9 文字以内）。自分で打った文字は上書きしない（`selectMotion`）。
+出し方の最初の値は `pop`。Welcome・GM・YES・NO・おじぎ・ジャンプ・バク宙・360°・ダンス全部は `backdrop`（`presetCaptionStyle`）。自分で選んだ出し方も上書きしない。
 
 - `beckon`（表示名 Meebin）は原作のコマと並べて合わせた。手は横ではなく斜め前へ出す（`reachRightArm`）、顔はずっと手のほうを向く、素早く引き寄せてゆっくり戻す
 

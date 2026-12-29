@@ -127,14 +127,14 @@ export function GifControls({ ready }: { ready: boolean }) {
   const reframed = studio.customZoom !== zoom || studio.customHeight !== height
 
   return (
-    <aside className="flex h-full min-h-0 w-full flex-col border-white/10 bg-[#0c121a]/95 lg:w-[22rem] lg:shrink-0 lg:border-r xl:w-[24rem] phone-land:border-r">
+    <aside className="contents h-full min-h-0 w-full flex-col border-white/10 bg-[#0c121a]/95 lg:flex lg:w-[22rem] lg:shrink-0 lg:border-r xl:w-[24rem] phone-land:flex phone-land:border-r">
       {/* 書き出し中は設定を変えられないようにする（途中で変わると GIF がつながらない） */}
       <fieldset disabled={busy} className="contents">
         <MeebitIdBar
           onEntrance={() => window.location.assign(locale === 'ja' ? '/jp/photo-booth' : '/photo-booth')}
         />
         <div
-          className={`min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 transition-opacity phone-land:space-y-3 phone-land:px-3 phone-land:py-2 ${busy ? 'opacity-40' : ''}`}
+          className={`order-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 transition-opacity phone-land:space-y-3 phone-land:px-3 phone-land:py-2 ${busy ? 'opacity-40' : ''}`}
         >
           <Section label={t.motion}>
             <div className="space-y-2.5">
@@ -181,15 +181,28 @@ export function GifControls({ ready }: { ready: boolean }) {
           </Section>
 
           <Section label={t.caption}>
-            <input
-              type="text"
-              aria-label={t.caption}
-              value={gif.caption}
-              maxLength={GIF_GENERATOR.captionMaxLength}
-              placeholder={t.captionPlaceholder}
-              onChange={(event) => set({ caption: event.target.value })}
-              className="w-full rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-base text-white outline-none placeholder:text-white/30 focus:border-[#8eb4e8]"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                aria-label={t.caption}
+                value={gif.caption}
+                maxLength={GIF_GENERATOR.captionMaxLength}
+                placeholder={t.captionPlaceholder}
+                onChange={(event) => set({ caption: event.target.value })}
+                className="w-full min-w-0 rounded-lg border border-white/20 bg-black/40 px-3 py-2 text-base text-white outline-none placeholder:text-white/30 focus:border-[#8eb4e8]"
+              />
+              <button
+                type="button"
+                disabled={!gif.caption}
+                className="shrink-0 rounded-full border border-[#8eb4e8]/50 px-4 py-2 text-xs font-bold text-[#c5d8f2] disabled:opacity-35"
+                onClick={() => {
+                  playSfx('uiClick')
+                  set({ caption: '' })
+                }}
+              >
+                {t.clearCaption}
+              </button>
+            </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {GIF_GENERATOR.captionPresets.map((text) => (
                 <Chip
@@ -332,7 +345,7 @@ export function GifControls({ ready }: { ready: boolean }) {
         </div>
       </fieldset>
 
-      <div className="space-y-1.5 border-t border-white/10 px-4 py-3 phone-land:px-3 phone-land:py-2">
+      <div className="order-3 shrink-0 space-y-1.5 border-t border-white/10 px-4 py-3 phone-land:px-3 phone-land:py-2">
         {busy ? (
           <button
             type="button"

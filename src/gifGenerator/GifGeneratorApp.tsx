@@ -72,11 +72,12 @@ export function GifGeneratorApp() {
       <h1 className="sr-only">{t.title}</h1>
 
       <div className="flex min-h-0 flex-1 flex-col pt-[max(2.75rem,calc(env(safe-area-inset-top)+2.35rem))] lg:flex-row phone-land:flex-row phone-land:pt-[max(2.35rem,calc(env(safe-area-inset-top)+1.9rem))]">
-        <div className="order-2 h-[50%] min-h-0 shrink-0 lg:order-1 lg:h-full phone-land:order-1 phone-land:h-full phone-land:w-[min(20rem,42%)]">
+        {/* スマホ縦は、ID → プレビュー → 設定 → 書き出しの順に並べる（contents で中身を並べ替える） */}
+        <div className="contents min-h-0 shrink-0 lg:order-1 lg:block lg:h-full phone-land:order-1 phone-land:block phone-land:h-full phone-land:w-[min(20rem,42%)]">
           <GifControls ready={status === 'ready'} />
         </div>
 
-        <section className="relative order-1 flex min-h-0 flex-1 items-center justify-center bg-[#0a0e14] p-3 [container-type:size] sm:p-5 lg:order-2 lg:pt-14 phone-land:order-2 phone-land:p-2">
+        <section className="relative order-1 flex h-[36%] min-h-0 shrink-0 items-center justify-center bg-[#0a0e14] p-2 [container-type:size] sm:p-5 lg:order-2 lg:h-auto lg:flex-1 lg:pt-14 phone-land:order-2 phone-land:h-auto phone-land:flex-1 phone-land:p-2">
           <div
             className="relative aspect-square w-[min(100cqw,100cqh)] overflow-hidden rounded-2xl border border-white/10 shadow-2xl"
             style={{ background: transparent ? CHECKER : '#000' }}
