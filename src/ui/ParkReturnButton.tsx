@@ -65,7 +65,9 @@ export function ParkReturnButton() {
               ? 'learnArt'
             : pathSegments.includes('jazz-bar')
               ? 'jazzBar'
-            : pathSegments.includes('photo-booth') || pathSegments.includes('pfp-studio')
+            : pathSegments.includes('photo-booth') ||
+                pathSegments.includes('pfp-studio') ||
+                pathSegments.includes('gif-generator')
               ? 'pfp'
           : pathSegments.includes('runway')
       ? 'runway'

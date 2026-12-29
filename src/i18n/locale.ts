@@ -96,6 +96,10 @@ export function getLocaleHomePath(
     return locale === 'ja' ? '/jp/photo-booth' : '/photo-booth'
   }
 
+  if (segments.includes('gif-generator')) {
+    return locale === 'ja' ? '/jp/gif-generator' : '/gif-generator'
+  }
+
   if (segments.includes('shooting-gallery')) {
     return locale === 'ja' ? '/jp/shooting-gallery' : '/shooting-gallery'
   }

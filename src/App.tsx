@@ -38,6 +38,7 @@ const LearnArtApp = named(() => import('./learnArt/LearnArtApp'), 'LearnArtApp')
 const JazzBarApp = named(() => import('./jazzBar/JazzBarApp'), 'JazzBarApp')
 const ShoreFishingApp = named(() => import('./shoreFishing/ShoreFishingApp'), 'ShoreFishingApp')
 const PhotoStudioApp = named(() => import('./photoStudio/PhotoStudioApp'), 'PhotoStudioApp')
+const GifGeneratorApp = named(() => import('./gifGenerator/GifGeneratorApp'), 'GifGeneratorApp')
 const DjApp = named(() => import('./dj/DjApp'), 'DjApp')
 const HuntApp = named(() => import('./game/HuntApp'), 'HuntApp')
 
@@ -61,6 +62,7 @@ const APPS: Partial<Record<AppEdition, LazyExoticComponent<ComponentType>>> = {
   fishing: ShoreFishingApp,
   dj: DjApp,
   pfp: PhotoStudioApp,
+  gif: GifGeneratorApp,
 }
 
 /**

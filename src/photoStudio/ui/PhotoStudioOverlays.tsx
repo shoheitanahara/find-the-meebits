@@ -25,6 +25,7 @@ import { hasStudioGl, renderStudioSnapshot } from '../capture/studioGlBridge'
 import { CustomPosePanel } from '../customPose/CustomPosePanel'
 import { pickCustomPoseJoint } from '../customPose/customPoseRuntime'
 import { photoStudioUi } from '../i18n'
+import { MeebitIdBar } from './MeebitIdBar'
 import { usePhotoStudioStore } from '../store'
 import {
   PHONE_LAND_OVERLAY_CARD,
@@ -36,6 +37,31 @@ import { BALLOON_COLORS, DRINKS, type BalloonColorId, type DrinkId } from '../..
 
 const DRINK_IDS = Object.keys(DRINKS) as DrinkId[]
 const BALLOON_IDS = Object.keys(BALLOON_COLORS) as BalloonColorId[]
+
+/** 入口で「写真」か「GIF」を選ぶボタン */
+function BoothChoice({
+  label,
+  hint,
+  disabled,
+  onClick,
+}: {
+  label: string
+  hint: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex min-h-20 flex-col items-center justify-center rounded-2xl bg-[#8eb4e8] px-2 py-3 text-center text-[#101820] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 phone-land:min-h-14 phone-land:py-2"
+    >
+      <span className="text-sm font-black leading-tight">{label}</span>
+      <span className="mt-1 text-[0.68rem] leading-snug text-[#101820]/75">{hint}</span>
+    </button>
+  )
+}
 
 /** スタート: 引き継いだ ID を表示しつつ変更可能。 */
 export function PhotoStudioStartScreen() {
@@ -59,31 +85,44 @@ export function PhotoStudioStartScreen() {
     Number.isFinite(parsed) ? parsed : savedMeebit,
   )
 
+  const enterPhoto = () => {
+    const id = clampMeebitId(parsed)
+    usePlayerStore.getState().setMeebitNumber(id)
+    enterStudio(id)
+    void unlockAudioIfNeeded().then(() => playSfx('uiConfirm'))
+  }
+  const enterGif = () => {
+    // GIF ページは開いたときに playerStore の ID を読む
+    usePlayerStore.getState().setMeebitNumber(clampMeebitId(parsed))
+    playSfx('uiConfirm')
+    window.location.assign(getLocale() === 'ja' ? '/jp/gif-generator' : '/gif-generator')
+  }
+
   return (
     <div className="pointer-events-auto absolute inset-0 z-40 overflow-y-auto bg-black/55 backdrop-blur-sm">
       <div className={`flex min-h-full items-start justify-center px-4 pb-6 pt-[max(5.5rem,calc(env(safe-area-inset-top)+4.75rem))] sm:items-center sm:py-6 ${PHONE_LAND_OVERLAY_FRAME}`}>
-        <section className={`w-full max-w-md rounded-[2rem] border border-[#8eb4e8]/40 bg-[#101820]/95 p-5 text-[#f4ead2] shadow-2xl sm:p-7 phone-land:max-w-2xl phone-land:grid phone-land:grid-cols-[auto_1fr] phone-land:items-center phone-land:gap-4 ${PHONE_LAND_OVERLAY_CARD}`}>
-          <p className="text-center text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-[#8eb4e8]/85 phone-land:col-span-2">
+        <section className={`w-full max-w-md rounded-[2rem] border border-[#8eb4e8]/40 bg-[#101820]/95 grid grid-cols-[auto_1fr] items-center gap-x-4 p-5 text-[#f4ead2] shadow-2xl sm:block sm:p-7 phone-land:grid phone-land:max-w-2xl ${PHONE_LAND_OVERLAY_CARD}`}>
+          <p className="col-span-2 text-center text-[0.65rem] font-semibold uppercase tracking-[0.3em] text-[#8eb4e8]/85 phone-land:hidden">
             {t.rulesTitle}
           </p>
-          <h1 className={`mt-2 text-center text-3xl sm:text-4xl phone-land:col-span-2 ${PHONE_LAND_OVERLAY_TITLE}`}>
+          <h1 className={`col-span-2 mt-2 text-center text-3xl sm:text-4xl ${PHONE_LAND_OVERLAY_TITLE}`}>
             {t.title}
           </h1>
-          <p className="mt-3 text-center text-sm text-white/65 phone-land:col-span-2 phone-land:mt-1 phone-land:text-xs">{t.subtitle}</p>
-          <p className="mt-1 text-center text-xs leading-relaxed text-[#8eb4e8]/75 phone-land:col-span-2">{t.storyLine}</p>
-          <p className="mt-2 text-center text-xs leading-relaxed text-white/50 phone-land:hidden">{t.controls}</p>
+          <p className="col-span-2 mt-3 text-center text-sm text-white/65 phone-land:mt-1 phone-land:text-xs">{t.subtitle}</p>
+          <p className="col-span-2 mt-1 text-center text-xs leading-relaxed text-[#8eb4e8]/75 phone-land:hidden">{t.storyLine}</p>
+          <p className="col-span-2 mt-2 text-center text-xs leading-relaxed text-white/50 phone-land:hidden">{t.controls}</p>
 
-          <div className="mt-5 flex flex-col items-center phone-land:mt-0">
+          <div className="mt-4 flex flex-col items-center sm:mt-5 phone-land:row-span-2 phone-land:mt-0">
             <TargetPreview
               meebitNumber={previewMeebitNumber}
-              sizeClassName="h-36 w-36 rounded-[1.35rem] border border-[#8eb4e8]/35 bg-[#0a1018] shadow-xl sm:h-44 sm:w-44 phone-land:!h-24 phone-land:!w-24"
+              sizeClassName="h-24 w-24 rounded-[1.35rem] border border-[#8eb4e8]/35 bg-[#0a1018] shadow-xl sm:h-44 sm:w-44 phone-land:!h-24 phone-land:!w-24"
             />
             <p className="mt-2 font-mono text-sm tracking-wide text-[#8eb4e8]/90">
               #{previewMeebitNumber}
             </p>
           </div>
 
-          <div className="mt-5 phone-land:mt-0">
+          <div className="mt-4 sm:mt-5 phone-land:mt-0">
             <label className="block">
               <span className="text-[0.65rem] font-bold uppercase tracking-[0.2em] text-white/55">
                 {t.meebitId}
@@ -98,20 +137,11 @@ export function PhotoStudioStartScreen() {
               />
               <span className="mt-1 block text-[0.65rem] text-white/40">{t.meebitHint}</span>
             </label>
+          </div>
 
-            <button
-              type="button"
-              disabled={!canEnter}
-              className="mt-5 w-full rounded-full bg-[#8eb4e8] px-6 py-3 text-sm font-black uppercase tracking-[0.18em] text-[#101820] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 phone-land:mt-3 phone-land:py-2.5"
-              onClick={() => {
-                const id = clampMeebitId(parsed)
-                usePlayerStore.getState().setMeebitNumber(id)
-                enterStudio(id)
-                void unlockAudioIfNeeded().then(() => playSfx('uiConfirm'))
-              }}
-            >
-              {t.play}
-            </button>
+          <div className="col-span-2 mt-4 grid grid-cols-2 gap-3 sm:mt-5 phone-land:col-span-1 phone-land:col-start-2 phone-land:mt-2">
+            <BoothChoice label={t.choosePhoto} hint={t.choosePhotoHint} disabled={!canEnter} onClick={enterPhoto} />
+            <BoothChoice label={t.chooseGif} hint={t.chooseGifHint} disabled={!canEnter} onClick={enterGif} />
           </div>
         </section>
       </div>
@@ -199,7 +229,6 @@ export function PhotoStudioControls() {
   const gmMugColorId = usePhotoStudioStore((state) => state.gmMugColorId)
   const brightness = usePhotoStudioStore((state) => state.brightness)
   const rotYaw = usePhotoStudioStore((state) => state.rotYaw)
-  const meebitNumber = usePhotoStudioStore((state) => state.meebitNumber)
   const setBackgroundId = usePhotoStudioStore((state) => state.setBackgroundId)
   const setPoseId = usePhotoStudioStore((state) => state.setPoseId)
   const setFramingId = usePhotoStudioStore((state) => state.setFramingId)
@@ -222,24 +251,7 @@ export function PhotoStudioControls() {
 
   return (
     <aside className="pointer-events-auto flex h-full min-h-0 w-full flex-col border-white/10 bg-[#0c121a]/95 lg:w-[22rem] lg:shrink-0 lg:border-r xl:w-[24rem] phone-land:border-r">
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3 phone-land:px-3 phone-land:py-2">
-        <div>
-          <p className="text-[0.55rem] font-bold uppercase tracking-[0.22em] text-[#8eb4e8]/80">
-            {t.title}
-          </p>
-          <p className="mt-0.5 font-mono text-sm text-white/80">#{meebitNumber}</p>
-        </div>
-        <button
-          type="button"
-          className="rounded-full border border-white/20 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-white/75"
-          onClick={() => {
-            playSfx('uiClick')
-            exitToIdle()
-          }}
-        >
-          {t.backSetup}
-        </button>
-      </div>
+      <MeebitIdBar onEntrance={exitToIdle} />
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 phone-land:space-y-3 phone-land:px-3 phone-land:py-2">
         <p className="text-[0.65rem] text-white/40">{t.dragHint}</p>
@@ -538,6 +550,7 @@ export function PhotoStudioControls() {
 export function PhotoStudioPreviewChrome() {
   const phase = usePhotoStudioStore((state) => state.phase)
   const capturing = usePhotoStudioStore((state) => state.capturing)
+  const avatarStatus = usePhotoStudioStore((state) => state.avatarStatus)
   const isCustom = usePhotoStudioStore((state) => state.poseId === 'custom')
   const t = photoStudioUi()
 
@@ -549,6 +562,10 @@ export function PhotoStudioPreviewChrome() {
         <p className="rounded-full bg-black/55 px-3 py-1 text-[0.65rem] text-white/70 backdrop-blur-sm">
           {t.downloading}
         </p>
+      ) : avatarStatus !== 'ready' ? (
+        <p role="status" className="rounded-full bg-black/65 px-4 py-1.5 text-center text-xs text-white/85">
+          {avatarStatus === 'error' ? t.loadError : t.loadingMeebit}
+        </p>
       ) : (
         <p className="rounded-full bg-black/40 px-3 py-1 text-[0.6rem] text-white/45 backdrop-blur-sm">
           {isCustom ? t.customDragHint : t.dragHint}
@@ -559,6 +576,7 @@ export function PhotoStudioPreviewChrome() {
 }
 
 function CaptureButton({ className = '' }: { className?: string }) {
+  const ready = usePhotoStudioStore((state) => state.avatarStatus === 'ready')
   const meebitNumber = usePhotoStudioStore((state) => state.meebitNumber)
   const capturing = usePhotoStudioStore((state) => state.capturing)
   const setCapturing = usePhotoStudioStore((state) => state.setCapturing)
@@ -567,7 +585,7 @@ function CaptureButton({ className = '' }: { className?: string }) {
   return (
     <button
       type="button"
-      disabled={capturing}
+      disabled={capturing || !ready}
       className={`rounded-full bg-[#8eb4e8] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-[#101820] disabled:opacity-50 ${className}`}
       onClick={() => {
         if (!hasStudioGl()) return
@@ -694,7 +712,8 @@ function VisitPassButton({
   const capturing = usePhotoStudioStore((state) => state.capturing)
   const [issuing, setIssuing] = useState(false)
   const t = photoStudioUi()
-  const busy = capturing || issuing
+  const ready = usePhotoStudioStore((state) => state.avatarStatus === 'ready')
+  const busy = capturing || issuing || !ready
 
   useEffect(() => {
     void preloadVisitPassQr()

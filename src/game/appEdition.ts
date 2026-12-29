@@ -20,6 +20,7 @@ export type AppEdition =
   | 'fishing'
   | 'pfp'
   | 'dj'
+  | 'gif'
   | 'top'
 
 export function getPathSegments(pathname = typeof window !== 'undefined' ? window.location.pathname : '/') {
@@ -30,6 +31,9 @@ export function getAppEdition(pathname = typeof window !== 'undefined' ? window.
   const segments = getPathSegments(pathname)
   if (segments.includes('dj')) {
     return 'dj'
+  }
+  if (segments.includes('gif-generator')) {
+    return 'gif'
   }
   if (segments.includes('shore-fishing')) {
     return 'fishing'

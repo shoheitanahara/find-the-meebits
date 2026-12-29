@@ -4,7 +4,10 @@ type PhotoStudioCopy = {
   title: string
   subtitle: string
   storyLine: string
-  play: string
+  choosePhoto: string
+  choosePhotoHint: string
+  chooseGif: string
+  chooseGifHint: string
   rulesTitle: string
   controls: string
   meebitId: string
@@ -27,7 +30,9 @@ type PhotoStudioCopy = {
   downloading: string
   issuePass: string
   issuingPass: string
-  backSetup: string
+  entrance: string
+  loadingMeebit: string
+  loadError: string
   customHint: string
   customDragHint: string
   customJoint: string
@@ -44,12 +49,15 @@ const en: PhotoStudioCopy = {
   title: 'Photo Booth',
   subtitle: 'You were here.',
   storyLine: 'One square. Proof you came.',
-  play: 'Enter booth',
+  choosePhoto: 'Photo / Visitor Pass',
+  choosePhotoHint: 'Strike a pose, take a square shot',
+  chooseGif: 'GIF',
+  chooseGifHint: 'Pick a move, add text',
   rulesTitle: 'Photo Booth',
-  controls: 'Change Meebit ID if you want, then shoot with soft studio lighting.',
+  controls: 'Set your Meebit ID, then pick one.',
   meebitId: 'Meebit ID',
   meebitHint: '1 – 20,000',
-  applyId: 'Use this ID',
+  applyId: 'Use',
   background: 'Background',
   pose: 'Pose',
   mugColor: 'Mug',
@@ -67,7 +75,9 @@ const en: PhotoStudioCopy = {
   downloading: 'Saving…',
   issuePass: 'Issue Visit Pass',
   issuingPass: 'Issuing…',
-  backSetup: 'Change Meebit',
+  entrance: 'Photo Booth entrance',
+  loadingMeebit: 'Loading Meebit…',
+  loadError: 'Could not load this Meebit. Try another ID.',
   customHint: 'Tap a dot on the preview, or pick a body part below. Left / right are the Meebit’s own.',
   customDragHint: 'Tap a dot to pick · drag to rotate',
   customJoint: 'Body part',
@@ -84,12 +94,15 @@ const ja: PhotoStudioCopy = {
   title: 'フォトブース',
   subtitle: '来た証明。',
   storyLine: '一枚撮って、来た証明。',
-  play: 'ブースへ',
+  choosePhoto: '写真・来場証明書',
+  choosePhotoHint: 'ポーズを決めて撮る',
+  chooseGif: 'GIF',
+  chooseGifHint: '動きと文字を選んで作る',
   rulesTitle: 'フォトブース',
-  controls: '必要ならMeebit IDを変えてから、スタジオ照明で撮影。',
+  controls: 'Meebit IDを決めて、作るものを選ぶ。',
   meebitId: 'Meebit ID',
   meebitHint: '1 ～ 20,000',
-  applyId: 'このIDを使う',
+  applyId: '変更',
   background: '背景',
   pose: 'ポーズ',
   mugColor: 'マグ',
@@ -107,7 +120,9 @@ const ja: PhotoStudioCopy = {
   downloading: '保存中…',
   issuePass: '来場証明書を発行',
   issuingPass: '発行中…',
-  backSetup: 'Meebitを変更',
+  entrance: 'フォトブースの入口へ',
+  loadingMeebit: 'Meebitを読み込み中…',
+  loadError: 'このMeebitを読み込めませんでした。別のIDを試してください。',
   customHint: 'プレビューの白い点をタップするか、下から部位を選んでください。左右は Meebit 本人から見た向きです。',
   customDragHint: '点をタップで選択・ドラッグで回転',
   customJoint: '部位',

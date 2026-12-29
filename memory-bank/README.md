@@ -22,6 +22,7 @@ AI エージェントが作業を中断・再開しても文脈を失わない�
 | `/opensea-market` `/jp/opensea-market` | `opensea` | OpenSea Market（出品／直近売却を彫刻展示） |
 | `/meet-sergito` `/jp/meet-sergito` | `sergito` | Meet Sergito |
 | `/dj` `/jp/dj` | `dj` | Meebits DJ（2デッキ Web DJ。ローカル音源 / YouTube プレイリスト。Park 内に建物なし・`src/dj/`） |
+| `/gif-generator` `/jp/gif-generator` | `gif` | GIF Generator（動く Meebit の GIF 書き出し。Photo Booth の入口から入る・**[gifGenerator.md](./gifGenerator.md)**） |
 
 - ルート判定: `src/game/appEdition.ts`（`getAppEdition`）
 - Park 設計: **[parkDesigner.md](./parkDesigner.md)**（共通骨格・橋ゲート・カージナル導線）

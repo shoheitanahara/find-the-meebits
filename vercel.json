@@ -44,6 +44,8 @@
     { "source": "/photo-booth/(.*)", "destination": "/index.html" },
     { "source": "/dj", "destination": "/index.html" },
     { "source": "/dj/(.*)", "destination": "/index.html" },
+    { "source": "/gif-generator", "destination": "/index.html" },
+    { "source": "/gif-generator/(.*)", "destination": "/index.html" },
     { "source": "/find-the-meebit", "destination": "/index.html" },
     { "source": "/find-the-meebit/(.*)", "destination": "/index.html" }
   ]

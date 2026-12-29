@@ -141,7 +141,9 @@ const shoulderRock: Move = (p, _b, down, alt) => {
   p.elbowL = p.elbowR = 0.7 + down * 0.25
 }
 
-const ALL_MOVES: readonly Move[] = [groove, twoStep, handUp, kneeUp, armCircle, shoulderRock]
+const MOVES = { groove, twoStep, handUp, kneeUp, armCircle, shoulderRock }
+export type ClubMoveId = keyof typeof MOVES
+const ALL_MOVES: readonly Move[] = Object.values(MOVES)
 /** ダンスフロアの外では、控えめに体を揺らすだけ */
 const CALM_MOVES: readonly Move[] = [groove, shoulderRock, groove, handUp]
 
@@ -249,6 +251,16 @@ export function applySoloDance(
   const k = MathUtils.smoothstep(options.time - dance.startedAt, 0, SOLO_BLEND_SECONDS)
   if (k < 1) for (const key of POSE_KEYS) dance.pose[key] = MathUtils.lerp(dance.from[key], dance.pose[key], k)
   applyDancePose(vrm, dance.pose, options.weight, options.leftArmBusy, offset)
+}
+
+/** どの踊りも左右 1 往復（2 拍）でちょうど元の姿勢に戻る */
+const MOVE_LOOP_BEATS = 2
+export const CLUB_MOVE_LOOP_SECONDS = MOVE_LOOP_BEATS / BEATS_PER_SECOND
+
+/** 踊りを 1 つだけ、位相 t（0..1 で一周）で当てる（GIF ジェネレーター用） */
+export function applyClubMove(vrm: VRM, id: ClubMoveId, t: number, offset: ClubDanceOffset) {
+  sample(MOVES[id], poseA, t * MOVE_LOOP_BEATS)
+  applyDancePose(vrm, poseA, 1, false, offset)
 }
 
 function applyDancePose(vrm: VRM, p: DancePose, w: number, leftArmBusy: boolean, offset: ClubDanceOffset) {

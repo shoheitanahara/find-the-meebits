@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Group, Mesh, Object3D, Vector3 } from 'three'
-import { VRM, VRMHumanBoneName } from '@pixiv/three-vrm'
+import { Group, Mesh, Object3D } from 'three'
+import type { VRM } from '@pixiv/three-vrm'
+import { followRightHandProp } from '../../avatar/followRightHandProp'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
-import { applyHandPropFit, clearHandPropArmFitCache } from '../../avatar/vrmHandPropFit'
+import { clearHandPropArmFitCache } from '../../avatar/vrmHandPropFit'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { ShootingPistol } from '../../shootingGallery/world/ShootingPistol'
 import { getBackground, PHOTO_STUDIO } from '../config'
@@ -17,6 +18,7 @@ import {
 } from '../customPose/customPoseModel'
 import { setCustomPoseVrm } from '../customPose/customPoseRuntime'
 import { applyStudioPose } from '../poses'
+import { useContactShade } from '../contactShade'
 import { applyStudioVrmShading } from '../studioVrmShading'
 import { usePhotoStudioStore } from '../store'
 import { StudioFigurePedestal } from '../world/StudioFigurePedestal'
@@ -31,8 +33,6 @@ import {
 import { DrinkCan, HAND_CAN_SCALE } from '../../top/treats/TreatProps'
 import { TetheredBalloon } from '../../top/treats/TetheredBalloon'
 import { StudioSitChair } from '../world/StudioSitChair'
-
-const handWorld = new Vector3()
 
 /**
  * パーク共通ポーズ（歩行・射撃など）は毎フレーム 35〜62% ずつ目標へ補間する。
@@ -49,42 +49,6 @@ function enableStudioShadows(root: Object3D) {
     obj.castShadow = true
     obj.receiveShadow = false
   })
-}
-
-type HandPropOffsets = {
-  handOffsetX?: number
-  handOffsetY: number
-  handOffsetZ: number
-  fallbackPosition: readonly [number, number, number]
-}
-
-/** 右手ボーンへ小道具を追従（ピストル／マグ共通）。細い mesh は肩方向へ引き戻す。 */
-function followRightHandProp(
-  vrm: VRM | null,
-  prop: Group | null,
-  root: Group | null,
-  offsets: HandPropOffsets,
-) {
-  if (!vrm || !prop || !root) return
-  const hand =
-    vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightHand) ??
-    vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.RightLowerArm)
-  const { handOffsetX = 0, handOffsetY, handOffsetZ, fallbackPosition } = offsets
-  if (!hand) {
-    prop.position.set(fallbackPosition[0], fallbackPosition[1], fallbackPosition[2])
-    prop.rotation.set(0, 0, 0)
-    return
-  }
-  hand.getWorldPosition(handWorld)
-  root.worldToLocal(handWorld)
-  applyHandPropFit(vrm, root, {
-    handLocal: handWorld,
-    target: prop.position,
-    handOffsetX,
-    handOffsetY,
-    handOffsetZ,
-  })
-  prop.rotation.set(0, 0, 0)
 }
 
 /** スタジオ中央のプレイヤー Meebit（位置固定・ドラッグで回転）。 */
@@ -116,6 +80,7 @@ export function StudioPlayer() {
   const drinkId = usePhotoStudioStore((state) => state.drinkId)
   const balloonColorId = usePhotoStudioStore((state) => state.balloonColorId)
   const { vrmRef, vrmScene, status, update } = useVRMModel(meebitNumber, true, 0, true, true)
+  const attachContactShade = useContactShade()
   const isShoot = poseId === 'shoot'
   const isGm = poseId === 'gm'
   const isPopcorn = poseId === 'popcorn'
@@ -129,13 +94,19 @@ export function StudioPlayer() {
     PHOTO_STUDIO.modelGroundY + (isJump ? PHOTO_STUDIO.jumpLiftY : 0)
 
   useEffect(() => {
+    usePhotoStudioStore.setState({ avatarStatus: status })
+    return () => usePhotoStudioStore.setState({ avatarStatus: 'idle' })
+  }, [status, meebitNumber])
+
+  useEffect(() => {
     if (status !== 'ready' || !vrmRef.current) return
     clearHandPropArmFitCache(vrmRef.current)
     applyStudioVrmShading(vrmRef.current)
     enableStudioShadows(vrmRef.current.scene)
+    attachContactShade(vrmRef.current.scene)
     setCustomPoseVrm(vrmRef.current)
     return () => setCustomPoseVrm(null)
-  }, [status, meebitNumber, vrmRef, vrmScene])
+  }, [status, meebitNumber, vrmRef, vrmScene, attachContactShade])
 
   useFrame((_, delta) => {
     const vrm = vrmRef.current

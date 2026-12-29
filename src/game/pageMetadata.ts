@@ -83,6 +83,10 @@ const metadata = {
       title: 'Photo Booth | Meebits Park',
       description: 'Shoot a clean square Meebit PFP and issue today’s visit pass with your park records.',
     },
+    gif: {
+      title: 'GIF Generator | Meebits Park',
+      description: 'Pick a Meebit and a move, then export a smooth, seamlessly looping GIF.',
+    },
   },
   ja: {
     top: {
@@ -164,6 +168,10 @@ const metadata = {
     pfp: {
       title: 'フォトブース | Meebits Park',
       description: 'きれいな正方形のMeebit PFPを撮影し、今日のパーク記録つき来場証明書を発行しよう。',
+    },
+    gif: {
+      title: 'GIFジェネレーター | Meebits Park',
+      description: 'Meebitと動きを選んで、なめらかにループするGIFを作ろう。',
     },
   },
 } as const

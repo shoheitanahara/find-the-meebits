@@ -1,3 +1,4 @@
+import type { LoadingStatus } from '../types/game'
 import type { PopcornFlavorId } from '../world/popcorn/popcornFlavors'
 import type { BalloonColorId, DrinkId } from '../top/treats/treatConfig'
 import { create } from 'zustand'
@@ -48,6 +49,8 @@ function wrapYaw(value: number) {
 type PhotoStudioState = {
   phase: PhotoStudioPhase
   meebitNumber: number
+  /** 撮影スタジオの Meebit の読み込み状態。ready になるまで撮影できない */
+  avatarStatus: LoadingStatus
   draftMeebitInput: string
   backgroundId: PhotoStudioBackgroundId
   poseId: PhotoStudioPoseId
@@ -125,6 +128,7 @@ function pushHistory(past: CustomPose[], pose: CustomPose | null) {
 export const usePhotoStudioStore = create<PhotoStudioState>((set, get) => ({
   phase: 'idle',
   meebitNumber: PHOTO_STUDIO.meebitIdMin,
+  avatarStatus: 'idle',
   draftMeebitInput: String(PHOTO_STUDIO.meebitIdMin),
   backgroundId: PHOTO_STUDIO.backgrounds[0].id,
   poseId: PHOTO_STUDIO.poses[0].id,

@@ -34,8 +34,9 @@ function StudioShadowCatcher() {
 /**
  * 単色背景 + はっきりしたキー方向の実シャドウ。
  * SoftShadows は使わない（アバターが消える）。
+ * transparent は背景と床の影を出さない（透過 GIF 用）。
  */
-export function StudioEnvironment() {
+export function StudioEnvironment({ transparent = false }: { transparent?: boolean }) {
   const backgroundId = usePhotoStudioStore((state) => state.backgroundId)
   const bg = getBackground(backgroundId)
   const { lighting } = PHOTO_STUDIO
@@ -44,7 +45,7 @@ export function StudioEnvironment() {
 
   return (
     <>
-      <color attach="background" args={[bg.color]} />
+      {transparent ? null : <color attach="background" args={[bg.color]} />}
       <StudioExposure />
 
       <Environment
@@ -91,7 +92,7 @@ export function StudioEnvironment() {
         color={lighting.rim.color}
       />
 
-      <StudioShadowCatcher />
+      {transparent ? null : <StudioShadowCatcher />}
     </>
   )
 }

@@ -9,6 +9,14 @@
 
 ---
 
+## 入口
+
+スタートカードで Meebit ID を決め、「写真・来場証明書」か「GIF」を選ぶ（`PhotoStudioStartScreen`）。GIF は `/gif-generator` へ移動する（**[gifGenerator.md](./gifGenerator.md)**）。
+
+入ったあとは操作パネル上端の `MeebitIdBar`（GIF と共用）で、ID の変更と入口へ戻る操作ができる。Meebit の読み込みが終わるまで（`avatarStatus`）撮影ボタンは押せない。
+
+---
+
 ## 設計原則
 
 1. **定数は `PHOTO_STUDIO`（`config.ts`）に置く** — マジックナンバーを JSX に直書きしない
@@ -212,3 +220,7 @@ Photo Booth の Head **正の X ≒ 顎上げ**、**負の X ≒ 顎引き**。
 | ロコモーション（Walk/Jump/Shoot/Sit/**Fishing**） | `src/avatar/VRMLocomotion.ts` |
 | 腕規約メモ | `memory-bank/meebitVrmArms.md` |
 | Shore Fishing | `memory-bank/shoreFishing.md` |
+
+## 段差の陰（`src/photoStudio/contactShade.ts`）
+
+鼻・つばなどの出っ張りのきわを少し暗くする（GIF ジェネレーターと共用）。`scene.onBeforeRender` で描画の直前に奥行きを描くので、プレビュー・写真・来場証明書のどれにも効く。撮影側での対応は不要。
