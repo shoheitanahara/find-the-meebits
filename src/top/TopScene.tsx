@@ -124,6 +124,7 @@ import {
   tickNpcSocial,
 } from './npcSocial'
 import { applySocialChat, applySocialWave, relaxSocialGesture } from './npcSocialGestures'
+import { useNpcAvoidPlayer } from '../npc/useNpcAvoidPlayer'
 import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../npc/npcAvoidance'
 
 const MOVE_SPEED = 7
@@ -1683,6 +1684,7 @@ function TopNpcCrowd({
 
 /** 来場者どうしの交流（立ち話・手を振り合う・いっしょに走る）の組み合わせを進める */
 function ParkNpcSocialSystem({ zoneId }: { zoneId: ParkZoneId }) {
+  useNpcAvoidPlayer(parkPlayerWorld)
   useEffect(() => {
     resetNpcSocial()
     return () => resetNpcSocial()

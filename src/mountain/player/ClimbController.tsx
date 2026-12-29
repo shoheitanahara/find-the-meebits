@@ -6,6 +6,7 @@ import { useKeyboardControls } from '../../avatar/useKeyboardControls'
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { PLAYER_AVOID_ID, removeNpcPosition, reportNpcPosition } from '../../npc/npcAvoidance'
 import { usePlayerStore } from '../../stores/playerStore'
 import { playSfx } from '../../ui/sfx'
 import { MOUNTAIN, getMountainRuntime } from '../config'
@@ -79,6 +80,8 @@ export function ClimbController({ enabled }: { enabled: boolean }) {
     }
   }, [enabled, terrainVersion])
 
+  useEffect(() => () => removeNpcPosition(PLAYER_AVOID_ID), [])
+
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05)
     localTimeRef.current += dt
@@ -87,6 +90,8 @@ export function ClimbController({ enabled }: { enabled: boolean }) {
     if (!enabled) return
 
     const body = bodyRef.current
+    // 登山道の NPC がプレイヤーをよけられるように
+    reportNpcPosition(PLAYER_AVOID_ID, body.x, body.z)
 
     // ---- 崖から落ちた：カメラはその場に残して落ちていく姿を見せ、暗転してスタートへ ----
     if (fallTimeRef.current !== null) {

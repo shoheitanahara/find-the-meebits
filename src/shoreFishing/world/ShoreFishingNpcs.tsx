@@ -8,7 +8,9 @@ import {
 } from '../../avatar/VRMLocomotion'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { useVRMModel } from '../../avatar/useVRMModel'
+import { useNpcAvoidPlayer } from '../../npc/useNpcAvoidPlayer'
 import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
+import { shorePlayerWorld } from '../playerWorld'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { getDailyParkLineup } from '../../top/dailyFeatured'
 import { canStandOnIsland, distToWater, getIslandTiles } from '../islandTiles'
@@ -302,6 +304,7 @@ function ShoreFishingNpc({ spawn, index }: { spawn: NpcSpawn; index: number }) {
  * 島を歩く釣り人 NPC。対岸の岸辺へ歩き、そこで釣る仕草を繰り返す。
  */
 export function ShoreFishingNpcs() {
+  useNpcAvoidPlayer(shorePlayerWorld)
   const [meebitIds, setMeebitIds] = useState<number[]>([])
 
   useEffect(() => {

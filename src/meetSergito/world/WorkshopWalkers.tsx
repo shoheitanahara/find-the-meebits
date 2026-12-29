@@ -7,7 +7,9 @@ import { useVRMModel } from '../../avatar/useVRMModel'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
 import { distanceToSergito, isWorkshopPositionWalkable, isWorkshopWalkerPositionWalkable } from '../collisions'
 import { MEET_SERGITO } from '../config'
+import { useNpcAvoidPlayer } from '../../npc/useNpcAvoidPlayer'
 import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
+import { meetSergitoPlayerWorld } from '../playerWorld'
 import {
   endNpcSocial,
   getNpcSocial,
@@ -291,6 +293,7 @@ function WorkshopWalker({ spawn, index }: { spawn: WalkerSpawn; index: number })
 
 /** 棚に並ぶフィギュアと同じ ID から 4 体が部屋を歩き回り、たまに 2 人で立ち話をする（動きだけ） */
 export function WorkshopWalkers() {
+  useNpcAvoidPlayer(meetSergitoPlayerWorld)
   const meebitIds = useMemo(() => getWorkshopWalkerMeebitIds(), [])
   const spawns = useMemo(() => createWalkerSpawns(meebitIds), [meebitIds])
 

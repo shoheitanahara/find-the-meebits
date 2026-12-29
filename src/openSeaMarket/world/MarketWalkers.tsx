@@ -7,6 +7,7 @@ import { useVRMModel } from '../../avatar/useVRMModel'
 import { NpcCarryProps, WALKER_CARRY_RATES, useNpcCarry } from '../../top/treats/npcCarry'
 import { useDialogueStore } from '../../dialogue/dialogueStore'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { useNpcAvoidPlayer } from '../../npc/useNpcAvoidPlayer'
 import { hasNpcSpace, removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
 import {
   findMarketWalkerClearYaw,
@@ -385,6 +386,7 @@ function MarketWalker({
 }
 
 export function MarketWalkers() {
+  useNpcAvoidPlayer(openSeaMarketPlayerWorld)
   const walkerIds = useOpenSeaMarketStore((s) => s.sessionWalkerIds)
   const spawns = useMemo(() => createWalkerSpawns(walkerIds), [walkerIds])
 

@@ -5,7 +5,9 @@ import { applyVRMLocomotion, getNpcWalkPhaseOffset } from '../../avatar/VRMLocom
 import { useVRMModel } from '../../avatar/useVRMModel'
 import { MeebitSilhouette } from '../../avatar/MeebitSilhouette'
 import { VRM_WORLD_SCALE } from '../../game/gameConfig'
+import { useNpcAvoidPlayer } from '../../npc/useNpcAvoidPlayer'
 import { removeNpcPosition, reportNpcPosition, stepAvoidingNpcs } from '../../npc/npcAvoidance'
+import { clubPlayerWorld } from '../playerWorld'
 import { isNpcInView, setNpcRendered, updateNpcView } from '../../npc/npcView'
 import {
   endNpcSocial,
@@ -54,6 +56,7 @@ function pickDanceYaw(x: number, z: number) {
 
 /** 踊る → 少し歩いて場所を変える、を繰り返す。ときどき近くの人と立ち話をする */
 export function ClubAudience() {
+  useNpcAvoidPlayer(clubPlayerWorld)
   const audienceIds = useClubStore((state) => state.audienceIds)
   const phase = useClubStore((state) => state.phase)
 
