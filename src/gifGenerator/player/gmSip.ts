@@ -18,6 +18,14 @@ const SIP = {
   tilt: 0.5,
   /** 脇の開き（ひじを、下に対してどれだけ外へ張るか）。飲む前から同じだけ開いておく */
   elbowOut: 0.7,
+  /**
+   * 構える位置を手前へ出す量と、口へ運ぶ途中でさらに前へふくらむ量（m）。
+   * 大きなあごひげは胸の上まで前に出ているので、まっすぐ運ぶとマグが埋まる。どの Meebit も同じ動きにする
+   */
+  restForward: 0.08,
+  arcForward: 0.05,
+  /** 飲むときの顎上げ（rad）。motions.ts の gm の headX の最大と同じ */
+  chinUp: 0.14,
 }
 /** マグの底からふちまでの高さと、ふちの半径（StudioGmMug の形） */
 const RIM = { height: 0.116 * PHOTO_STUDIO.gmMug.scale, radius: 0.057 * PHOTO_STUDIO.gmMug.scale }
@@ -63,17 +71,49 @@ const swing = new Quaternion()
 const boneWorld = new Quaternion()
 const parentWorld = new Quaternion()
 
-/** 口の位置（頭の骨の座標）。直立させた状態で 1 回だけ測る */
+/**
+ * 口の位置（頭の骨の座標）。直立させた状態で呼び、顎を上げて 1 回だけ測る。
+ * あごひげが口より前に出ていれば、傾けたマグの胴がひげに触れるところまで手前にする
+ */
 export function measureMouth(vrm: VRM, root: Object3D) {
   const head = vrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Head)
   if (!head) return null
-  root.updateWorldMatrix(true, true)
+  // 顎を上げると、あごひげの下の端が前へ出る
+  head.rotation.x = SIP.chinUp
+  vrm.update(0)
+  root.updateWorldMatrix(true, false)
+  root.updateMatrixWorld(true)
   const forward = new Vector3(0, 0, 1).transformDirection(root.matrixWorld)
-  const mouth = head.getWorldPosition(new Vector3()).addScaledVector(Y, SIP.mouthHeight)
-  const start = mouth.clone().addScaledVector(forward, 1)
-  const hit = new Raycaster(start, forward.clone().negate()).intersectObject(vrm.scene, true)[0]
-  mouth.addScaledVector(forward, (hit ? 1 - hit.distance : 0.2) + SIP.gap)
-  return head.worldToLocal(mouth)
+  const mouth = head.getWorldPosition(new Vector3()).add(new Vector3(0, SIP.mouthHeight, 0).applyQuaternion(head.getWorldQuaternion(boneWorld)))
+  const right = new Vector3().crossVectors(Y, forward)
+  const back = forward.clone().negate()
+  const raycaster = new Raycaster()
+  /** 首の骨の真上から見た、顔の表面の出っ張り */
+  const surface = (x: number, y: number) => {
+    raycaster.set(mouth.clone().addScaledVector(right, x).addScaledVector(Y, y).addScaledVector(forward, 1), back)
+    const hit = raycaster.intersectObject(vrm.scene, true)[0]
+    return hit ? 1 - hit.distance : null
+  }
+
+  let depth = surface(0, 0) ?? 0.2
+  tilt.setFromAxisAngle(X, -SIP.tilt)
+  rim.set(0, RIM.height, -RIM.radius).applyQuaternion(tilt)
+  for (const down of [0, 0.25, 0.5, 0.75, 1]) {
+    for (const side of [-0.8, 0, 0.8]) {
+      // ふちの奥側を基準にした、胴の奥側の点
+      const point = new Vector3(side, 0, -Math.sqrt(1 - side * side)).multiplyScalar(RIM.radius)
+      point.y = RIM.height * (1 - down)
+      point.applyQuaternion(tilt).sub(rim)
+      const face = surface(point.x, point.y)
+      if (face !== null) depth = Math.max(depth, face - point.z)
+    }
+  }
+  mouth.addScaledVector(forward, depth + SIP.gap)
+  const local = head.worldToLocal(mouth)
+  head.rotation.x = 0
+  vrm.update(0)
+  root.updateMatrixWorld(true)
+  return local
 }
 
 /** 骨を、今の from 向きが to 向きになるだけ回す（余計なねじりは入れない） */
@@ -140,6 +180,7 @@ export function placeGmMug(
   restPosition.copy(mug.position)
   wrist.getWorldPosition(hand)
   grip.copy(restPosition).sub(root.worldToLocal(hand))
+  restPosition.z += SIP.restForward
 
   // 文字を正面に向けたまま、まっすぐ奥へ傾ける
   tilt.setFromAxisAngle(X, -SIP.tilt * sip)
@@ -150,6 +191,7 @@ export function placeGmMug(
   rim.set(0, RIM.height, -RIM.radius).applyQuaternion(tilt)
   root.worldToLocal(head.localToWorld(mouthTarget.copy(mouth))).sub(rim)
   mug.position.lerpVectors(restPosition, mouthTarget, sip)
+  mug.position.z += Math.sin(Math.PI * sip) * SIP.arcForward
 
   if (isShortArm) {
     handTarget.copy(SHORT_ARM.handle).applyQuaternion(mug.quaternion).add(mug.position)
