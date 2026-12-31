@@ -12,7 +12,7 @@ import { getMotion, getMotionPreset, GIF_MOTIONS } from '../motion/motions'
 import { isSameYaw, resetGifFraming, resetGifRotation, useGifStore } from '../store'
 
 const LABEL = 'text-[0.6rem] font-bold uppercase tracking-[0.2em] text-white/50'
-const MOTION_GROUPS = ['meebin', 'daily', 'action', 'dance'] as const
+const MOTION_GROUPS = ['season', 'meebin', 'daily', 'action', 'dance'] as const
 const CAPTION_STYLES: CaptionStyle[] = ['pop', 'backdrop', 'pixel', 'text']
 const CAPTION_POSITIONS: CaptionPosition[] = ['top', 'bottom']
 
@@ -167,6 +167,22 @@ export function GifControls({ ready }: { ready: boolean }) {
                     background={variant.swatch}
                     active={studio.gmMugColorId === variant.id}
                     onClick={() => studio.setGmMugColorId(variant.id)}
+                  />
+                ))}
+              </div>
+            </Section>
+          ) : null}
+
+          {gif.motionId === 'newYear' ? (
+            <Section label={t.yearColor}>
+              <div className="flex gap-1.5">
+                {GIF_GENERATOR.yearColors.map(({ id, color, label }) => (
+                  <Swatch
+                    key={id}
+                    label={label[locale]}
+                    background={color}
+                    active={gif.yearColor === color}
+                    onClick={() => set({ yearColor: color })}
                   />
                 ))}
               </div>

@@ -73,7 +73,7 @@ export const PHOTO_STUDIO = {
     zoomMax: 4,
     /** カメラと注視点を一緒に上下する量（m）。0 = 全身と同じ高さ */
     heightMin: -0.6,
-    heightMax: 0.75,
+    heightMax: 0.9,
   },
 
   /**

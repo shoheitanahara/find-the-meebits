@@ -13,6 +13,7 @@ import { GIF_GENERATOR } from './config'
 import { loadCaptionFont } from './caption/dotText'
 import { drawCaption } from './caption/drawCaption'
 import { gifUi } from './i18n'
+import { getMotionPreset } from './motion/motions'
 import { GifPlayer } from './player/GifPlayer'
 import { resetGifFraming, resetGifRotation, useGifStore } from './store'
 import { GifControls } from './ui/GifControls'
@@ -54,7 +55,7 @@ export function GifGeneratorApp() {
 
   useEffect(() => {
     // Photo Booth の撮影画面と同じ状態にして、照明・カメラ・回転ドラッグを共用する
-    const { framingId, customZoom, customHeight, enterStudio, exitToIdle } = usePhotoStudioStore.getState()
+    const { framingId, customZoom, customHeight, backgroundId, enterStudio, exitToIdle } = usePhotoStudioStore.getState()
     enterStudio(clampMeebitId(usePlayerStore.getState().meebitNumber))
     resetGifFraming()
     resetGifRotation()
@@ -62,6 +63,9 @@ export function GifGeneratorApp() {
       exitToIdle()
       // Photo Booth で選んでいた構図を変えたままにしない
       usePhotoStudioStore.setState({ framingId, customZoom, customHeight })
+      // 動きに合わせて自動で入った背景も戻す（自分で選んだ背景は残す）
+      const preset = getMotionPreset(useGifStore.getState().motionId).background
+      if (usePhotoStudioStore.getState().backgroundId === preset) usePhotoStudioStore.setState({ backgroundId })
     }
   }, [])
 

@@ -13,7 +13,13 @@ import { usePhotoStudioStore } from '../../photoStudio/store'
 import { StudioGmMug } from '../../photoStudio/world/StudioGmMug'
 import type { LoadingStatus } from '../../types/game'
 import { isFlatCaption } from '../caption/drawCaption'
-import { measureHeadTop, placeBackdropCaption, placeHeadCaption } from '../caption/placeCaption'
+import {
+  measureHeadTop,
+  placeBackdropCaption,
+  placeHeadCaption,
+  placeHeadlineCaption,
+  SINGLE_LINE_LENGTH,
+} from '../caption/placeCaption'
 import { loadCaptionFont } from '../caption/dotText'
 import { createVoxelText, type VoxelText } from '../caption/voxelText'
 import { GIF_GENERATOR, getFrameCount } from '../config'
@@ -21,7 +27,9 @@ import { setGifStage } from '../export/exportGif'
 import { createMotionBody } from '../motion/motionPose'
 import { applyMotion, getCaptionScale, getMotion, gmSip } from '../motion/motions'
 import { useGifStore } from '../store'
+import { getNewYear } from '../motion/newYear'
 import { measureMouth, placeGmMug } from './gmSip'
+import { createNewYearStage, type NewYearStage } from './newYearStage'
 
 /**
  * 静止画と違い、回る・振り向く途中で面がライトを正反射すると、一瞬だけ白く光って見える。
@@ -44,19 +52,48 @@ function removeGloss(root: Object3D) {
 function useVoxelText() {
   const caption = useGifStore((state) => state.caption)
   const enabled = useGifStore((state) => !isFlatCaption(state.captionStyle))
+  /** 下に大きな数字が入る動きでは、折り返さずに細い 1 行にする */
+  const wrap = useGifStore((state) => state.motionId !== 'newYear') || caption.length > SINGLE_LINE_LENGTH
   const [text, setText] = useState<VoxelText | null>(null)
 
   useEffect(() => {
     let active = true
-    if (enabled) void loadCaptionFont(caption).then(() => active && setText(createVoxelText(caption)))
+    if (enabled) void loadCaptionFont(caption).then(() => active && setText(createVoxelText(caption, wrap)))
     else setText(null)
     return () => {
       active = false
     }
-  }, [caption, enabled])
+  }, [caption, enabled, wrap])
 
   useEffect(() => () => text?.geometry.dispose(), [text])
   return text
+}
+
+/** 「Happy New Year」の数字と花火。ほかの動きでは作らない */
+function useNewYearStage() {
+  const enabled = useGifStore((state) => state.motionId === 'newYear')
+  const yearColor = useGifStore((state) => state.yearColor)
+  const background = usePhotoStudioStore((state) => getBackground(state.backgroundId).color)
+  const [stage, setStage] = useState<NewYearStage | null>(null)
+
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    let created: NewYearStage | null = null
+    void loadCaptionFont('0123456789').then(() => {
+      if (!active) return
+      created = createNewYearStage(getNewYear())
+      setStage(created)
+    })
+    return () => {
+      active = false
+      setStage(null)
+      created?.dispose()
+    }
+  }, [enabled])
+
+  useLayoutEffect(() => stage?.setColors(yearColor, background), [stage, yearColor, background])
+  return stage
 }
 
 export function GifPlayer({ onStatus }: { onStatus: (status: LoadingStatus) => void }) {
@@ -79,6 +116,7 @@ export function GifPlayer({ onStatus }: { onStatus: (status: LoadingStatus) => v
   const captionColor = useGifStore((state) => state.captionColor)
   const isBackdrop = useGifStore((state) => state.captionStyle === 'backdrop')
   const text = useVoxelText()
+  const newYearStage = useNewYearStage()
   const attachContactShade = useContactShade()
   const { vrmRef, vrmScene, status } = useVRMModel(meebitNumber, true, 0, true, true)
 
@@ -102,12 +140,19 @@ export function GifPlayer({ onStatus }: { onStatus: (status: LoadingStatus) => v
 
       if (!(camera instanceof PerspectiveCamera)) return
       const caption = captionRef.current
-      if (!caption || !text) return
       const scale = getCaptionScale(id, t)
-      if (isBackdrop) placeBackdropCaption(caption, text, camera, Math.hypot(camera.position.x, camera.position.z), scale)
+      const bodyDistance = Math.hypot(camera.position.x, camera.position.z)
+      if (id === 'newYear') {
+        const captionBottom =
+          caption && text && isBackdrop ? placeHeadlineCaption(caption, text, camera, bodyDistance, scale) : 0
+        newYearStage?.update(t, camera, bodyDistance, captionBottom)
+        if (isBackdrop) return
+      }
+      if (!caption || !text) return
+      if (isBackdrop) placeBackdropCaption(caption, text, camera, bodyDistance, scale)
       else placeHeadCaption(caption, text, vrm, camera, headTopRef.current, scale)
     },
-    [vrmRef, camera, text, isBackdrop],
+    [vrmRef, camera, text, isBackdrop, newYearStage],
   )
 
   // 測り終わる前のコマを出さないよう、描画より先に済ませる
@@ -173,6 +218,7 @@ export function GifPlayer({ onStatus }: { onStatus: (status: LoadingStatus) => v
           </group>
         ) : null}
       </group>
+      {newYearStage ? <primitive object={newYearStage.root} /> : null}
       {text ? (
         <mesh ref={captionRef} geometry={text.geometry} visible={false}>
           {/* 選んだ色をそのまま見せつつ、側面だけ少し暗くして厚みを出す */}

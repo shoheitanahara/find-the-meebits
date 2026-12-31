@@ -3,6 +3,7 @@ import { GIF_GENERATOR } from '../config'
 import type { VRM } from '@pixiv/three-vrm'
 import { applyVRMLocomotion } from '../../avatar/VRMLocomotion'
 import { applyClubMove, CLUB_MOVE_LOOP_SECONDS, type ClubMoveId } from '../../hiphopClub/show/clubDance'
+import { PHOTO_STUDIO, type PhotoStudioBackgroundId } from '../../photoStudio/config'
 import { resetCustomPoseBones } from '../../photoStudio/customPose/customPoseModel'
 import { arc, keys, TAU, wrap01 } from './curves'
 import {
@@ -23,6 +24,7 @@ import {
   yooo,
   yoooCaption,
 } from './meebinMotions'
+import { NEW_YEAR_SECONDS, newYear, newYearCaption } from './newYear'
 import { applyMotionPose, createMotionPose, type MotionBody, type PoseFn } from './motionPose'
 
 /**
@@ -379,7 +381,7 @@ function applyParkWalk(vrm: VRM, t: number, isRunning: boolean) {
 
 type MotionDef = {
   id: string
-  group: 'meebin' | 'daily' | 'action' | 'dance'
+  group: 'season' | 'meebin' | 'daily' | 'action' | 'dance'
   label: { en: string; ja: string }
   /** 等速のときの 1 ループの秒数 */
   seconds: number
@@ -397,6 +399,8 @@ type MotionDef = {
   presetCaptionPosition?: CaptionPosition
   /** この動きを選んだときの構図。省略すると defaultStage */
   presetStage?: GifStagePreset
+  /** この動きを選んだときの背景。省略すると Photo Booth の最初の背景 */
+  presetBackground?: PhotoStudioBackgroundId
 }
 
 export type GifStagePreset = { zoom: number; height: number; yaw: number }
@@ -517,6 +521,18 @@ export const GIF_MOTIONS = [
     presetCaption: 'WELCOME',
     presetCaptionStyle: 'backdrop',
   },
+  {
+    id: 'newYear',
+    group: 'season',
+    label: { en: 'Happy New Year', ja: 'Happy New Year' },
+    seconds: NEW_YEAR_SECONDS,
+    apply: fromPose(newYear),
+    caption: newYearCaption,
+    presetCaption: 'HAPPY NEW YEAR',
+    presetCaptionStyle: 'backdrop',
+    presetStage: GIF_GENERATOR.newYearStage,
+    presetBackground: 'navy',
+  },
   { id: 'wave', group: 'daily', label: { en: 'Wave', ja: '手を振る' }, presetCaption: 'HI!', seconds: 1.4, apply: fromPose(wave), caption: pulse(2) },
   { id: 'gm', group: 'daily', label: { en: 'GM', ja: 'GM' }, presetCaption: 'GM', presetCaptionStyle: 'backdrop', seconds: 3.2, apply: fromPose(gm) },
   { id: 'idle', group: 'daily', label: { en: 'Idle', ja: '立ち' }, presetCaption: 'HMM...', seconds: 4, apply: fromPose(idle) },
@@ -577,6 +593,7 @@ export function getMotionPreset(id: GifMotionId) {
     captionStyle: motion.presetCaptionStyle ?? 'pop',
     captionPosition: motion.presetCaptionPosition ?? 'top',
     stage: motion.presetStage ?? GIF_GENERATOR.defaultStage,
+    background: motion.presetBackground ?? PHOTO_STUDIO.backgrounds[0].id,
   }
 }
 

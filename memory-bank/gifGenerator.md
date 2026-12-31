@@ -1,6 +1,6 @@
 # GIF Generator — `/gif-generator` `/jp/gif-generator`
 
-最終更新: 2026-12-29
+最終更新: 2027-01-01
 
 meebits-runway の GIF 生成を作り直したもの。専用の建物はなく、Photo Booth の入口の 2 択（写真・来場証明書 / GIF）から入る。URL 直接でも開く。Meebit ID は `playerStore` で引き継ぎ、「パークへ戻る」は Photo Booth（`pfp`）の前に戻る。
 正本: `src/gifGenerator/`
@@ -28,6 +28,14 @@ meebits-runway の GIF 生成を作り直したもの。専用の建物はなく
 - 脇は飲む前から開いておく（`SIP.elbowOut`）。閉じた腕から始めると、途中でひじが外へ出て不自然に見える
 - 女の子の体（#375 など）は、骨の長さは同じでも見える腕が約 15cm 短い（手首の骨の手前で終わる）。骨で合わせると手が取っ手から離れるので、見える手を取っ手に合わせる（`gmSip.ts` の `SHORT_ARM`）。
 - マグの位置・傾き・文字は体に対して固定。カメラの角度や回転には連動させない（2026-12-29 ユーザー指定）。最初の構図で文字が正面に見える
+
+## Happy New Year（`motion/newYear.ts`・`player/newYearStage.ts`）
+
+- 古い年の数字が転がって新しい年になり、同時に跳ぶ。動き・文字・数字・花火は `newYear.ts` の時間割を共有する
+- 年は `getNewYear()`（7 月からは翌年）。変わる桁だけが転がる
+- 最初のコマは「おめでとう」の場面（`FIRST_FRAME`）。動かない表示でも新年だと分かるように
+- 文字は `backdrop` のとき、数字の上の細い 1 行になる（`placeHeadlineCaption`）。背景は、まだ選んでいなければ `navy` が入る
+- 顔を大きく見せる（胸から上）。頭が数字を隠さないよう、構図は `newYearStage`、跳ぶ高さは低め。動物は出さない（2027-01-01 ユーザー指定）
 
 ## 段差の陰
 

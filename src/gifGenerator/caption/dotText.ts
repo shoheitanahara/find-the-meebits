@@ -67,8 +67,8 @@ export type DotText = {
   height: number
 }
 
-/** 文字をドットに分解する。立体文字と平らな文字で共用 */
-export function traceDots(text: string): DotText | null {
+/** 文字をドットに分解する。立体文字と平らな文字で共用。wrap = 長いときに 2 行へ折り返す */
+export function traceDots(text: string, wrap = true): DotText | null {
   if (!text.trim()) return null
   const font = fontFor(text)
   const canvas = document.createElement('canvas')
@@ -79,7 +79,8 @@ export function traceDots(text: string): DotText | null {
   const dot = font.size / font.dots
   const runs: DotRun[] = []
 
-  wrapLines(text).forEach((line, lineIndex) => {
+  const lines = wrap ? wrapLines(text) : [text.trim()]
+  lines.forEach((line, lineIndex) => {
     ctx.font = cssFont
     const columns = Math.ceil(ctx.measureText(line).width / PIXELS_PER_DOT) + 1
     // はみ出す字のために上下 2 ドットずつ余白をとる

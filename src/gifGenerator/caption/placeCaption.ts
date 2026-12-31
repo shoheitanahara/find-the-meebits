@@ -104,6 +104,31 @@ export function placeHeadCaption(
   mesh.scale.setScalar(line)
 }
 
+/** 下に大きな数字が入るときの、上の細い 1 行。長い文字は 2 行になる（SINGLE_LINE_LENGTH） */
+const HEADLINE = { width: 0.88, maxLine: 0.085, topMargin: 0.055 }
+export const SINGLE_LINE_LENGTH = 16
+
+/** 画面の上に固定の、細い文字。scale = 0 で隠れる。文字が占める下端（画面の高さに対する割合）を返す */
+export function placeHeadlineCaption(
+  mesh: Mesh,
+  text: VoxelText,
+  camera: PerspectiveCamera,
+  bodyDistance: number,
+  scale: number,
+) {
+  camera.updateMatrixWorld()
+  const distance = bodyDistance + BACKDROP.distance
+  const viewHeight = 2 * distance * Math.tan(MathUtils.degToRad(camera.fov) / 2)
+  const line = Math.min(HEADLINE.maxLine, HEADLINE.width / text.width)
+  const height = line * text.height
+  mesh.visible = scale > 0.02
+  place.set(0, viewHeight * (0.5 - HEADLINE.topMargin - height / 2), -distance)
+  mesh.position.copy(place).applyMatrix4(camera.matrixWorld)
+  mesh.quaternion.copy(camera.quaternion)
+  mesh.scale.setScalar(Math.max(0.001, line * viewHeight * scale))
+  return HEADLINE.topMargin + height
+}
+
 /** Meebit のうしろに置く大きな文字。画面に固定で、動きに合わせてわずかにはずむ */
 export function placeBackdropCaption(
   mesh: Mesh,

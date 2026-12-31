@@ -16,6 +16,8 @@ type GifGeneratorState = {
   captionStyle: CaptionStyle
   captionColor: string
   captionPosition: CaptionPosition
+  /** 「Happy New Year」の数字の色 */
+  yearColor: string
   /** null = 書き出し中でない / 0..1 = 進み具合 */
   progress: number | null
   failed: boolean
@@ -35,6 +37,7 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
   captionStyle: getMotionPreset(GIF_MOTIONS[0].id).captionStyle,
   captionColor: GIF_GENERATOR.captionColors[0].color,
   captionPosition: getMotionPreset(GIF_MOTIONS[0].id).captionPosition,
+  yearColor: GIF_GENERATOR.yearColors[0].color,
   progress: null,
   failed: false,
   result: null,
@@ -43,7 +46,7 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
     const { motionId: previousId, caption, captionStyle, captionPosition } = get()
     const previous = getMotionPreset(previousId)
     const next = getMotionPreset(motionId)
-    const { customZoom, customHeight, rotYaw } = usePhotoStudioStore.getState()
+    const { customZoom, customHeight, rotYaw, backgroundId } = usePhotoStudioStore.getState()
     const isPresetFraming = customZoom === previous.stage.zoom && customHeight === previous.stage.height
     const isPresetYaw = isSameYaw(rotYaw, previous.stage.yaw)
     set({
@@ -54,6 +57,7 @@ export const useGifStore = create<GifGeneratorState>((set, get) => ({
     })
     if (isPresetFraming) resetGifFraming()
     if (isPresetYaw) resetGifRotation()
+    if (backgroundId === previous.background) usePhotoStudioStore.setState({ backgroundId: next.background })
   },
   setResult: (result) => {
     const previous = get().result

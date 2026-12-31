@@ -28,6 +28,15 @@ export const GIF_GENERATOR = {
    * yaw は、-0.3 で真正面に見える（カメラが斜めにあるため）。大きいほど画面の右を向く
    */
   defaultStage: { zoom: 1.95, height: 0.6, yaw: -0.3 },
+  /** Happy New Year: 上に文字と数字、その下に胸から上の Meebit */
+  newYearStage: { zoom: 1.9, height: 0.84, yaw: -0.3 },
+  /** 「Happy New Year」の数字の色。先頭が最初の値 */
+  yearColors: [
+    { id: 'gold', color: '#ffcf5c', label: { en: 'Gold', ja: '金' } },
+    { id: 'white', color: '#ffffff', label: { en: 'White', ja: '白' } },
+    { id: 'red', color: '#e8443c', label: { en: 'Red', ja: '赤' } },
+    { id: 'black', color: '#15161c', label: { en: 'Black', ja: '黒' } },
+  ],
   /** 歩く・走る: 足の動きが見えるよう、全身・ななめ向き。文字は足元に置く */
   walkStage: { zoom: 1, height: 0, yaw: 0.32 },
   /** バク宙の回転の中心（足元からの高さ, m） */

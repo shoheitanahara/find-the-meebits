@@ -64,6 +64,7 @@ export async function exportGif() {
   useGifStore.setState({ progress: 0, failed: false })
   // 立体文字のフォントが届くのも待つ（届くと GifPlayer が文字を作り直す）
   await loadCaptionFont(caption.text)
+  if (motionId === 'newYear') await loadCaptionFont('0123456789')
   await nextFrame()
   await nextFrame()
 

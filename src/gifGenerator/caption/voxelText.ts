@@ -13,8 +13,8 @@ export type VoxelText = {
 }
 
 /** 文字を立体のブロックにする。原点は文字の中心、正面は +Z */
-export function createVoxelText(text: string): VoxelText | null {
-  const dots = traceDots(text)
+export function createVoxelText(text: string, wrap = true): VoxelText | null {
+  const dots = traceDots(text, wrap)
   if (!dots) return null
   const { runs, swell, width, height } = dots
   const boxes = runs.map(({ left, right, top, bottom }) =>
