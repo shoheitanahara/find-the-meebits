@@ -1,7 +1,7 @@
 /**
  * Jungle の動物たち。柵はなく、エリア全体のランダムな場所に現れて「止まる → 歩く → 止まる」で自由に歩き回る。
  * - 木・街灯・門などパークの障害物は避ける（当たりそうなら別の行き先を選ぶ）
- * - 他の動物が前にいたら立ち止まる
+ * - 他の動物や来場者が前にいたら立ち止まる。来場者も動物をよけて歩く（npcAvoidance に体の位置を知らせる）
  * - 胴体は VoxelModelMesh（1体あたり1ドローコール）、脚は腰を支点に前後へ振る
  * - プレイヤーが近づくと、いちばん近い1頭が立ち止まってプレイヤーのほうを向く（なでるボタンが出る）
  * - なでると、プレイヤーが頭の前へ歩み寄ってなでる。動物はじっとして、ほんの少しだけ頭を寄せる
@@ -12,6 +12,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import type { Group } from 'three'
 import { useDialogueStore } from '../../dialogue/dialogueStore'
 import { useNpcStore } from '../../stores/npcStore'
+import {
+  forEachPerson,
+  PLAYER_AVOID_ID,
+  removeNpcPosition,
+  reportAvoidCircle,
+} from '../../npc/npcAvoidance'
 import { parkPlayerWorld } from '../parkPlayerWorld'
 import { collidesWithParkObstacles } from '../topCollisions'
 import { useTopStore } from '../topStore'
@@ -50,7 +56,14 @@ const ATTEND_TURN_RATE = 3.2
 /** なでられたとき、手に合わせて頭を寄せる傾き（rad） */
 const PET_NOD = 0.03
 
-/** 種類ごとの体の半径（障害物・他の動物との間隔） */
+/** 人の体の半径（肩幅＋少しの余白）。人の側はこれより広めに動物をよける */
+const PERSON_BODY_RADIUS = 0.42
+/** 動物どうしの間隔 */
+const ANIMAL_GAP = 0.1
+/** 現れてすぐのあいだは、来場者と重なっていたら場所を選び直す（秒） */
+const SETTLE_SECONDS = 0.5
+
+/** 種類ごとの体の半径（障害物との間隔・なでられる距離） */
 const BODY_RADIUS: Record<AnimalSpecies, number> = {
   pig: 0.45,
   cow: 0.75,
@@ -67,11 +80,15 @@ type AnimalSpawn = {
   yaw: number
 }
 
+type BodyCircle = { z: number; radius: number }
+
 type AnimalState = {
   x: number
   z: number
   yaw: number
   radius: number
+  /** 人や他の動物と重ならないための、体の形 */
+  circles: BodyCircle[]
   /** attend = プレイヤーのほうを向いて待つ / pet = なでられて反応中 */
   mode: 'idle' | 'walk' | 'attend' | 'pet'
   timer: number
@@ -169,11 +186,12 @@ export function JungleAnimals() {
     [spawns],
   )
   const states = useRef<AnimalState[]>(
-    spawns.map((spawn) => ({
+    spawns.map((spawn, index) => ({
       x: spawn.x,
       z: spawn.z,
       yaw: spawn.yaw,
       radius: BODY_RADIUS[spawn.species],
+      circles: buildBodyCircles(models[index]),
       mode: 'idle',
       // 最初は全員ばらばらのタイミングで歩き出す
       timer: randomIn(0.3, 4),
@@ -188,6 +206,17 @@ export function JungleAnimals() {
   const bodyRefs = useRef<Array<Group | null>>([])
   const legRefs = useRef<Array<Array<Group | null>>>(spawns.map(() => []))
 
+  const settleTime = useRef(0)
+
+  useEffect(() => {
+    const all = states.current
+    return () => {
+      all.forEach((state, index) =>
+        state.circles.forEach((_, i) => removeNpcPosition(animalAvoidId(index, i))),
+      )
+    }
+  }, [])
+
   // エリアを出たらボタンを消し、なでている途中なら終える
   useEffect(() => {
     return () => {
@@ -200,6 +229,10 @@ export function JungleAnimals() {
     // タブ復帰時などの大きな dt でワープしないように
     const delta = Math.min(rawDelta, 0.1)
     const all = states.current
+    if (settleTime.current < SETTLE_SECONDS) {
+      settleTime.current += delta
+      settleAwayFromPeople(all)
+    }
     const targetIndex = findPetTarget(all)
     updatePetTarget(targetIndex, all, spawns)
 
@@ -219,7 +252,7 @@ export function JungleAnimals() {
       if (state.mode === 'pet') {
         updatePetted(state, delta, index === targetIndex)
       } else if (index === targetIndex) {
-        updateAttending(state, delta)
+        updateAttending(state, delta, all)
       } else {
         if (state.mode === 'attend') {
           // プレイヤーが離れたら、少し待ってからまた歩き出す
@@ -227,6 +260,16 @@ export function JungleAnimals() {
           state.timer = randomIn(0.6, 2)
         }
         updateAnimal(state, models[index], delta, all)
+      }
+
+      for (let i = 0; i < state.circles.length; i += 1) {
+        const circle = state.circles[i]
+        reportAvoidCircle(
+          animalAvoidId(index, i),
+          state.x + Math.sin(state.yaw) * circle.z,
+          state.z + Math.cos(state.yaw) * circle.z,
+          circle.radius,
+        )
       }
 
       const root = rootRefs.current[index]
@@ -351,10 +394,33 @@ function yawToPlayer(state: AnimalState) {
 }
 
 /** 近くにプレイヤーがいる: 立ち止まって、そちらを向いて待つ */
-function updateAttending(state: AnimalState, delta: number) {
+function updateAttending(state: AnimalState, delta: number, all: AnimalState[]) {
   state.mode = 'attend'
   state.gait = Math.max(0, state.gait - delta * 5)
+  const previousYaw = state.yaw
+  const before = bodyOverlap(state, state.x, state.z, previousYaw, all, PLAYER_AVOID_ID)
   turnToward(state, yawToPlayer(state), ATTEND_TURN_RATE, delta)
+  // 横にいる来場者へ頭やお尻がぶつかるなら、そこまでで止める
+  if (before <= 0 && bodyOverlap(state, state.x, state.z, state.yaw, all, PLAYER_AVOID_ID) > 0) {
+    state.yaw = previousYaw
+  }
+}
+
+/** 現れた直後に来場者や他の動物と重なっていたら、空いている場所へ移す */
+function settleAwayFromPeople(all: AnimalState[]) {
+  for (const state of all) {
+    if (bodyOverlap(state, state.x, state.z, state.yaw, all) <= 0) continue
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      const point = randomRoamPoint()
+      if (Math.hypot(point.x - ENTRY_CLEAR.x, point.z - ENTRY_CLEAR.z) < ENTRY_CLEAR.radius) continue
+      if (!isFree(point.x, point.z, state.radius)) continue
+      if (bodyOverlap(state, point.x, point.z, state.yaw, all) > 0) continue
+      state.x = point.x
+      state.z = point.z
+      state.mode = 'idle'
+      break
+    }
+  }
 }
 
 /** なでられている: 立ち止まって、なでる人のほうを向いたまま */
@@ -381,17 +447,62 @@ function stepPlayerIn() {
     session.fromYaw + wrapAngle(session.standYaw - session.fromYaw) * turn * turn * (3 - 2 * turn)
 }
 
-/** 進む方向のすぐ先に他の動物がいるか */
-function blockedByOther(state: AnimalState, nextX: number, nextZ: number, all: AnimalState[]) {
-  for (const other of all) {
-    if (other === state) continue
-    const gap = state.radius + other.radius + 0.15
-    const before = Math.hypot(other.x - state.x, other.z - state.z)
-    const after = Math.hypot(other.x - nextX, other.z - nextZ)
-    // 近づく向きのときだけ止まる（離れる動きは邪魔しない）
-    if (after < gap && after < before) return true
+/**
+ * 体の実寸を、前後に並べた円で表す（動物は前後に長く、1 つの円では頭やお尻がはみ出す）。
+ * z は体の中心から前への距離。
+ */
+function buildBodyCircles(model: AnimalModel): BodyCircle[] {
+  let halfWidth = 0
+  let back = Infinity
+  let front = -Infinity
+  for (const box of [...model.body.lit, ...model.body.glow]) {
+    halfWidth = Math.max(halfWidth, Math.abs(box.x) + box.sx / 2)
+    back = Math.min(back, box.z - box.sz / 2)
+    front = Math.max(front, box.z + box.sz / 2)
   }
-  return false
+  const first = back + halfWidth
+  const span = Math.max(0, front - halfWidth - first)
+  const gaps = Math.ceil(span / halfWidth)
+  return Array.from({ length: gaps + 1 }, (_, i) => ({
+    z: gaps === 0 ? (back + front) / 2 : first + (span * i) / gaps,
+    radius: halfWidth,
+  }))
+}
+
+const animalAvoidId = (index: number, circle: number) => `jungle-animal-${index}-${circle}`
+
+/**
+ * その位置・向きに立ったとき、人や他の動物へ食い込む深さ（m）。0 以下なら重なっていない。
+ */
+function bodyOverlap(
+  state: AnimalState,
+  x: number,
+  z: number,
+  yaw: number,
+  all: AnimalState[],
+  ignoreId?: string,
+) {
+  let deepest = -Infinity
+  const sin = Math.sin(yaw)
+  const cos = Math.cos(yaw)
+  for (const circle of state.circles) {
+    const cx = x + sin * circle.z
+    const cz = z + cos * circle.z
+    forEachPerson((px, pz, id) => {
+      if (id === ignoreId) return
+      deepest = Math.max(deepest, circle.radius + PERSON_BODY_RADIUS - Math.hypot(px - cx, pz - cz))
+    })
+    for (const other of all) {
+      if (other === state) continue
+      const otherSin = Math.sin(other.yaw)
+      const otherCos = Math.cos(other.yaw)
+      for (const oc of other.circles) {
+        const distance = Math.hypot(other.x + otherSin * oc.z - cx, other.z + otherCos * oc.z - cz)
+        deepest = Math.max(deepest, circle.radius + oc.radius + ANIMAL_GAP - distance)
+      }
+    }
+  }
+  return deepest
 }
 
 function updateAnimal(state: AnimalState, model: AnimalModel, delta: number, all: AnimalState[]) {
@@ -426,19 +537,28 @@ function updateAnimal(state: AnimalState, model: AnimalModel, delta: number, all
   // 目的地の方へ向きを変えながら、向きが合ってきたら前へ進む
   const desiredYaw = Math.atan2(dx, dz)
   const turn = wrapAngle(desiredYaw - state.yaw)
-  const maxTurn = TURN_RATE * delta
-  state.yaw = wrapAngle(state.yaw + Math.max(-maxTurn, Math.min(maxTurn, turn)))
+  const previousYaw = state.yaw
+  turnToward(state, desiredYaw, TURN_RATE, delta)
 
   const facing = Math.max(0, Math.cos(turn))
   const step = Math.min(model.walkSpeed * delta * facing, distance)
   const nextX = state.x + Math.sin(state.yaw) * step
   const nextZ = state.z + Math.cos(state.yaw) * step
 
-  // 障害物や他の動物にぶつかりそうなら、そこで立ち止まる。
+  // その場で向きを変えるだけでも、頭やお尻が隣の人に当たることがある。
+  // すでに重なっているときは、離れるための動きを止めない
+  const overlapBefore = bodyOverlap(state, state.x, state.z, previousYaw, all)
+  const overlapTurned = bodyOverlap(state, state.x, state.z, state.yaw, all)
+  const overlapNext = bodyOverlap(state, nextX, nextZ, state.yaw, all)
+  const hitsBody =
+    (overlapBefore <= 0 && overlapTurned > 0) || (overlapNext > 0 && overlapNext > overlapTurned)
+
+  // 障害物や他の動物・来場者にぶつかりそうなら、そこで立ち止まる。
   // 万一いま障害物に重なっていたら（出現時など）、抜け出せるよう障害物では止めない
   const stuck = !isFree(state.x, state.z, state.radius)
   const hitsObstacle = !stuck && !isFree(nextX, nextZ, state.radius)
-  if (hitsObstacle || blockedByOther(state, nextX, nextZ, all)) {
+  if (hitsObstacle || hitsBody) {
+    if (overlapBefore <= 0) state.yaw = previousYaw
     state.mode = 'idle'
     state.timer = randomIn(0.8, 2.5)
     return

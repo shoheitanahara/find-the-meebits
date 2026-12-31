@@ -9,7 +9,14 @@
  * 立ち止まっている人は動かさない（足がすべって見えるため）。よけるのは歩いている人だけ。
  */
 
-type Point = { x: number; z: number }
+type Point = {
+  x: number
+  z: number
+  /** 体の半径。人は PERSON_RADIUS、動物などは実寸 */
+  radius: number
+  /** 人（プレイヤーを含む）か */
+  person: boolean
+}
 
 const positions = new Map<string, Point>()
 
@@ -18,6 +25,8 @@ export const PLAYER_AVOID_ID = 'player'
 
 /** これより近づかない距離（中心間, m）。立ち話 1.15・ジョグ 1.0 の間隔より小さくする */
 const PERSONAL_DISTANCE = 0.95
+/** 人ひとりが占める半径（2 人ぶんで PERSONAL_DISTANCE） */
+const PERSON_RADIUS = PERSONAL_DISTANCE / 2
 /** この距離から、前にいる人をよけ始める（m） */
 const LOOK_AHEAD = 2.6
 /** すれ違うときに空けたい横の幅（m） */
@@ -33,7 +42,28 @@ export function reportNpcPosition(id: string, x: number, z: number) {
     point.x = x
     point.z = z
   } else {
-    positions.set(id, { x, z })
+    positions.set(id, { x, z, radius: PERSON_RADIUS, person: true })
+  }
+}
+
+/**
+ * 人以外でよけてほしいもの（動物など）の位置。長い体は、複数の円に分けて別々の ID で知らせる。
+ * 消すときは removeNpcPosition を使う。
+ */
+export function reportAvoidCircle(id: string, x: number, z: number, radius: number) {
+  const point = positions.get(id)
+  if (point) {
+    point.x = x
+    point.z = z
+  } else {
+    positions.set(id, { x, z, radius, person: false })
+  }
+}
+
+/** いまいる人（プレイヤーを含む）を順に見る */
+export function forEachPerson(visit: (x: number, z: number, id: string) => void) {
+  for (const [id, point] of positions) {
+    if (point.person) visit(point.x, point.z, id)
   }
 }
 
@@ -41,11 +71,11 @@ export function removeNpcPosition(id: string) {
   positions.delete(id)
 }
 
-/** (x, z) のまわりに、ignoreIds 以外の NPC がいないか */
+/** (x, z) のまわりに、ignoreIds 以外の NPC や動物がいないか */
 export function hasNpcSpace(x: number, z: number, ignoreIds: readonly string[], distance = PERSONAL_DISTANCE) {
   for (const [id, point] of positions) {
     if (ignoreIds.includes(id)) continue
-    if (Math.hypot(point.x - x, point.z - z) < distance) return false
+    if (Math.hypot(point.x - x, point.z - z) < distance + point.radius - PERSON_RADIUS) return false
   }
   return true
 }
@@ -93,16 +123,21 @@ export function stepAvoidingNpcs(
     const distance = Math.hypot(dx, dz)
     if (distance > LOOK_AHEAD) continue
 
+    /** 人より大きい（小さい）相手には、そのぶん広く（狭く）空ける */
+    const extra = other.radius - PERSON_RADIUS
+    const passingWidth = PASSING_WIDTH + extra
+    const personalDistance = PERSONAL_DISTANCE + extra
+
     const ahead = dx * forwardX + dz * forwardZ
     // 正 = 相手は「向きを増やす側」にいる
     const lateral = dx * forwardZ - dz * forwardX
-    if (ahead > 0 && Math.abs(lateral) < PASSING_WIDTH) {
+    if (ahead > 0 && Math.abs(lateral) < passingWidth) {
       // 真正面のときは必ず同じ側へよける（向かい合った 2 人が逆側に分かれる）
       const side = lateral > -0.02 ? -1 : 1
-      steer += side * (1 - Math.abs(lateral) / PASSING_WIDTH) * (1 - distance / LOOK_AHEAD) * 3
+      steer += side * (1 - Math.abs(lateral) / passingWidth) * (1 - distance / LOOK_AHEAD) * 3
     }
 
-    if (distance < PERSONAL_DISTANCE) {
+    if (distance < personalDistance) {
       // ぴったり同じ場所なら、自分の後ろへ離れる
       const nx = distance > 1e-4 ? dx / distance : forwardX
       const nz = distance > 1e-4 ? dz / distance : forwardZ
@@ -111,7 +146,7 @@ export function stepAvoidingNpcs(
         moveX -= nx * toward
         moveZ -= nz * toward
       }
-      const push = (1 - distance / PERSONAL_DISTANCE) * MAX_PUSH_SPEED * 2 * dt
+      const push = (1 - distance / personalDistance) * MAX_PUSH_SPEED * 2 * dt
       pushX -= nx * push
       pushZ -= nz * push
     }

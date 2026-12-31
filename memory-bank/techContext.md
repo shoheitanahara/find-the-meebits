@@ -277,4 +277,5 @@ npm run build
 - 開始前メニューの配色は `ui/huntPanelTheme.ts`
 - シアター・クラブのスマホ右下のボタンは `concession/MobileActionCluster.tsx`。角は Talk / Next / Done と 座る / 踊る が同じ場所を使い、Talk 系が優先。その左にミュート、上に ±30
 - Jungle の動物をなでる動き: 時間割・なで方は `top/jungle/jungleAnimalPet.ts`（`PET_STYLES`）、骨の動きは `petGesture.ts`。歩いて近づく → 手を弧で上から伸ばす → 頭に沿ってなで、浮かせて戻す。牛は頭が肩より高いので額から鼻すじ、Meepet は片膝をついておでこ。歩行側は前フレームの角度から補間するため、骨には足し算せず重みで置き換える
+- Jungle の動物と来場者の重なり防止: 動物の体を前後に並べた円で表し、`npcAvoidance` の `reportAvoidCircle` で知らせる（来場者がよける）。動物側は `bodyOverlap` で止まる・向きを変えるのをやめる
 - `youtube/skipUnplayable.ts`: 年齢制限などで再生できない動画（onError 5/100/101/150）を飛ばす。Learn Art・Jazz Bar・Hip Hop Club・Podcast はプレイリスト内の別の動画へ、DJ（`skipUnplayableTrack`）はリストの次の曲へ。2 と 153 は全動画共通の失敗なので飛ばさない

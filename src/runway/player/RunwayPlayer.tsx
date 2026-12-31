@@ -20,6 +20,7 @@ import {
   RUNWAY_SEAT_Y,
 } from '../runwaySeats'
 import { useRunwayStore } from '../store'
+import { RunwayContactShadow } from '../world/RunwayContactShadow'
 import { createSitStandGuard } from '../../game/sitStandGuard'
 import { PopcornBucket } from '../../world/popcorn/PopcornBucket'
 import { CarriedTreats } from '../../top/treats/CarriedTreats'
@@ -273,6 +274,13 @@ export function RunwayPlayer({ enabled }: { enabled: boolean }) {
           <MeebitSilhouette />
         </group>
       )}
+      {playerSeatIndex === null ? (
+        <RunwayContactShadow
+          width={1.3}
+          depth={1.1}
+          y={RUNWAY.contactShadow.y - RUNWAY.playerGroundY}
+        />
+      ) : null}
       <group ref={popcorn.propRef} visible={popcorn.holding}>
         <PopcornBucket flavor={popcorn.flavor} />
       </group>

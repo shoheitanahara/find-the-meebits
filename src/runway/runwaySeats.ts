@@ -4,9 +4,9 @@ import { isRunwayPositionWalkable } from './collisions'
 /** ベンチ1脚あたり2席 × 16脚 */
 export const RUNWAY_TOTAL_SEATS = RUNWAY.benches.length * 2
 
-/** ベンチローカル: 座面中心 (0,0,0)、背もたれは -Z */
+/** ベンチローカル: 座面中心 (0,0,0)、背中側は -Z */
 const SEAT_ALONG = [-0.55, 0.55] as const
-/** 背もたれ前面 ≈ -0.22 付近まで寄せる */
+/** 座面の前寄りに腰かける */
 export const RUNWAY_SEAT_DEPTH = 0.3
 /** VRM 原点は足元。着席ポーズ後の腰高さに合わせて座面に載せる */
 export const RUNWAY_SEAT_Y = RUNWAY.audienceSeatY

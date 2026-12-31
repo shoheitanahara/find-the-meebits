@@ -112,6 +112,7 @@
 - [x] ベンチ当たり非対称化（前後隣・列間通路側を短縮）
 - [x] 三人称オービット視点（マウス / タッチ）。スマホ pitch は上下反転
 - [x] Runway 専用 BGM（`RunwayBgmSystem`）
+- [x] 照明（白のみ・固定、値は `RUNWAY.lighting`）。影は正面キー 1 灯だけ。黒い床の映り込みは PC のみ（`RunwayFloor`）。ベンチは背もたれなし
 - [x] Three.js 座標ルール（`.cursor/rules/threejs-coordinates.mdc`）
 
 ### 共通導線・ルーティング

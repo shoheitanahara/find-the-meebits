@@ -22,10 +22,16 @@ export const RUNWAY = {
   playerGroundY: -0.05,
   /** ベンチ group Y（負 = 下） */
   benchGroundY: 0.04,
-  /** 脚を床方向へ延長（正 = 下へ埋める） */
+  /** 台座を床方向へ延長（正 = 下へ埋める） */
   benchLegEmbed: 0.09,
   /** 着席 VRM group Y（benchGroundY に合わせて調整） */
   audienceSeatY: -0.06,
+  /** 背もたれなしの長椅子。座面 2 枚＋奥まった台座（local X=長辺） */
+  benchShape: {
+    cushion: { length: 1.19, height: 0.14, depth: 0.7, gap: 0.02, topY: 0.48, radius: 0.035 },
+    /** overlap は座面へ食い込ませる量（面を重ねないため） */
+    base: { length: 2.1, depth: 0.4, overlap: 0.02 },
+  },
   /** ベンチ当たり判定（RunwayRoom の box 2.4×0.7、local X=長辺 / local Z=奥行） */
   benchCollision: {
     /** 列の端（前後に隣ベンチがない側） */
@@ -36,7 +42,7 @@ export const RUNWAY = {
     halfDepthSeat: 0.3,
     /** 2列間の通路側（local -Z＝ランウェイ列 / 壁列では local +Z） */
     halfDepthAisle: 0.18,
-    /** 背もたれ側（local -Z）へ中心をずらす量 */
+    /** 背中側（local -Z）へ中心をずらす量 */
     backShift: 0.28,
     /** 同列ベンチの z 間隔（config.benches の並び） */
     rowSpacing: 4.0,
@@ -101,14 +107,36 @@ export const RUNWAY = {
     { x: 7.8, z: 6.5, rotationY: -Math.PI / 2 },
   ] as const,
 
+  /** 照明（白のみ・固定）。距離減衰なしなので intensity がそのまま照度になる */
+  lighting: {
+    ambient: 0.65,
+    hemisphere: 0.4,
+    key: { position: [0, 10, 12.5], target: [0, 0.1, -3], angle: 0.42, intensity: 2.1 },
+    pools: { y: 5.9, z: [-8.6, -5.2, -1.8, 1.6], angle: 0.36, intensity: 1.5 },
+    rim: { position: [0, 5.6, -12.4], target: [0, 0.8, -1], angle: 0.42, intensity: 1.4 },
+    audience: { x: 1.3, y: 3.6, z: -0.2, targetX: 7, targetY: 0.7, angle: 1.0, intensity: 1.5 },
+  },
+  /** 壁の足元から立ち上がる間接光 */
+  wallWash: { panelWidth: 2.2, intensity: 0.1 },
+  /** スクリーン裏のにじみ（枠からの広がり m）。上は天井で切れない高さまで */
+  screenGlow: { spreadX: 1.9, spreadY: 0.72, opacity: 0.13 },
+  /** ランウェイ脇の床へのにじみ（m） */
+  runwayGlow: { spread: 1.5, opacity: 0.1 },
+  /** 床の映り込み（PC のみ）。blur は画面に対するぼけ半径 */
+  floorReflection: { resolution: 512, strength: 0.05, blur: 0.016 },
+  /** 天井の細いライン照明（ランウェイの縁と平行） */
+  ceilingLine: { x: 1.15, width: 0.035, color: '#b8b8b8' },
+  /** 接地影。床と重ならない高さに浮かせる */
+  contactShadow: { y: 0.018, opacity: 0.75 },
+
   colors: {
     floor: '#141414',
-    wall: '#1a1a1a',
+    wall: '#141414',
     ceiling: '#0c0c0c',
-    runway: '#f4f4f4',
+    runway: '#dcdcdc',
     runwayEdge: '#ffffff',
-    seat: '#f2f2f2',
-    seatAccent: '#e8e8e8',
+    seat: '#a6a6a6',
+    seatBase: '#161616',
     screenBg: '#050505',
     screenText: '#f5f5f5',
     accent: '#ffffff',

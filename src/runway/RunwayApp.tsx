@@ -99,7 +99,7 @@ export function RunwayApp() {
         <Canvas
           frameloop={frameloop}
           dpr={[1, Math.min(getMaxCanvasDpr(), 1.5)]}
-          shadows
+          shadows="percentage"
           gl={{ antialias: getEnableAntialias(), powerPreference: 'high-performance' }}
           className="absolute inset-0"
         >

@@ -32,12 +32,12 @@ export function RunwayExitPad({ enabled }: { enabled: boolean }) {
         <meshStandardMaterial
           color="#f5f5f5"
           emissive={colors.accent}
-          emissiveIntensity={0.35}
+          emissiveIntensity={0.2}
           roughness={0.55}
         />
       </mesh>
       <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[playerExit.halfX * 2 - 0.2, playerExit.halfZ * 2 - 0.2]} />
+        <planeGeometry args={[playerExit.halfX * 2 - 0.1, playerExit.halfZ * 2 - 0.1]} />
         <meshStandardMaterial color="#111111" roughness={0.85} />
       </mesh>
       <Text
@@ -51,7 +51,6 @@ export function RunwayExitPad({ enabled }: { enabled: boolean }) {
       >
         EXIT
       </Text>
-      <pointLight position={[0, 1.2, 0]} intensity={6} distance={6} color="#ffffff" />
     </group>
   )
 }
