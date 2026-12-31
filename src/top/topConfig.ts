@@ -5,7 +5,6 @@ import {
 } from './parkAttractionSlots'
 import { EIGHTH_STREET_ICON } from './landmarks/eighthStreetModel'
 import { SERGITO_ICON } from './landmarks/meetSergitoModel'
-import { SHORE_FISHING_ICON } from './landmarks/shoreFishingModel'
 import type { AttractionId } from './topStore'
 import type { ParkZoneId } from './parkZones'
 
@@ -200,7 +199,7 @@ export const TOP_ATTRACTIONS: Attraction[] = [
     id: 'shooting',
     zoneId: 'mountain',
     title: 'SHOOTING GALLERY',
-    subtitle: 'The Fair Booth',
+    subtitle: 'The Mountain Lodge',
     description: {
       en: '45 seconds of moving targets.\nHit the gold. Never the red.',
       ja: '45秒で、動く的を撃ちまくろう。\n金はねらい目、赤は撃たない。',
@@ -345,8 +344,6 @@ export const TOP_ATTRACTIONS: Attraction[] = [
       extraBoxes: [
         { x: -2.6, z: -1.2, halfX: 1.0, halfZ: 1.4 },
         { x: 2.6, z: -1.0, halfX: 1.0, halfZ: 1.3 },
-        // 建物横の跳ねる魚の彫刻（右）
-        SHORE_FISHING_ICON,
       ],
     },
     infoBoardLocal: DEFAULT_INFO_BOARD_LOCAL.left,

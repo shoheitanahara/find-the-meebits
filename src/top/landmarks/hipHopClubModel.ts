@@ -4,6 +4,7 @@
  * 光は付け柱の縦ネオンと、冠を下から照らす静かなアップライトだけ。
  * 入口には真鍮のポールとベルベットロープ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -30,6 +31,15 @@ const COLORS = {
   velvet: '#7a1428',
   marble: '#2a2228',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth', 'granite', 'graniteLight', 'marble'],
+  brick: ['brick', 'brickDark'],
+  metal: ['gold', 'goldLight', 'goldDark'],
+  lacquer: ['trim', 'windowFrame'],
+  fabric: ['velvet'],
+})
 
 const BODY_TOP_Y = 4.6
 const PILASTER_WIDTH = 0.42
@@ -179,7 +189,7 @@ function addVelvetRope(b: VoxelBuilder, entrance: LandmarkEntrance) {
 }
 
 export function buildHipHopClubModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   b.box([0, LANDMARK_LAYOUT.baseY - 0.02, entrance.frontZ - 0.12], [7.02, 0.06, 0.12], COLORS.marble)

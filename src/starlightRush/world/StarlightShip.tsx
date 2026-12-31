@@ -23,6 +23,8 @@ type StarlightShipProps = {
   scale?: number
   /** プレイヤー船: 発着の噴射・逆噴射を runtime から反映 */
   dynamic?: boolean
+  /** 噴射の照り返し。停めて飾るときは切る */
+  engineLight?: boolean
 }
 
 /** 噴射口（x, y, 半径）。中央の主機 + 左右のナセル */
@@ -38,7 +40,7 @@ const NOZZLE_Z = 1.02
  * 平たい流線形の胴体（回転体を横に潰したもの）に、後退翼・双垂直尾翼・3 基の噴射口。
  * コックピットは開放型で、着席した Meebit が胴体から上半身を出す。
  */
-export function StarlightShip({ position, scale = 1, dynamic = false }: StarlightShipProps = {}) {
+export function StarlightShip({ position, scale = 1, dynamic = false, engineLight = true }: StarlightShipProps = {}) {
   const { shipLocal, seatLocal } = STARLIGHT_RUSH
   const plumeRefs = useRef<Array<Group | null>>([])
   const retroRef = useRef<Group>(null)
@@ -334,7 +336,9 @@ export function StarlightShip({ position, scale = 1, dynamic = false }: Starligh
       <mesh position={[0, hullY - 0.17, -0.1]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 2.6, 1]} material={m.cyan}>
         <circleGeometry args={[0.09, 16]} />
       </mesh>
-      <pointLight ref={engineLightRef} position={[0, 0.14, 1.25]} intensity={8} distance={6.5} color="#ff8a40" />
+      {engineLight ? (
+        <pointLight ref={engineLightRef} position={[0, 0.14, 1.25]} intensity={8} distance={6.5} color="#ff8a40" />
+      ) : null}
     </group>
   )
 }

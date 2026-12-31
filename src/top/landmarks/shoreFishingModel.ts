@@ -1,13 +1,12 @@
 /**
  * Shore Fishing — 波打ち際の釣り小屋（Sea 西）。
  * 流木色の板壁に段々のトタン屋根、浮き輪・網・ランタン。
- * 建物の横には波から跳ねる魚の彫刻が立つ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
   bodyBox,
-  iconBesideEntrance,
   LANDMARK_LAYOUT,
   type LandmarkEntrance,
 } from './landmarkParts'
@@ -35,21 +34,17 @@ const COLORS = {
   barrel: '#5a4230',
   barrelBand: '#2a2420',
   rod: '#3a2a1c',
-  fishBody: '#6ab4d8',
-  fishBack: '#2e6a9a',
-  fishBelly: '#e4f2f8',
-  fishFin: '#3a88b8',
-  fishEye: '#0c1418',
-  wave: '#2a7aa8',
-  waveDeep: '#1a5a80',
-  foam: '#dff2ff',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  wood: ['deck', 'deckDark', 'piling', 'plank', 'plankDark', 'trim', 'windowFrame', 'crate', 'crateDark', 'barrel', 'rod'],
+  metal: ['tin', 'tinLight', 'tinRidge', 'barrelBand'],
+  fabric: ['rope', 'net'],
+})
 
 const BODY_TOP_Y = 3.95
 const ROOF = { steps: 6, stepHeight: 0.28, stepInset: 0.55, overhang: 0.35 } as const
-
-/** 跳ねる魚の彫刻（説明看板の反対側＝右）。当たり判定は topConfig が参照 */
-export const SHORE_FISHING_ICON = iconBesideEntrance(1, 1.35, 0.8)
 
 const LIFE_RING_ROWS = [
   '..RRWW..',
@@ -70,27 +65,6 @@ const NET_ROWS = [
   'N.F.N.N.N',
   '.N.N.N.F.',
   'N.N.N.N.N',
-] as const
-
-const FISH_ROWS = [
-  '......BBB.........',
-  '....BBBBBBB.....FF',
-  '..BBBSSSSSBBB..FFF',
-  '.BBSSSSSSSSSBB.FF.',
-  'BBSESSSSSSSSSBFFF.',
-  'BSSSSSSSSSSSWWFF..',
-  '.WWWWSSSSSWWWW.FF.',
-  '..WWWWWWWWWW....FF',
-  '....WW..WW........',
-] as const
-
-const WAVE_ROWS = [
-  '........OOO.....',
-  '......OOWWWO....',
-  '.OO..OWWWWWWO...',
-  'OWWOOWWWDWWWWOO.',
-  'WWWWWWWDDDWWWWWO',
-  'WWDWWWDDDDDWWDWW',
 ] as const
 
 /** 板張りのデッキ基壇（隙間のある板を並べる） */
@@ -250,55 +224,9 @@ function addSideDetails(b: VoxelBuilder) {
   }
 }
 
-/** 波から跳ねる魚（建物の右横の地上彫刻） */
-function addLeapingFishIcon(b: VoxelBuilder) {
-  const baseHeight = 0.3
-  b.box([0, baseHeight / 2, 0], [2.6, baseHeight, 1.5], COLORS.deckDark)
-  b.box([0, baseHeight + 0.04, 0.72], [2.6, 0.06, 0.06], COLORS.foam, { glow: true })
-
-  const waveCell = 0.17
-  const waveBottom = baseHeight
-  b.pixels({
-    rows: WAVE_ROWS,
-    palette: { W: COLORS.wave, D: COLORS.waveDeep, O: COLORS.foam },
-    center: [0, waveBottom + (WAVE_ROWS.length * waveCell) / 2, -0.2],
-    cell: waveCell,
-    depth: 0.4,
-    glow: 'O',
-  })
-
-  // 魚は波頭から跳ね上がる（腹が波頭にかかる高さ）
-  const fishCell = 0.15
-  b.pixels({
-    rows: FISH_ROWS,
-    palette: {
-      B: COLORS.fishBack,
-      S: COLORS.fishBody,
-      W: COLORS.fishBelly,
-      F: COLORS.fishFin,
-      E: COLORS.fishEye,
-    },
-    center: [-0.1, 2.08, -0.17],
-    cell: fishCell,
-    depth: 0.34,
-  })
-
-  // しぶき（順番に明滅）
-  for (const [i, [x, y]] of [
-    [-1.15, 1.75],
-    [1.2, 1.95],
-    [0.95, 2.95],
-    [-1.0, 2.9],
-  ].entries()) {
-    b.box([x, y, 0], [0.12, 0.12, 0.12], COLORS.foam, {
-      glow: true,
-      anim: { kind: 'pulse', phase: i * 1.6 },
-    })
-  }
-}
 
 export function buildShoreFishingModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addDeck(b, entrance.frontZ)
   addPlankBody(b)
@@ -311,7 +239,6 @@ export function buildShoreFishingModel(entrance: LandmarkEntrance): VoxelModel {
   )
   addFrontDetails(b, entrance.doorHalfWidth)
   addSideDetails(b)
-  b.group([SHORE_FISHING_ICON.x, 0, SHORE_FISHING_ICON.z], addLeapingFishIcon)
 
   return b.build()
 }

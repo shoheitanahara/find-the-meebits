@@ -103,6 +103,20 @@
 - [x] 歩行者 10 体 / 8 回前進クリア / 白フェードワープ
 - [x] 夜のムード（`NIGHT_MOOD`）+ 路地当たり判定（`clampToAlley`）
 
+### Jerry Mountain の見た目（`/neon-stack`）
+
+- [x] ゼリーの山は `src/mountain/jelly/`。地形・当たり判定（`config.ts` / `collisions.ts`）とは独立した見た目だけの層
+- [x] ブロックは不透明のまま、シェーダーで光の透過・気泡・つやを表現（本物の半透明は重く、重なり順が崩れる）
+- [x] 着地の揺れ（`jellyImpact.ts`）はブロックとプレイヤーの表示位置だけを動かす。物理の高さは変えない
+- [x] 園内の建物（`JerryMountainLandmark.tsx`）も同じゼリー素材。旧 `neonBlockMaterials.ts` は未使用
+
+### 園内の建物の質感
+
+- [x] 素材（石・レンガ・木・金属・塗装・布…）は `src/top/voxel/buildingFinish.ts` の 1 つのシェーダー。各 `*Model.ts` の `FINISHES` で色ごとに割り当てる
+- [x] 入口は扉なしの黒い空洞（`entranceHollow.ts`）。奥へ沈む通路をシェーダーで描く
+- [x] 射的＝ロッジのバー、Podcast＝暗い上映室、Starlight＝発着ベイ、Trait Hunt＝白い宇宙ステーション（`landmarks/SpaceLandmarks.tsx`）。外観は中の会場の素材と色に合わせる
+- [x] Shore Fishing の横の魚の彫刻は撤去（当たり判定も）
+
 ### Meebits Runway（`/runway`）
 
 - [x] Culture District から入場（id=`runway`）。名称 **Meebits Runway**、Open 看板

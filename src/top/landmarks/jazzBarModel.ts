@@ -4,6 +4,7 @@
  * 入口には真鍮とガラスのキャノピー、裏に静かな電球列。
  * アーチ窓は琥珀色に灯るだけで、点滅・流れる光は使わない。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -27,6 +28,15 @@ const COLORS = {
   bulb: '#ffd9a0',
   glass: '#2a3a58',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth', 'stoneBase', 'cream', 'creamShade'],
+  brick: ['brick'],
+  metal: ['brass', 'brassLight', 'brassDark'],
+  lacquer: ['trim'],
+  glass: ['glass'],
+})
 
 const BODY_TOP_Y = 4.75
 const PILASTER = { width: 0.46, depth: 0.22 } as const
@@ -183,7 +193,7 @@ function addSideWalls(b: VoxelBuilder) {
 }
 
 export function buildJazzBarModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   b.box([0, LANDMARK_LAYOUT.baseY - 0.02, entrance.frontZ - 0.12], [7.02, 0.06, 0.12], COLORS.creamShade)

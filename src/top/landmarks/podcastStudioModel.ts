@@ -1,121 +1,109 @@
 /**
- * Meebits Podcast — ウォールナット調の小さなスタジオ（Plaza 西）。
- * 点滅・波形・チェイスライトは使わず、木・真鍮・暖色のブース窓で上質に。
+ * Meebits Podcast — 小さな上映室（Plaza 西）。
+ * 中は暗い部屋に琥珀色の足元灯。外も窓のない焦げ茶の箱にして、
+ * 音響壁のような縦のルーバーのすき間から、灯りだけがにじむ（点滅なし）。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
-import {
-  addEntrance,
-  addPlinth,
-  bodyBox,
-  LANDMARK_LAYOUT,
-  type LandmarkEntrance,
-} from './landmarkParts'
+import { addEntrance, addPlinth, bodyBox, LANDMARK_LAYOUT, type LandmarkEntrance } from './landmarkParts'
 
 const COLORS = {
-  plinth: '#1a1410',
-  wood: '#5a3c2c',
-  woodLight: '#8a5a3a',
-  trim: '#2a1c14',
-  brass: '#d4a86a',
-  foam: '#2a221c',
-  glassFrame: '#1a120e',
-  /** 夜でも遠くから窓が読める暖色（点滅なし） */
-  glassWarm: '#ffb060',
-  onAir: '#5a1818',
-  onAirSoft: '#e07060',
-  mic: '#8a9098',
-  micDark: '#1a1a1a',
-  desk: '#3a2818',
-  speaker: '#1e1814',
+  plinth: '#1a1512',
+  wall: '#2e2520',
+  hall: '#261e19',
+  roof: '#1c1613',
+  slat: '#5e4333',
+  slatDark: '#3f2e24',
+  bronze: '#8a6a45',
+  trim: '#1a120c',
+  /** ルーバーの奥の、沈んだ琥珀色 */
+  ember: '#8a4a1c',
+  footLight: '#ffb060',
+  lampBody: '#15110e',
 } as const
 
-const BODY_TOP_Y = 4.35
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth'],
+  wood: ['slat', 'slatDark'],
+  lacquer: ['trim'],
+  metal: ['bronze', 'lampBody', 'roof'],
+})
 
-function addStudioBody(b: VoxelBuilder) {
+const BODY_TOP_Y = 4.4
+/** 上映室のぶん、奥だけ高い */
+const HALL = { topY: 5.3, backZ: -3.1, frontZ: 0.9, halfWidth: 2.7 } as const
+const SLAT = { width: 0.085, pitch: 0.19, depth: 0.16 } as const
+
+function addVolumes(b: VoxelBuilder) {
   const { bodyHalfWidth, bodyFrontZ, bodyBackZ } = LANDMARK_LAYOUT
-  b.shell({ ...bodyBox(BODY_TOP_Y), cell: 0.5, color: COLORS.wood, jitter: 0.08 })
+  const midZ = (bodyFrontZ + bodyBackZ) / 2
+  const depth = bodyFrontZ - bodyBackZ
+  b.shell({ ...bodyBox(BODY_TOP_Y), cell: 0.6, color: COLORS.wall, jitter: 0.03 })
+  b.box([0, BODY_TOP_Y + 0.05, midZ], [bodyHalfWidth * 2 + 0.16, 0.14, depth + 0.16], COLORS.roof)
+  b.box([0, BODY_TOP_Y - 0.06, midZ], [bodyHalfWidth * 2 + 0.08, 0.05, depth + 0.08], COLORS.bronze)
 
-  b.box(
-    [0, BODY_TOP_Y + 0.12, (bodyFrontZ + bodyBackZ) / 2],
-    [bodyHalfWidth * 2 + 0.3, 0.24, bodyFrontZ - bodyBackZ + 0.25],
-    COLORS.woodLight,
-  )
-
-  // 正面のコーニス／巾木（シルエット）
-  b.box([0, BODY_TOP_Y - 0.1, bodyFrontZ + 0.04], [bodyHalfWidth * 2, 0.16, 0.08], COLORS.brass)
-  b.box([0, 0.55, bodyFrontZ + 0.03], [bodyHalfWidth * 2 - 0.2, 0.12, 0.06], COLORS.woodLight)
-
-  for (const side of [-1, 1] as const) {
-    b.box(
-      [side * (bodyHalfWidth - 0.12), 2.2, bodyFrontZ - 0.2],
-      [0.28, 3.6, 0.28],
-      COLORS.woodLight,
-    )
+  const hallDepth = HALL.frontZ - HALL.backZ
+  const hallZ = (HALL.frontZ + HALL.backZ) / 2
+  const hallH = HALL.topY - BODY_TOP_Y - 0.1
+  b.box([0, BODY_TOP_Y + 0.1 + hallH / 2, hallZ], [HALL.halfWidth * 2, hallH, hallDepth], COLORS.hall)
+  b.box([0, HALL.topY + 0.04, hallZ], [HALL.halfWidth * 2 + 0.12, 0.1, hallDepth + 0.12], COLORS.roof)
+  for (let x = -HALL.halfWidth + 0.15; x <= HALL.halfWidth - 0.1; x += 0.3) {
+    b.box([x, BODY_TOP_Y + 0.1 + hallH / 2, HALL.frontZ + 0.04], [0.08, hallH - 0.04, 0.1], COLORS.slatDark)
   }
 }
 
-/**
- * 正面ディテール。
- * EntrancePortal の黒い扉板が中央を覆うので、窓は扉の左右に置く。
- */
-function addBoothFront(b: VoxelBuilder, doorHalfWidth: number) {
-  const z = LANDMARK_LAYOUT.bodyFrontZ
-  const windowX = doorHalfWidth + 0.95
-
+/** 正面: 扉の左右いっぱいの縦ルーバー。奥が下からほのかに明るい */
+function addLouvers(b: VoxelBuilder, doorHalfWidth: number) {
+  const { bodyHalfWidth, bodyFrontZ: z, baseY } = LANDMARK_LAYOUT
+  const inner = doorHalfWidth + 0.4
+  const outer = bodyHalfWidth - 0.02
+  const width = outer - inner
+  const bottom = baseY + 0.12
+  const top = 3.24
+  const midY = (bottom + top) / 2
+  const count = Math.floor(width / SLAT.pitch)
   for (const side of [-1, 1] as const) {
-    const x = side * windowX
-    b.box([x, 1.9, z + 0.06], [1.45, 1.85, 0.14], COLORS.glassFrame)
-    b.box([x, 1.9, z + 0.14], [1.15, 1.45, 0.06], COLORS.glassWarm, { glow: true })
-    b.box([x, 1.9, z + 0.18], [1.15, 0.07, 0.04], COLORS.mic)
-    b.box([x, 1.9, z + 0.18], [0.07, 1.45, 0.04], COLORS.mic)
-    b.box([x, 1.35, z - 0.05], [0.7, 0.12, 0.45], COLORS.desk)
-    b.box([x, 1.65, z], [0.08, 0.4, 0.08], COLORS.mic)
-    b.box([x, 1.92, z + 0.06], [0.2, 0.2, 0.2], COLORS.micDark)
+    const cx = side * (inner + width / 2)
+    b.box([cx, midY, z + 0.03], [width - 0.04, top - bottom, 0.05], COLORS.ember, { glow: true })
+    b.box([cx, bottom + 0.02, z + 0.09], [width - 0.06, 0.05, 0.05], COLORS.footLight, { glow: true })
+    for (let i = 0; i < count; i += 1) {
+      const x = cx + (i - (count - 1) / 2) * (width / count)
+      b.box([x, midY, z + 0.2], [SLAT.width, top - bottom, SLAT.depth], i % 3 === 1 ? COLORS.slatDark : COLORS.slat)
+    }
+    b.box([cx, baseY + 0.06, z + 0.18], [width, 0.12, 0.3], COLORS.trim)
   }
-
-  for (const [i, x] of [-2.55, 2.55].entries()) {
-    b.box([x, 2.05 + (i % 2) * 0.08, z + 0.04], [0.5, 1.2, 0.14], COLORS.foam)
-  }
-
-  for (const side of [-1, 1] as const) {
-    b.box([side * 2.85, 0.9, z + 0.3], [0.7, 1.2, 0.5], COLORS.speaker)
-    b.box([side * 2.85, 1.15, z + 0.58], [0.36, 0.1, 0.1], COLORS.micDark)
-    b.box([side * 2.85, 0.7, z + 0.58], [0.24, 0.1, 0.1], COLORS.micDark)
-  }
-
-  // ON AIR（タイトル看板の下端より下。点滅なし）
-  b.box([0, 3.0, z + 0.22], [2.1, 0.36, 0.2], COLORS.onAir)
-  b.box([0, 3.0, z + 0.34], [1.6, 0.18, 0.05], COLORS.onAirSoft, { glow: true })
-  b.box([-0.8, 3.0, z + 0.36], [0.14, 0.14, 0.08], COLORS.onAirSoft, { glow: true })
 }
 
-function addSideDetails(b: VoxelBuilder) {
-  const { bodyHalfWidth, bodyFrontZ, bodyBackZ } = LANDMARK_LAYOUT
+/** 側面: 間隔をあけた縦の見切りと、足元の細い灯り */
+function addSides(b: VoxelBuilder) {
+  const { bodyHalfWidth, bodyFrontZ, bodyBackZ, baseY } = LANDMARK_LAYOUT
+  const midZ = (bodyFrontZ + bodyBackZ) / 2
+  const height = BODY_TOP_Y - 0.12 - baseY
   for (const side of [-1, 1] as const) {
-    b.box(
-      [side * (bodyHalfWidth + 0.02), BODY_TOP_Y - 0.06, (bodyFrontZ + bodyBackZ) / 2],
-      [0.05, 0.08, bodyFrontZ - bodyBackZ],
-      COLORS.brass,
-    )
+    for (let z = bodyBackZ + 0.2; z <= bodyFrontZ - 0.1; z += 0.4) {
+      b.box([side * (bodyHalfWidth + 0.05), baseY + height / 2, z], [0.12, height, 0.1], COLORS.slatDark)
+    }
+    b.box([side * (bodyHalfWidth + 0.02), baseY + 0.1, midZ], [0.08, 0.05, bodyFrontZ - bodyBackZ - 0.5], COLORS.footLight, { glow: true })
   }
-  b.box([2.2, BODY_TOP_Y + 0.45, -0.8], [0.1, 0.7, 0.1], COLORS.mic)
-  b.box([2.2, BODY_TOP_Y + 0.85, -0.8], [0.7, 0.08, 0.08], COLORS.mic)
-  b.box([2.2, BODY_TOP_Y + 0.95, -0.8], [0.14, 0.14, 0.14], COLORS.brass, { glow: true })
+}
+
+/** 入口の両脇に、客席の通路と同じ足元灯 */
+function addFootLights(b: VoxelBuilder, { doorHalfWidth, frontZ }: LandmarkEntrance) {
+  for (const side of [-1, 1] as const) {
+    for (const x of [doorHalfWidth + 0.65, doorHalfWidth + 1.4]) {
+      b.box([side * x, 0.3, frontZ - 0.2], [0.42, 0.1, 0.14], COLORS.lampBody)
+      b.box([side * x, 0.345, frontZ - 0.2], [0.34, 0.03, 0.07], COLORS.footLight, { glow: true })
+    }
+  }
 }
 
 export function buildPodcastStudioModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
-
+  const b = new VoxelBuilder(FINISHES)
   addPlinth(b, entrance.frontZ, COLORS.plinth)
-  addStudioBody(b)
-  addEntrance(
-    b,
-    entrance,
-    { wall: COLORS.wood, trim: COLORS.trim, bulb: COLORS.brass },
-    { chaseBulbs: false },
-  )
-  addBoothFront(b, entrance.doorHalfWidth)
-  addSideDetails(b)
-
+  addVolumes(b)
+  addEntrance(b, entrance, { wall: COLORS.wall, trim: COLORS.trim, bulb: COLORS.footLight }, { chaseBulbs: false })
+  addLouvers(b, entrance.doorHalfWidth)
+  addSides(b)
+  addFootLights(b, entrance)
   return b.build()
 }

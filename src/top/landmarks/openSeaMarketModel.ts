@@ -3,6 +3,7 @@
  * 淡い石の壁に紺の腰壁とコーニス、付け柱と縦長の窓。
  * 入口脇は台座に小さな彫刻を置いた展示ニッチ。点滅・流れる電球は使わず、静かな間接光だけ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -30,6 +31,14 @@ const COLORS = {
   marbleShade: '#cfccc4',
   brass: '#b89a64',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth', 'step', 'stone', 'stoneShade', 'marble', 'marbleShade'],
+  lacquer: ['navy', 'navyDark'],
+  metal: ['roof', 'roofDark', 'brass'],
+  glass: ['windowGlass', 'clerestory'],
+})
 
 const BODY_TOP_Y = 4.25
 const SAWTOOTH = { teeth: 3, steps: 4, stepHeight: 0.2 } as const
@@ -163,7 +172,7 @@ function addDisplayNiches(b: VoxelBuilder, doorHalfWidth: number) {
 }
 
 export function buildOpenSeaMarketModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   // 正面の石段の見切り

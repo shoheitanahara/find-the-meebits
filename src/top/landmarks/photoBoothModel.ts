@@ -5,6 +5,7 @@
  * 壁に絵柄は描かない。
  * 右側は Visit Pass の看板が立つので控えめに。光は静的なものだけ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -26,6 +27,14 @@ const COLORS = {
   curtainFold: '#86202a',
   softLight: '#f4e6c8',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth'],
+  lacquer: ['body', 'bodyLight', 'trim', 'booth'],
+  metal: ['frame', 'boothTrim'],
+  fabric: ['curtain', 'curtainFold'],
+})
 
 /** 撮影背景の色見本（以前の外観から引き継ぐ） */
 const SWATCHES = ['#638596', '#f2c94c', '#8550a0', '#e07a6a', '#3d6bb3'] as const
@@ -105,7 +114,7 @@ function addRightWindow(b: VoxelBuilder, doorHalfWidth: number) {
 }
 
 export function buildPhotoBoothModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   b.shell({ ...bodyBox(BODY_TOP_Y), cell: 0.5, color: COLORS.body, jitter: 0.06 })

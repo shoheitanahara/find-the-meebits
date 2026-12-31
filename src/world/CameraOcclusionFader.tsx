@@ -108,6 +108,12 @@ function beginFade(root: Object3D): FadeEntry {
     }
     const clones = materials.map((material) => {
       const clone = material.clone()
+      // clone() は独自シェーダーと defines を引き継がない（透けた瞬間に見た目が変わる）
+      if (Object.hasOwn(material, 'onBeforeCompile')) {
+        clone.onBeforeCompile = material.onBeforeCompile
+        clone.customProgramCacheKey = material.customProgramCacheKey
+        clone.defines = { ...material.defines }
+      }
       clone.transparent = true
       clone.depthWrite = false
       return clone

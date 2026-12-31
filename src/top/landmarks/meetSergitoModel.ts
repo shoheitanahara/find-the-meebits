@@ -3,6 +3,7 @@
  * しっくい壁に焦げ茶の木組み、段々の瓦屋根と煙突、作業窓と道具掛け、丸太の山。
  * 建物の横には切り株の台座に立つ木彫りの Sergito 像（VRM は AttractionBuilding 側）。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -37,6 +38,14 @@ const COLORS = {
   plaque: '#d4a060',
   plaqueText: '#3a2818',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['stone', 'stoneDark'],
+  brick: ['chimney'],
+  wood: ['timber', 'timberLight', 'windowFrame', 'pegboard', 'handle', 'logBark', 'plank'],
+  metal: ['steel', 'plaque'],
+})
 
 const BODY_TOP_Y = 3.85
 const ROOF = { steps: 6, stepHeight: 0.3, stepInset: 0.55, overhang: 0.4 } as const
@@ -281,7 +290,7 @@ function addStatuePedestal(b: VoxelBuilder) {
 }
 
 export function buildMeetSergitoModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addStoneBase(b, entrance.frontZ)
   addTimberBody(b)

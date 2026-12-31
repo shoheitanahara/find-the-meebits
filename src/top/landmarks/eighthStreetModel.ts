@@ -2,6 +2,7 @@
  * 8th Street — 夜のブリック町屋（Plaza 東）。
  * 正面だけでなく側面にも窓・コーニス・避難階段を付け、路地の厚みを出す。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -25,6 +26,14 @@ const COLORS = {
   mortar: '#3a2a28',
   blade: '#1a1216',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth'],
+  brick: ['brick', 'brickDark', 'wing'],
+  metal: ['iron', 'ironLight', 'brass', 'blade'],
+  wood: ['roof'],
+})
 
 /** 主棟はやや右寄せ（L字の横棟を左に逃がす） */
 const MAIN = {
@@ -249,7 +258,7 @@ function addStreetLampIcon(b: VoxelBuilder) {
 }
 
 export function buildEighthStreetModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   addMainHouse(b)

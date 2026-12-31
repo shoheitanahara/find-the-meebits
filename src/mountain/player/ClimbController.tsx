@@ -14,6 +14,7 @@ import { hasSupportBelow, isAtGoal, resolveHorizontal, resolveVertical, resetBod
 import { useMountainControlsStore } from '../controlsStore'
 import { useMountainStore } from '../store'
 import { getClimbTheme } from '../climbTheme'
+import { getJellyOffset, hitJelly } from '../jelly/jellyImpact'
 import { getSharedTimeOfDay } from '../../park/outdoorTimeOfDay'
 import { applyPopcornArmPose, placePopcornAtHand } from '../../world/popcorn/usePopcornCarry'
 
@@ -34,6 +35,8 @@ const FALL = {
 
 const fallCamPos = new Vector3()
 const fallDir = new Vector3()
+
+const isJelly = getClimbTheme().id === 'neon'
 
 /** 8th Street / パークと同系統の足踏み間隔 */
 const WALK_STEP_INTERVAL_SEC = 0.34
@@ -200,7 +203,11 @@ export function ClimbController({ enabled }: { enabled: boolean }) {
     body.x += body.vx * dt
     body.z += body.vz * dt
     resolveHorizontal(body)
+    const wasAirborne = !body.onGround
+    const fallSpeed = -body.vy
     resolveVertical(body, dt)
+    // ゼリーの揺れ（見た目だけ）
+    if (isJelly && wasAirborne && body.onGround) hitJelly(body.x, body.z, fallSpeed)
 
     if (body.onGround) {
       lastGroundYRef.current = body.y
@@ -242,7 +249,8 @@ export function ClimbController({ enabled }: { enabled: boolean }) {
 
     const group = groupRef.current
     if (group) {
-      group.position.set(body.x, body.y, body.z)
+      const sink = isJelly && body.onGround ? getJellyOffset(body.x, body.z) : 0
+      group.position.set(body.x, body.y + sink, body.z)
       group.rotation.y = facingYRef.current
     }
 

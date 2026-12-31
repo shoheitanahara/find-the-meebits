@@ -13,20 +13,21 @@ import { getBlockTexture } from '../blockTextures'
 import { getClimbTheme } from '../climbTheme'
 import { Stars } from '@react-three/drei'
 import { applyOutdoorTimeOfDay, getSharedTimeOfDay, type OutdoorLook } from '../../park/outdoorTimeOfDay'
-import { createNeonBlockMaterial } from '../neonBlockMaterials'
+import { JellyAtmosphere, JellyBubbles, JellyMountain } from '../jelly/JellyWorld'
 import { useMountainStore } from '../store'
 import { MountainLanterns } from './MountainLanterns'
 
 const scratch = new Object3D()
 
-/** 柱インスタンスでソリッドな山を描画（meeb=マイクラ / neon=テトリス） */
+/** 柱インスタンスでソリッドな山を描画（meeb=マイクラ / neon=ゼリー → jelly/JellyWorld） */
 export function VoxelMountain() {
   const terrainVersion = useMountainStore((state) => state.terrainVersion)
   const theme = getClimbTheme()
   const runtime = getMountainRuntime()
   const { tops, shafts } = useMemo(
-    () => splitColumns(runtime.columns),
-    [terrainVersion, runtime.columns],
+    // ゼリーの山は JellyMountain が描く
+    () => splitColumns(theme.id === 'neon' ? [] : runtime.columns),
+    [terrainVersion, runtime.columns, theme.id],
   )
   const flag = theme.flag
   const period = theme.id === 'meeb' ? getSharedTimeOfDay() : 'noon'
@@ -34,8 +35,14 @@ export function VoxelMountain() {
 
   return (
     <group key={`${theme.id}-${terrainVersion}`}>
-      {theme.voidMode === 'abyss' ? <NeonAbyssVoid /> : <MinecraftVoid />}
-      {theme.id === 'neon' ? <NeonSparkles /> : null}
+      {theme.id === 'neon' ? (
+        <>
+          <JellyMountain terrainVersion={terrainVersion} />
+          <JellyBubbles />
+        </>
+      ) : (
+        <MinecraftVoid />
+      )}
       {lit ? <MountainLanterns night={period === 'night'} terrainVersion={terrainVersion} /> : null}
 
       {shafts.map((group) => (
@@ -44,7 +51,6 @@ export function VoxelMountain() {
           kind={group.kind}
           mode="shaft"
           positions={group.positions}
-          neon={theme.id === 'neon'}
         />
       ))}
       {tops.map((group) => (
@@ -53,7 +59,6 @@ export function VoxelMountain() {
           kind={group.kind}
           mode="top"
           positions={group.positions}
-          neon={theme.id === 'neon'}
         />
       ))}
 
@@ -150,17 +155,15 @@ function TexturedColumnBatch({
   kind,
   mode,
   positions,
-  neon,
 }: {
   kind: BlockKind
   mode: 'top' | 'shaft'
   positions: BatchPos[]
-  neon: boolean
 }) {
   const meshRef = useRef<InstancedMesh>(null)
   const material = useMemo(
-    () => (neon ? createNeonBlockMaterial(kind, mode) : createMeebBlockMaterial(kind, mode)),
-    [kind, mode, neon],
+    () => createMeebBlockMaterial(kind, mode),
+    [kind, mode],
   )
 
   useLayoutEffect(() => {
@@ -262,136 +265,6 @@ function MinecraftVoid() {
   )
 }
 
-/** 暗黒奈落 — マグマではなく深い虚無＋薄いネオンの亀裂 */
-function NeonAbyssVoid() {
-  const veilRef = useRef<Mesh>(null)
-
-  const riftCells = useMemo(() => {
-    const cells: { x: number; z: number; shade: number }[] = []
-    for (let z = 22; z >= -290; z -= 3) {
-      for (let x = -26; x <= 26; x += 3) {
-        const n = Math.abs((x * 19 + z * 29) % 11)
-        if (n > 3) continue
-        cells.push({ x, z, shade: n / 11 })
-      }
-    }
-    return cells
-  }, [])
-
-  useFrame((state) => {
-    const t = state.clock.elapsedTime
-    if (veilRef.current) {
-      const mat = veilRef.current.material as { emissiveIntensity?: number; opacity?: number }
-      if (mat.emissiveIntensity !== undefined) {
-        mat.emissiveIntensity = 0.28 + Math.sin(t * 0.9) * 0.06
-      }
-      if (mat.opacity !== undefined) {
-        mat.opacity = 0.34 + Math.sin(t * 0.7) * 0.05
-      }
-    }
-  })
-
-  return (
-    <group>
-      <mesh position={[0, -6.2, -120]} receiveShadow>
-        <boxGeometry args={[170, 5, 390]} />
-        <meshStandardMaterial color="#080414" roughness={1} />
-      </mesh>
-      <mesh position={[0, -3.6, -120]} receiveShadow>
-        <boxGeometry args={[160, 1.6, 380]} />
-        <meshStandardMaterial color="#120820" roughness={1} />
-      </mesh>
-      <mesh ref={veilRef} position={[0, -2.2, -120]}>
-        <boxGeometry args={[156, 0.2, 376]} />
-        <meshStandardMaterial
-          color="#1a1030"
-          emissive="#5a28b8"
-          emissiveIntensity={0.28}
-          transparent
-          opacity={0.34}
-          depthWrite={false}
-          roughness={0.95}
-        />
-      </mesh>
-      <AbyssRifts cells={riftCells} />
-      {/* 奈落側の補助光 */}
-      <pointLight position={[0, -1.2, 8]} intensity={9} distance={36} color="#9a68f0" />
-      <pointLight position={[8, -1.2, -50]} intensity={8} distance={34} color="#68d8f8" />
-      <pointLight position={[-6, -1.2, -110]} intensity={7} distance={32} color="#f068d0" />
-      <pointLight position={[0, -1.2, -180]} intensity={6.5} distance={32} color="#8860e0" />
-      <pointLight position={[0, -1.2, -250]} intensity={5.5} distance={30} color="#5a4890" />
-      {/* コース側のキー／フィル（ブロックを照らして発色させる） */}
-      <pointLight position={[0, 14, 8]} intensity={48} distance={70} color="#ffffff" />
-      <pointLight position={[12, 18, -40]} intensity={38} distance={60} color="#e8d8ff" />
-      <pointLight position={[-12, 18, -90]} intensity={36} distance={58} color="#d0f0ff" />
-      <pointLight position={[0, 20, -150]} intensity={34} distance={60} color="#f0e0ff" />
-      <pointLight position={[0, 20, -220]} intensity={30} distance={56} color="#d8c0f8" />
-      <pointLight position={[0, 24, -70]} intensity={32} distance={80} color="#ffd0f8" />
-      <pointLight position={[8, 12, -20]} intensity={22} distance={40} color="#a8f0ff" />
-      <pointLight position={[-8, 12, -120]} intensity={20} distance={40} color="#ffb0e8" />
-    </group>
-  )
-}
-
-/** コース沿いの軽いきらめき（点数少なめ・1マテリアル） */
-function NeonSparkles() {
-  const meshRef = useRef<InstancedMesh>(null)
-  const matRef = useRef<MeshStandardMaterial>(null)
-
-  const sparks = useMemo(() => {
-    const list: { x: number; y: number; z: number; s: number }[] = []
-    for (let i = 0; i < 90; i += 1) {
-      const z = 12 - i * 3.2
-      const side = i % 2 === 0 ? 1 : -1
-      const x = side * (6 + (i % 5) * 1.4) + ((i * 17) % 7) - 3
-      const y = 4 + (i % 6) * 1.8 + ((i * 13) % 5) * 0.35
-      list.push({
-        x,
-        y,
-        z,
-        s: 0.08 + (i % 4) * 0.04,
-      })
-    }
-    return list
-  }, [])
-
-  useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    sparks.forEach((spark, index) => {
-      scratch.position.set(spark.x, spark.y, spark.z)
-      scratch.scale.setScalar(spark.s)
-      scratch.updateMatrix()
-      mesh.setMatrixAt(index, scratch.matrix)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [sparks])
-
-  useFrame((state) => {
-    const mat = matRef.current
-    if (!mat) return
-    const t = state.clock.elapsedTime
-    mat.emissiveIntensity = 0.85 + Math.sin(t * 2.4) * 0.35
-  })
-
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, sparks.length]} frustumCulled={false}>
-      <sphereGeometry args={[1, 6, 6]} />
-      <meshStandardMaterial
-        ref={matRef}
-        color="#fff0ff"
-        emissive="#ffb0f0"
-        emissiveIntensity={1}
-        transparent
-        opacity={0.85}
-        depthWrite={false}
-        roughness={0.35}
-      />
-    </instancedMesh>
-  )
-}
-
 function MagmaPatches({ cells }: { cells: { x: number; z: number; shade: number }[] }) {
   const meshRef = useRef<InstancedMesh>(null)
 
@@ -423,42 +296,18 @@ function MagmaPatches({ cells }: { cells: { x: number; z: number; shade: number 
   )
 }
 
-function AbyssRifts({ cells }: { cells: { x: number; z: number; shade: number }[] }) {
-  const meshRef = useRef<InstancedMesh>(null)
-
-  useLayoutEffect(() => {
-    const mesh = meshRef.current
-    if (!mesh) return
-    cells.forEach((cell, index) => {
-      scratch.position.set(cell.x, -1.95, cell.z)
-      scratch.scale.set(1.2 + cell.shade, 0.08, 2.4 + cell.shade * 2)
-      scratch.updateMatrix()
-      mesh.setMatrixAt(index, scratch.matrix)
-      scratch.scale.set(1, 1, 1)
-    })
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.computeBoundingSphere()
-  }, [cells])
-
-  return (
-    <instancedMesh ref={meshRef} args={[undefined, undefined, cells.length]}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial
-        color="#0a0418"
-        emissive="#7a3cff"
-        emissiveIntensity={0.55}
-        roughness={0.7}
-        transparent
-        opacity={0.75}
-      />
-    </instancedMesh>
-  )
-}
-
 export function MountainAtmosphere() {
   const theme = getClimbTheme()
+  if (theme.id === 'neon') {
+    return <JellyAtmosphere fogNear={theme.atmosphere.fogNear} fogFar={theme.atmosphere.fogFar} />
+  }
+  return <MeebAtmosphere />
+}
+
+function MeebAtmosphere() {
+  const theme = getClimbTheme()
   const a = theme.atmosphere
-  // Mt. Meeb はパークと同じ時間帯で明るさを変える（Jerry Mountain はネオンの世界観のまま）
+  // Mt. Meeb はパークと同じ時間帯で明るさを変える
   const look = useMemo(() => {
     const base: OutdoorLook = {
       background: a.background,
@@ -473,7 +322,6 @@ export function MountainAtmosphere() {
       fill: 1,
       showStars: false,
     }
-    if (theme.id !== 'meeb') return base
     const period = getSharedTimeOfDay()
     const look = applyOutdoorTimeOfDay(base, period)
     // 山は日陰の面が多く、そのままだと夜は暗すぎる → 月明かりで青白く持ち上げる
@@ -492,7 +340,7 @@ export function MountainAtmosphere() {
       }
     }
     return look
-  }, [a, theme.id])
+  }, [a])
   return (
     <>
       <color attach="background" args={[look.background]} />

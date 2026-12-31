@@ -5,9 +5,8 @@ import { Suspense, useMemo, useRef, type ReactNode } from 'react'
 import type { Mesh } from 'three'
 import type { Attraction } from './topConfig'
 import { VisitPassPromoBoard } from './VisitPassPromoBoard'
-import { VoxelBlockMat } from './VoxelBlockMat'
-import type { BlockKind } from '../mountain/config'
-import { getNeonBlockMaterial } from '../mountain/neonBlockMaterials'
+import { TiledBlock } from './TiledBlock'
+import { JerryMountainLandmark } from './JerryMountainLandmark'
 import { buildEighthStreetModel, EIGHTH_STREET_ICON } from './landmarks/eighthStreetModel'
 import { buildHipHopClubModel } from './landmarks/hipHopClubModel'
 import { buildJazzBarModel } from './landmarks/jazzBarModel'
@@ -24,31 +23,34 @@ import {
   SERGITO_STATUE_BASE_Y,
 } from './landmarks/meetSergitoModel'
 import { buildOpenSeaMarketModel, OPEN_SEA_LOGO } from './landmarks/openSeaMarketModel'
-import { buildShoreFishingModel, SHORE_FISHING_ICON } from './landmarks/shoreFishingModel'
-import { buildShootingGalleryModel } from './landmarks/shootingGalleryModel'
+import { buildShoreFishingModel } from './landmarks/shoreFishingModel'
+import { SpaceStationLandmark, StarlightBayLandmark } from './landmarks/SpaceLandmarks'
+import { buildShootingGalleryModel, SHOOTING_TARGET } from './landmarks/shootingGalleryModel'
 import { buildRunwayModel } from './landmarks/runwayModel'
 import { buildLookLockerModel } from './landmarks/lookLockerModel'
 import { buildPhotoBoothModel } from './landmarks/photoBoothModel'
 import { SERGITO_MEEBIT_ID } from '../meetSergito/config'
 import { VrmSculpture } from '../world/VrmSculpture'
 import type { VoxelModel } from './voxel/voxelBuilder'
-import { VoxelModelMesh } from './voxel/VoxelModelMesh'
+import { VoxelModelMesh, type VoxelBuildingLook } from './voxel/VoxelModelMesh'
+import { getEntranceHollowMaterial } from './entranceHollow'
+import { getFinishMaterial } from './voxel/buildingFinish'
 import { OCCLUDER_USER_DATA } from '../world/CameraOcclusionFader'
 
 /**
  * Park アトラクションのランドマーク入口。
  * - find: ドーム付き美術館
- * - traits: ネオン円筒タワー
+ * - traits: 白い船体の宇宙ステーション
  * - street: L字レンガ町屋＋アーチ
  * - mountain: ボクセル山エントランス（Mt. Meeb）
- * - neon: テトリス風積みブロック塔（Jerry Mountain）
+ * - neon: ゼリーのブロックを積んだ小山（Jerry Mountain）
  * - runway: 暗いパビリオン＋発光ランウェイ
  * - closet: カルチャー調のルックロッカー（きせかえ試着室）
  * - sergito: シーエリアの工房（Meet Sergito）
  * - fishing: シーエリア西のショアフィッシング
  * - opensea: シーエリア中央の OpenSea Market
- * - shooting: マウンテンエリアの木造射的場
- * - starlight: アストロ中央のスターライトラッシュ
+ * - shooting: マウンテンエリアのロッジの射的バー
+ * - starlight: アストロ中央の発着ベイ（屋根のレールに船）
  * - cinema: アストロ西のドキュメンタリー映画館
  * - learnArt: Music & Art 中央の現代アート上映
  * - jazzBar: Music & Art 東のジャズバー
@@ -88,7 +90,7 @@ export function AttractionBuilding({
                           : attraction.id === 'cinema'
                             ? '#5ce0ff'
                           : attraction.id === 'podcast'
-                            ? '#ff9a3c'
+                            ? '#b8763a'
                           : attraction.id === 'hiphop'
                             ? '#e85cff'
                           : attraction.id === 'learnArt'
@@ -105,11 +107,7 @@ export function AttractionBuilding({
       {attraction.id === 'find' ? (
         <MuseumLandmark color={attraction.color} roofColor={attraction.roofColor} accent={accent} />
       ) : attraction.id === 'traits' ? (
-        <TraitTowerLandmark
-          color={attraction.color}
-          roofColor={attraction.roofColor}
-          accent={accent}
-        />
+        <SpaceStationLandmark footprint={attraction.footprint} />
       ) : attraction.id === 'street' ? (
         <VoxelLandmark
           build={buildEighthStreetModel}
@@ -141,12 +139,7 @@ export function AttractionBuilding({
           />
         </VoxelLandmark>
       ) : attraction.id === 'fishing' ? (
-        <VoxelLandmark
-          build={buildShoreFishingModel}
-          footprint={attraction.footprint}
-          icon={SHORE_FISHING_ICON}
-          iconLightColor="#bfe8ff"
-        />
+        <VoxelLandmark build={buildShoreFishingModel} footprint={attraction.footprint} />
       ) : attraction.id === 'opensea' ? (
         <VoxelLandmark build={buildOpenSeaMarketModel} footprint={attraction.footprint}>
           {/* 画像の読み込み待ちをここで受け止める（シーン全体・ページ全体を止めない） */}
@@ -155,9 +148,11 @@ export function AttractionBuilding({
           </Suspense>
         </VoxelLandmark>
       ) : attraction.id === 'shooting' ? (
-        <VoxelLandmark build={buildShootingGalleryModel} footprint={attraction.footprint} />
+        <VoxelLandmark build={buildShootingGalleryModel} footprint={attraction.footprint}>
+          <ShootingGalleryTarget />
+        </VoxelLandmark>
       ) : attraction.id === 'starlight' ? (
-        <StarlightDomeLandmark color={attraction.color} accent={accent} />
+        <StarlightBayLandmark footprint={attraction.footprint} />
       ) : attraction.id === 'cinema' ? (
         <CinemaLandmark color={attraction.color} accent={accent} />
       ) : attraction.id === 'podcast' ? (
@@ -242,24 +237,14 @@ function MountainLandmark({
   return (
     <group>
       {tiers.map((tier, index) => (
-        <mesh key={index} position={[0, tier.y, -0.35]} castShadow receiveShadow>
-          <boxGeometry args={[tier.w, tier.h, tier.d]} />
-          <VoxelBlockMat kind={tier.kind} face={tier.kind === 'grass' ? 'top' : 'all'} />
-        </mesh>
+        <TiledBlock key={index} position={[0, tier.y, -0.35]} size={[tier.w, tier.h, tier.d]} kind={tier.kind} />
       ))}
       {/* 脇の岩塊 */}
-      <mesh position={[-2.8, 1.5, -1.4]} castShadow receiveShadow>
-        <boxGeometry args={[2.4, 2.8, 3.2]} />
-        <VoxelBlockMat kind="stone" />
-      </mesh>
-      <mesh position={[2.6, 1.3, -1.0]} castShadow receiveShadow>
-        <boxGeometry args={[2.1, 2.4, 2.8]} />
-        <VoxelBlockMat kind="dirt" />
-      </mesh>
+      <TiledBlock position={[-2.8, 1.5, -1.4]} size={[2.4, 2.8, 3.2]} kind="stone" />
+      <TiledBlock position={[2.6, 1.3, -1.0]} size={[2.1, 2.4, 2.8]} kind="dirt" />
       {/* 山頂旗 */}
-      <mesh position={[0, 5.85, -0.2]} castShadow>
+      <mesh position={[0, 5.85, -0.2]} castShadow material={getFinishMaterial({ finish: 'metal', color: '#d8c8a0' })}>
         <cylinderGeometry args={[0.06, 0.07, 1.4, 8]} />
-        <meshStandardMaterial color="#d8c8a0" />
       </mesh>
       <mesh position={[0.45, 6.35, -0.2]} castShadow>
         <boxGeometry args={[0.9, 0.55, 0.06]} />
@@ -270,87 +255,6 @@ function MountainLandmark({
         doorHalfWidth={footprint.doorHalfWidth}
         accent={accent}
       />
-    </group>
-  )
-}
-
-/** テトリス風ネオン積み塔 — コースと同じゼリーブロック質感 */
-function JerryMountainLandmark({
-  accent,
-  footprint,
-}: {
-  accent: string
-  footprint: Attraction['footprint']
-}) {
-  const blocks: Array<{
-    x: number
-    y: number
-    z: number
-    w: number
-    h: number
-    d: number
-    kind: BlockKind | null
-  }> = [
-    { x: 0, y: 0.35, z: -0.2, w: 6.4, h: 0.7, d: 6.2, kind: null },
-    { x: -1.4, y: 1.15, z: -0.4, w: 2.4, h: 0.9, d: 2.4, kind: 'grass' },
-    { x: 1.0, y: 1.15, z: -0.3, w: 2.8, h: 0.9, d: 2.2, kind: 'stone' },
-    { x: -0.2, y: 2.1, z: -0.5, w: 3.6, h: 0.95, d: 2.6, kind: 'dirt' },
-    { x: -1.6, y: 3.05, z: -0.6, w: 1.8, h: 0.9, d: 1.8, kind: 'gravel' },
-    { x: 0.6, y: 3.05, z: -0.55, w: 2.6, h: 0.9, d: 1.9, kind: 'darkStone' },
-    { x: -0.3, y: 4.0, z: -0.7, w: 2.2, h: 0.95, d: 2.0, kind: 'sand' },
-    { x: 0.1, y: 4.95, z: -0.75, w: 1.5, h: 0.85, d: 1.5, kind: 'path' },
-  ]
-
-  return (
-    <group>
-      {blocks.map((b, index) => (
-        <mesh
-          key={index}
-          position={[b.x, b.y, b.z]}
-          castShadow
-          receiveShadow
-          material={
-            b.kind
-              ? getNeonBlockMaterial(b.kind, 'top')
-              : undefined
-          }
-        >
-          <boxGeometry args={[b.w, b.h, b.d]} />
-          {!b.kind ? (
-            <meshStandardMaterial
-              color="#12081c"
-              emissive="#1a0830"
-              emissiveIntensity={0.12}
-              roughness={0.7}
-            />
-          ) : null}
-        </mesh>
-      ))}
-      <mesh
-        position={[-2.7, 1.6, -1.3]}
-        castShadow
-        material={getNeonBlockMaterial('stone', 'shaft')}
-      >
-        <boxGeometry args={[1.6, 2.4, 1.6]} />
-      </mesh>
-      <mesh
-        position={[2.6, 1.4, -1.1]}
-        castShadow
-        material={getNeonBlockMaterial('darkStone', 'shaft')}
-      >
-        <boxGeometry args={[1.5, 2.0, 1.5]} />
-      </mesh>
-      <mesh position={[0, 5.7, -0.6]} castShadow>
-        <cylinderGeometry args={[0.05, 0.06, 1.1, 8]} />
-        <meshStandardMaterial color="#9aa0b8" />
-      </mesh>
-      <mesh position={[0.4, 6.1, -0.6]} castShadow>
-        <boxGeometry args={[0.8, 0.45, 0.05]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.35} />
-      </mesh>
-      <pointLight position={[0, 3.2, 1.2]} intensity={7} distance={10} color="#a04090" />
-      <pointLight position={[-1.5, 2.4, 0.8]} intensity={4.5} distance={8} color="#3a8068" />
-      <JellyGatePillars frontZ={footprint.halfDepth} doorHalfWidth={footprint.doorHalfWidth} />
     </group>
   )
 }
@@ -377,15 +281,9 @@ function MountainTrailPortal({
     <group>
       {[-1, 1].map((side) => (
         <group key={side}>
-          <mesh position={[side * x, height / 2, z]} castShadow receiveShadow>
-            <boxGeometry args={[pillarWidth, height, depth]} />
-            <VoxelBlockMat kind="stone" />
-          </mesh>
+          <TiledBlock position={[side * x, height / 2, z]} size={[pillarWidth, height, depth]} kind="stone" />
           {/* 柱の足元の石 */}
-          <mesh position={[side * (x + 0.35), 0.3, z + 0.1]} castShadow receiveShadow>
-            <boxGeometry args={[0.6, 0.6, 0.8]} />
-            <VoxelBlockMat kind="stone" />
-          </mesh>
+          <TiledBlock position={[side * (x + 0.35), 0.3, z + 0.1]} size={[0.6, 0.6, 0.8]} kind="stone" />
           {/* 柱のランタン（点滅なし） */}
           <mesh position={[side * (x + pillarWidth / 2 + 0.08), 2.55, frontZ - 0.2]}>
             <boxGeometry args={[0.2, 0.28, 0.2]} />
@@ -399,56 +297,11 @@ function MountainTrailPortal({
         </group>
       ))}
       {/* まぐさ石と木の梁 */}
-      <mesh position={[0, height + 0.25, z]} castShadow receiveShadow>
-        <boxGeometry args={[doorHalfWidth * 2 + pillarWidth * 2 + 0.3, 0.5, depth]} />
-        <VoxelBlockMat kind="stone" />
-      </mesh>
-      <mesh position={[0, height - 0.1, frontZ - 0.02]} castShadow>
+      <TiledBlock position={[0, height + 0.25, z]} size={[doorHalfWidth * 2 + pillarWidth * 2 + 0.3, 0.5, depth]} kind="stone" />
+      <mesh position={[0, height - 0.1, frontZ - 0.02]} castShadow material={getFinishMaterial({ finish: 'wood', color: '#5a4030', box: [doorHalfWidth * 2 + 0.1, 0.2, 0.2] })}>
         <boxGeometry args={[doorHalfWidth * 2 + 0.1, 0.2, 0.2]} />
-        <meshStandardMaterial color="#5a4030" roughness={0.85} />
       </mesh>
       <pointLight position={[0, 2.6, frontZ + 0.8]} intensity={4} distance={6} color={accent} />
-    </group>
-  )
-}
-
-const LINTEL_STEPS = [0, 1, 2, 3, 4, 5] as const
-
-/** Jerry Mountain の入口: ゼリーブロックを積んだ門柱とまぐさ */
-function JellyGatePillars({ frontZ, doorHalfWidth }: { frontZ: number; doorHalfWidth: number }) {
-  const cube = 0.62
-  const x = doorHalfWidth + cube / 2 + 0.02
-  const z = frontZ - cube / 2 - 0.05
-  const columns: Array<{ side: -1 | 1; kinds: BlockKind[] }> = [
-    { side: -1, kinds: ['stone', 'grass', 'darkStone', 'sand', 'gravel'] },
-    { side: 1, kinds: ['dirt', 'sand', 'stone', 'grass', 'darkStone'] },
-  ]
-  return (
-    <group>
-      {columns.map(({ side, kinds }) =>
-        kinds.map((kind, i) => (
-          <mesh
-            key={`${side}-${i}`}
-            position={[side * x, cube / 2 + i * cube, z]}
-            castShadow
-            receiveShadow
-            material={getNeonBlockMaterial(kind, i === kinds.length - 1 ? 'top' : 'shaft')}
-          >
-            <boxGeometry args={[cube - 0.02, cube - 0.02, cube - 0.02]} />
-          </mesh>
-        )),
-      )}
-      {/* まぐさ: 左右の柱の中心どうしを等間隔のブロックでつなぐ */}
-      {LINTEL_STEPS.map((t) => (
-        <mesh
-          key={`lintel-${t}`}
-          position={[-x + (2 * x * t) / (LINTEL_STEPS.length - 1), cube * 5 + cube / 2, z]}
-          castShadow
-          material={getNeonBlockMaterial(t % 2 === 0 ? 'path' : 'gravel', 'top')}
-        >
-          <boxGeometry args={[cube - 0.04, cube - 0.02, cube - 0.02]} />
-        </mesh>
-      ))}
     </group>
   )
 }
@@ -472,40 +325,34 @@ function MuseumLandmark({
           position={[0, 0.1 + step * 0.14, 3.55 - step * 0.35]}
           castShadow
           receiveShadow
-        >
+         material={getFinishMaterial({ finish: 'stone', color: '#9a9288', box: [6.2 - step * 0.4, 0.16, 0.7] })}>
           <boxGeometry args={[6.2 - step * 0.4, 0.16, 0.7]} />
-          <meshStandardMaterial color="#9a9288" roughness={0.9} />
         </mesh>
       ))}
 
       {/* 中央本館 */}
-      <mesh position={[0, 2.6, 0]} castShadow receiveShadow>
+      <mesh position={[0, 2.6, 0]} castShadow receiveShadow material={getFinishMaterial({ finish: 'stone', color: color, box: [6.4, 5.2, 6.2] })}>
         <boxGeometry args={[6.4, 5.2, 6.2]} />
-        <meshStandardMaterial color={color} roughness={0.86} />
       </mesh>
 
       {/* 両翼（中央本館 半幅 3.2 に内側を密着） */}
       {[-4.5, 4.5].map((x) => (
-        <mesh key={`wing-${x}`} position={[x, 1.7, 0.3]} castShadow receiveShadow>
+        <mesh key={`wing-${x}`} position={[x, 1.7, 0.3]} castShadow receiveShadow material={getFinishMaterial({ finish: 'stone', color: '#c4bdb2', box: [2.6, 3.4, 4.2] })}>
           <boxGeometry args={[2.6, 3.4, 4.2]} />
-          <meshStandardMaterial color="#c4bdb2" roughness={0.88} />
         </mesh>
       ))}
 
       {/* コーニス */}
-      <mesh position={[0, 5.3, 0]} castShadow>
+      <mesh position={[0, 5.3, 0]} castShadow material={getFinishMaterial({ finish: 'stone', color: '#e4ddd2', box: [6.8, 0.28, 6.5] })}>
         <boxGeometry args={[6.8, 0.28, 6.5]} />
-        <meshStandardMaterial color="#e4ddd2" roughness={0.78} />
       </mesh>
 
       {/* ドーム */}
-      <mesh position={[0, 6.55, -0.2]} castShadow>
+      <mesh position={[0, 6.55, -0.2]} castShadow material={getFinishMaterial({ finish: 'metal', color: roofColor })}>
         <sphereGeometry args={[2.15, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color={roofColor} metalness={0.35} roughness={0.45} />
       </mesh>
-      <mesh position={[0, 7.85, -0.2]} castShadow>
+      <mesh position={[0, 7.85, -0.2]} castShadow material={getFinishMaterial({ finish: 'metal', color: accent })}>
         <cylinderGeometry args={[0.22, 0.28, 0.7, 12]} />
-        <meshStandardMaterial color={accent} metalness={0.55} roughness={0.35} />
       </mesh>
       <mesh position={[0, 8.35, -0.2]} castShadow>
         <sphereGeometry args={[0.28, 12, 10]} />
@@ -521,25 +368,21 @@ function MuseumLandmark({
       {/* 列柱 */}
       {[-2.4, -0.8, 0.8, 2.4].map((x) => (
         <group key={`col-${x}`} position={[x, 0, 3.15]}>
-          <mesh position={[0, 0.35, 0]} castShadow>
+          <mesh position={[0, 0.35, 0]} castShadow material={getFinishMaterial({ finish: 'stone', color: '#cfc6b8', box: [0.48, 0.25, 0.48] })}>
             <boxGeometry args={[0.48, 0.25, 0.48]} />
-            <meshStandardMaterial color="#cfc6b8" roughness={0.8} />
           </mesh>
-          <mesh position={[0, 2.5, 0]} castShadow>
+          <mesh position={[0, 2.5, 0]} castShadow material={getFinishMaterial({ finish: 'stone', color: '#ebe4d8' })}>
             <cylinderGeometry args={[0.18, 0.22, 4.0, 14]} />
-            <meshStandardMaterial color="#ebe4d8" roughness={0.75} />
           </mesh>
-          <mesh position={[0, 4.6, 0]} castShadow>
+          <mesh position={[0, 4.6, 0]} castShadow material={getFinishMaterial({ finish: 'stone', color: '#cfc6b8', box: [0.46, 0.22, 0.46] })}>
             <boxGeometry args={[0.46, 0.22, 0.46]} />
-            <meshStandardMaterial color="#cfc6b8" roughness={0.8} />
           </mesh>
         </group>
       ))}
 
       {/* ペディメント帯 */}
-      <mesh position={[0, 5.55, 3.15]} castShadow>
+      <mesh position={[0, 5.55, 3.15]} castShadow material={getFinishMaterial({ finish: 'stone', color: '#d8d0c4', box: [5.8, 0.55, 0.35] })}>
         <boxGeometry args={[5.8, 0.55, 0.35]} />
-        <meshStandardMaterial color="#d8d0c4" roughness={0.8} />
       </mesh>
       <mesh position={[0, 5.55, 3.35]}>
         <boxGeometry args={[5.2, 0.08, 0.06]} />
@@ -619,23 +462,19 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
   return (
     <group>
       {/* 基壇 */}
-      <mesh position={[0, 0.14, 0]} receiveShadow>
+      <mesh position={[0, 0.14, 0]} receiveShadow material={getFinishMaterial({ finish: 'lacquer', color: hull, box: [7.6, 0.28, 6.8] })}>
         <boxGeometry args={[7.6, 0.28, 6.8]} />
-        <meshStandardMaterial color={hull} roughness={0.62} metalness={0.35} />
       </mesh>
       {/* 本館 */}
-      <mesh position={[0, 2.05, -0.45]} castShadow receiveShadow>
+      <mesh position={[0, 2.05, -0.45]} castShadow receiveShadow material={getFinishMaterial({ finish: 'lacquer', color: color, box: [6.4, 3.8, 5.6] })}>
         <boxGeometry args={[6.4, 3.8, 5.6]} />
-        <meshStandardMaterial color={color} roughness={0.55} metalness={0.28} />
       </mesh>
       {/* 上部パラペット＋センタークレスト */}
-      <mesh position={[0, 4.15, -0.45]} castShadow>
+      <mesh position={[0, 4.15, -0.45]} castShadow material={getFinishMaterial({ finish: 'metal', color: panel, box: [6.9, 0.42, 6.0] })}>
         <boxGeometry args={[6.9, 0.42, 6.0]} />
-        <meshStandardMaterial color={panel} roughness={0.45} metalness={0.4} />
       </mesh>
-      <mesh position={[0, 4.7, 2.0]} castShadow>
+      <mesh position={[0, 4.7, 2.0]} castShadow material={getFinishMaterial({ finish: 'lacquer', color: trim, box: [1.1, 0.85, 0.45] })}>
         <boxGeometry args={[1.1, 0.85, 0.45]} />
-        <meshStandardMaterial color={trim} roughness={0.5} metalness={0.35} />
       </mesh>
       <mesh position={[0, 5.2, 2.0]}>
         <sphereGeometry args={[0.22, 10, 10]} />
@@ -643,15 +482,13 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
       </mesh>
       {/* 正面階段（広め） */}
       {[0, 1, 2, 3].map((step) => (
-        <mesh key={step} position={[0, 0.14 + step * 0.16, 3.05 - step * 0.26]} castShadow receiveShadow>
+        <mesh key={step} position={[0, 0.14 + step * 0.16, 3.05 - step * 0.26]} castShadow receiveShadow material={getFinishMaterial({ finish: 'stone', color: '#1a2434', box: [5.0 - step * 0.32, 0.15, 0.52] })}>
           <boxGeometry args={[5.0 - step * 0.32, 0.15, 0.52]} />
-          <meshStandardMaterial color="#1a2434" roughness={0.78} metalness={0.2} />
         </mesh>
       ))}
       {/* チケットブース */}
-      <mesh position={[-2.55, 1.15, 2.45]} castShadow>
+      <mesh position={[-2.55, 1.15, 2.45]} castShadow material={getFinishMaterial({ finish: 'metal', color: panel, box: [1.65, 1.9, 1.25] })}>
         <boxGeometry args={[1.65, 1.9, 1.25]} />
-        <meshStandardMaterial color={panel} roughness={0.5} metalness={0.35} />
       </mesh>
       <mesh position={[-2.55, 1.45, 3.1]}>
         <planeGeometry args={[1.15, 0.75]} />
@@ -664,9 +501,8 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
       {/* ポスターケース 3連 */}
       {[-1.15, 0.15, 1.45].map((x, i) => (
         <group key={`poster-${x}`} position={[x, 2.25, 2.55]}>
-          <mesh castShadow>
+          <mesh castShadow material={getFinishMaterial({ finish: 'lacquer', color: '#121820', box: [0.95, 1.55, 0.14] })}>
             <boxGeometry args={[0.95, 1.55, 0.14]} />
-            <meshStandardMaterial color="#121820" roughness={0.4} metalness={0.5} />
           </mesh>
           <mesh position={[0, 0, 0.08]}>
             <planeGeometry args={[0.76, 1.28]} />
@@ -679,9 +515,8 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
         </group>
       ))}
       {/* キャノピー */}
-      <mesh position={[0, 3.15, 2.85]} castShadow>
+      <mesh position={[0, 3.15, 2.85]} castShadow material={getFinishMaterial({ finish: 'lacquer', color: '#101820', box: [6.4, 0.18, 1.8] })}>
         <boxGeometry args={[6.4, 0.18, 1.8]} />
-        <meshStandardMaterial color="#101820" roughness={0.45} metalness={0.4} />
       </mesh>
       {/* 点灯マーキー本体 */}
       <mesh position={[0, 3.65, 2.55]} castShadow>
@@ -703,20 +538,17 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
       <ChaseLights xs={[-2.7, -2.25, -1.8]} y={2.85} z={3.55} color={bulb} />
       <ChaseLights xs={[1.8, 2.25, 2.7]} y={2.85} z={3.55} color={bulb} />
       {/* 入口アーチ＋枠 */}
-      <mesh position={[0, 1.45, 2.7]} castShadow>
+      <mesh position={[0, 1.45, 2.7]} castShadow material={getFinishMaterial({ finish: 'lacquer', color: '#060a12', box: [2.55, 2.5, 0.4] })}>
         <boxGeometry args={[2.55, 2.5, 0.4]} />
-        <meshStandardMaterial color="#060a12" roughness={0.75} metalness={0.25} />
       </mesh>
-      <mesh position={[0, 2.85, 2.72]}>
+      <mesh position={[0, 2.85, 2.72]} material={getFinishMaterial({ finish: 'lacquer', color: trim, box: [2.85, 0.32, 0.45] })}>
         <boxGeometry args={[2.85, 0.32, 0.45]} />
-        <meshStandardMaterial color={trim} roughness={0.5} metalness={0.35} />
       </mesh>
       {/* 柱装飾 */}
       {[-3.1, 3.1].map((x) => (
         <group key={`col-${x}`}>
-          <mesh position={[x, 2.0, 2.15]} castShadow>
+          <mesh position={[x, 2.0, 2.15]} castShadow material={getFinishMaterial({ finish: 'metal', color: panel })}>
             <cylinderGeometry args={[0.22, 0.26, 3.6, 10]} />
-            <meshStandardMaterial color={panel} roughness={0.45} metalness={0.4} />
           </mesh>
           <mesh position={[x, 3.95, 2.15]}>
             <boxGeometry args={[0.55, 0.22, 0.55]} />
@@ -726,6 +558,28 @@ function CinemaLandmark({ color, accent }: { color: string; accent: string }) {
       ))}
       <pointLight position={[0, 3.55, 3.4]} intensity={18} distance={14} color={neon} />
       <pointLight position={[-2.55, 1.55, 3.3]} intensity={7} distance={7} color={bulb} />
+    </group>
+  )
+}
+
+/** 看板の下端より下を陰にする（addEntrance の張り出しの高さ） */
+const BUILDING_LOOK: VoxelBuildingLook = { eaveY: LANDMARK_LAYOUT.doorHeight + 0.2 }
+
+/** 射的場の妻に掛ける、同心円の木の的 */
+function ShootingGalleryTarget() {
+  const { y, z, radius } = SHOOTING_TARGET
+  return (
+    <group position={[0, y, z]} rotation={[Math.PI / 2, 0, 0]}>
+      {['#e2d6bc', '#a83c35', '#e2d6bc', '#c49a52'].map((color, i) => (
+        <mesh
+          key={i}
+          position={[0, i * 0.025, 0]}
+          material={getFinishMaterial({ finish: i === 3 ? 'metal' : 'wood', color })}
+          castShadow={i === 0}
+        >
+          <cylinderGeometry args={[radius * (1 - i * 0.26), radius * (1 - i * 0.26), 0.08, 32]} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -760,7 +614,7 @@ function VoxelLandmark({
 
   return (
     <group>
-      <VoxelModelMesh model={model} />
+      <VoxelModelMesh model={model} building={BUILDING_LOOK} />
       {children}
       {icon ? (
         <pointLight
@@ -770,140 +624,6 @@ function VoxelLandmark({
           color={iconLightColor ?? '#fff2e0'}
         />
       ) : null}
-    </group>
-  )
-}
-
-function StarlightDomeLandmark({ color, accent }: { color: string; accent: string }) {
-  const hullDark = '#0e1422'
-  const panel = '#2a3448'
-  return (
-    <group>
-      <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
-        <boxGeometry args={[6.4, 0.32, 5.8]} />
-        <meshStandardMaterial color={hullDark} roughness={0.55} metalness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.38, 0]} receiveShadow>
-        <boxGeometry args={[5.8, 0.1, 5.2]} />
-        <meshStandardMaterial color={panel} roughness={0.45} metalness={0.55} />
-      </mesh>
-      <mesh position={[0, 1.6, -0.4]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.2, 2.4, 2.4, 16]} />
-        <meshStandardMaterial color={color} roughness={0.42} metalness={0.62} />
-      </mesh>
-      <mesh position={[0, 3.15, -0.4]} castShadow>
-        <sphereGeometry args={[1.55, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial
-          color={accent}
-          emissive={accent}
-          emissiveIntensity={0.28}
-          transparent
-          opacity={0.55}
-          roughness={0.25}
-          metalness={0.4}
-        />
-      </mesh>
-      <mesh position={[0, 0.85, 1.5]} castShadow>
-        <boxGeometry args={[2.4, 1.2, 1.4]} />
-        <meshStandardMaterial color={panel} roughness={0.4} metalness={0.58} />
-      </mesh>
-      <mesh position={[0, 2.6, 1.55]}>
-        <torusGeometry args={[0.55, 0.06, 8, 20]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={0.65} />
-      </mesh>
-    </group>
-  )
-}
-
-/** Trait Hunt: ネオン円筒タワー（他棟と揃う高さ） */
-function TraitTowerLandmark({
-  color,
-  roofColor,
-  accent,
-}: {
-  color: string
-  roofColor: string
-  accent: string
-}) {
-  const neon = ['#ff6b9d', '#5ee0ff', '#ffe066', '#a78bfa'] as const
-
-  return (
-    <group>
-      {/* 基壇ディスク */}
-      <mesh position={[0, 0.16, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[3.4, 3.55, 0.32, 24]} />
-        <meshStandardMaterial color="#0d1822" metalness={0.35} roughness={0.5} />
-      </mesh>
-
-      {/* 本体タワー（旧 8m → 約 4m） */}
-      <mesh position={[0, 2.2, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[2.45, 2.7, 4.0, 24]} />
-        <meshStandardMaterial color={color} metalness={0.22} roughness={0.48} />
-      </mesh>
-
-      {/* ネオンリング */}
-      {[1.15, 2.25, 3.35].map((y, index) => (
-        <mesh key={`ring-${y}`} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[2.55 + index * 0.04, 0.07, 8, 40]} />
-          <meshStandardMaterial
-            color={neon[index % neon.length]}
-            emissive={neon[index % neon.length]}
-            emissiveIntensity={1.15}
-          />
-        </mesh>
-      ))}
-
-      {/* 縦ネオン */}
-      {Array.from({ length: 8 }, (_, index) => {
-        const a = (index / 8) * Math.PI * 2
-        return (
-          <mesh
-            key={`vneon-${index}`}
-            position={[Math.cos(a) * 2.55, 2.2, Math.sin(a) * 2.55]}
-            castShadow
-          >
-            <boxGeometry args={[0.09, 3.7, 0.09]} />
-            <meshStandardMaterial
-              color={neon[index % neon.length]}
-              emissive={neon[index % neon.length]}
-              emissiveIntensity={0.9}
-            />
-          </mesh>
-        )
-      })}
-
-      {/* トレイト見本オーブ（2段） */}
-      {([-1, 1] as const).map((side) =>
-        [0, 1].map((row) => (
-          <mesh
-            key={`orb-${side}-${row}`}
-            position={[side * 3.05, 1.45 + row * 1.15, 1.05]}
-            castShadow
-          >
-            <sphereGeometry args={[0.28, 14, 12]} />
-            <meshStandardMaterial
-              color={neon[(row + (side > 0 ? 1 : 0)) % neon.length]}
-              emissive={neon[(row + (side > 0 ? 1 : 0)) % neon.length]}
-              emissiveIntensity={0.85}
-              roughness={0.35}
-            />
-          </mesh>
-        )),
-      )}
-
-      {/* 上空ディスク屋根 */}
-      <mesh position={[0, 4.35, 0]} castShadow>
-        <cylinderGeometry args={[3.1, 2.2, 0.42, 24]} />
-        <meshStandardMaterial color={roofColor} metalness={0.4} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 4.62, 0]}>
-        <torusGeometry args={[2.35, 0.09, 8, 40]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={1.3} />
-      </mesh>
-      <mesh position={[0, 5.0, 0]} castShadow>
-        <sphereGeometry args={[0.42, 16, 12]} />
-        <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={1.0} />
-      </mesh>
     </group>
   )
 }
@@ -920,13 +640,11 @@ function EntrancePortal({
   const doorW = doorHalfWidth * 2
   return (
     <group position={[0, 0, frontZ]}>
-      <mesh position={[0, 0.12, 0.35]} receiveShadow>
+      <mesh position={[0, 0.12, 0.35]} receiveShadow material={getFinishMaterial({ finish: 'stone', color: '#101014', box: [doorW + 0.6, 0.24, 1.1] })}>
         <boxGeometry args={[doorW + 0.6, 0.24, 1.1]} />
-        <meshStandardMaterial color="#101014" roughness={0.75} />
       </mesh>
-      <mesh position={[0, 1.55, 0.02]} castShadow>
+      <mesh position={[0, 1.55, 0.02]} castShadow material={getEntranceHollowMaterial(accent, [doorW, 3.1, 0.18])}>
         <boxGeometry args={[doorW, 3.1, 0.18]} />
-        <meshStandardMaterial color="#050608" roughness={0.7} />
       </mesh>
       <mesh position={[0, 3.2, 0.12]}>
         <boxGeometry args={[doorW + 0.25, 0.12, 0.14]} />
@@ -969,6 +687,13 @@ function TitleBanner({
 
   return (
     <group position={[0, y, z]}>
+      {/* 細い金属の縁 */}
+      <mesh
+        position={[0, 0, -0.05]}
+        material={getFinishMaterial({ finish: 'metal', color: '#6e5f45', box: [5.98, 1.33, 0.2] })}
+      >
+        <boxGeometry args={[5.98, 1.33, 0.2]} />
+      </mesh>
       <mesh castShadow>
         <boxGeometry args={[5.9, 1.25, 0.22]} />
         <meshStandardMaterial
@@ -1026,14 +751,12 @@ function AttractionInfoBoard({
 
   return (
     <group position={position}>
-      <mesh position={[0, 0.12, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.12, 0]} castShadow receiveShadow material={getFinishMaterial({ finish: 'stone', color: '#29242c', box: [2.9, 0.24, 1.05] })}>
         <boxGeometry args={[2.9, 0.24, 1.05]} />
-        <meshStandardMaterial color="#29242c" roughness={0.62} />
       </mesh>
       {[-1.12, 1.12].map((x) => (
-        <mesh key={x} position={[x, 1.15, 0]} castShadow>
+        <mesh key={x} position={[x, 1.15, 0]} castShadow material={getFinishMaterial({ finish: 'metal', color: '#a8864d' })}>
           <cylinderGeometry args={[0.055, 0.075, 2.15, 10]} />
-          <meshStandardMaterial color="#a8864d" metalness={0.66} roughness={0.34} />
         </mesh>
       ))}
       <mesh position={[0, 1.55, 0.04]} castShadow>

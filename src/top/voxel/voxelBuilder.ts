@@ -7,6 +7,7 @@
  * 座標系は Three.js 標準（+X 右 / +Y 上 / +Z 手前＝建物正面）。
  */
 import { Color } from 'three'
+import type { BuildingFinish } from './buildingFinish'
 
 type Vec3 = readonly [number, number, number]
 
@@ -33,6 +34,10 @@ export type VoxelCell = {
   g: number
   b: number
   anim?: VoxelAnim
+  /** 素材の質感（建物だけ。省略時は塗り壁） */
+  finish?: BuildingFinish
+  /** 積みブロックの 1 個（隣との境が目地になる） */
+  stacked?: boolean
 }
 
 export type VoxelModel = {
@@ -103,6 +108,9 @@ export class VoxelBuilder {
   private shellSeed = 0
   private offset: [number, number, number] = [0, 0, 0]
 
+  /** @param finishes 色コードごとの素材（finishByColor で作る） */
+  constructor(private readonly finishes?: ReadonlyMap<string, BuildingFinish>) {}
+
   /**
    * fn 内で置くボクセルをまとめて平行移動する（彫刻などを原点基準で組むため）。
    * 入れ子にした場合は加算される。
@@ -120,7 +128,7 @@ export class VoxelBuilder {
 
   /** 1個の直方体（引き伸ばした1インスタンス）。梁・板・台座向け */
   box(center: Vec3, size: Vec3, color: string, options: BoxOptions = {}): this {
-    this.push(center, size, parseColor(color), 1, options.glow ?? false, options.anim)
+    this.push(center, size, parseColor(color), 1, options.glow ?? false, options.anim, this.finishes?.get(color))
     return this
   }
 
@@ -155,6 +163,9 @@ export class VoxelBuilder {
             base,
             shade,
             false,
+            undefined,
+            this.finishes?.get(color),
+            true,
           )
         }
       }
@@ -207,7 +218,7 @@ export class VoxelBuilder {
         const v = (midRow - row) * cell
         const isGlow = typeof glow === 'string' ? glow.includes(char) : glow
         const placed = placeOnFace(facing, center, u, v, run * cell, cell, depth)
-        this.push(placed.center, placed.size, parseColor(hex), 1, isGlow, cellAnim)
+        this.push(placed.center, placed.size, parseColor(hex), 1, isGlow, cellAnim, this.finishes?.get(hex))
         col += run
       }
     })
@@ -225,6 +236,8 @@ export class VoxelBuilder {
     shade: number,
     glow: boolean,
     anim?: VoxelAnim,
+    finish?: BuildingFinish,
+    stacked?: boolean,
   ) {
     const target = glow ? this.glow : this.lit
     target.push({
@@ -238,6 +251,8 @@ export class VoxelBuilder {
       g: color.g * shade,
       b: color.b * shade,
       anim,
+      finish,
+      stacked,
     })
   }
 }

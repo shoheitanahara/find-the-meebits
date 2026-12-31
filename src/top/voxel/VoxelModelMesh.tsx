@@ -3,8 +3,9 @@
  * 通常ボクセル 1 + 発光ボクセル 1 の InstancedMesh だけで1棟を描く。
  */
 import { useFrame } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Color, InstancedMesh, Object3D } from 'three'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Color, InstancedBufferAttribute, InstancedMesh, Object3D } from 'three'
+import { createVoxelFinishMaterial, createVoxelGlowMaterial, finishIndex } from './buildingFinish'
 import { getVoxelAnimLevel, type VoxelCell, type VoxelModel } from './voxelBuilder'
 
 /** 発光アニメの更新頻度（毎フレームは更新しない） */
@@ -13,16 +14,36 @@ const ANIM_STEPS_PER_SECOND = 8
 const scratchObject = new Object3D()
 const scratchColor = new Color()
 
-export function VoxelModelMesh({ model }: { model: VoxelModel }) {
+export type VoxelBuildingLook = {
+  /** 入口の看板の下端。その下を陰にする */
+  eaveY: number
+}
+
+export function VoxelModelMesh({
+  model,
+  building,
+}: {
+  model: VoxelModel
+  /** 指定すると、建物用の素材の質感で描く */
+  building?: VoxelBuildingLook
+}) {
   return (
     <>
-      <VoxelBatch cells={model.lit} variant="lit" />
-      <VoxelBatch cells={model.glow} variant="glow" />
+      <VoxelBatch cells={model.lit} variant="lit" building={building} />
+      <VoxelBatch cells={model.glow} variant="glow" building={building} />
     </>
   )
 }
 
-function VoxelBatch({ cells, variant }: { cells: VoxelCell[]; variant: 'lit' | 'glow' }) {
+function VoxelBatch({
+  cells,
+  variant,
+  building,
+}: {
+  cells: VoxelCell[]
+  variant: 'lit' | 'glow'
+  building?: VoxelBuildingLook
+}) {
   const meshRef = useRef<InstancedMesh>(null)
   const lastStepRef = useRef(-1)
   /** アニメ付きセルの index だけ覚えておき、更新対象を絞る */
@@ -30,6 +51,13 @@ function VoxelBatch({ cells, variant }: { cells: VoxelCell[]; variant: 'lit' | '
     () => cells.flatMap((cell, index) => (cell.anim ? [index] : [])),
     [cells],
   )
+
+  const eaveY = building?.eaveY
+  const buildingMaterial = useMemo(() => {
+    if (eaveY === undefined) return null
+    return variant === 'lit' ? createVoxelFinishMaterial(eaveY) : createVoxelGlowMaterial()
+  }, [eaveY, variant])
+  useEffect(() => () => buildingMaterial?.dispose(), [buildingMaterial])
 
   useLayoutEffect(() => {
     const mesh = meshRef.current
@@ -43,10 +71,14 @@ function VoxelBatch({ cells, variant }: { cells: VoxelCell[]; variant: 'lit' | '
     })
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    if (eaveY !== undefined && variant === 'lit') {
+      const finishes = cells.map((cell) => finishIndex(cell.finish ?? 'plaster') + (cell.stacked ? 0.5 : 0))
+      mesh.geometry.setAttribute('aFinish', new InstancedBufferAttribute(new Float32Array(finishes), 1))
+    }
     mesh.computeBoundingBox()
     mesh.computeBoundingSphere()
     lastStepRef.current = -1
-  }, [cells])
+  }, [cells, eaveY, variant])
 
   useFrame(({ clock }) => {
     if (animatedIndices.length === 0) return
@@ -78,7 +110,9 @@ function VoxelBatch({ cells, variant }: { cells: VoxelCell[]; variant: 'lit' | '
       receiveShadow={variant === 'lit'}
     >
       <boxGeometry args={[1, 1, 1]} />
-      {variant === 'lit' ? (
+      {buildingMaterial ? (
+        <primitive object={buildingMaterial} attach="material" />
+      ) : variant === 'lit' ? (
         <meshStandardMaterial roughness={0.88} metalness={0.04} />
       ) : (
         <meshBasicMaterial toneMapped={false} />

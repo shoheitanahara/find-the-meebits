@@ -4,6 +4,7 @@
  * （Glyph・Zombie Punk・Snoutz・Stylized）。
  * 側面は試着室のカーテン窓。光はウィンドウの間接光だけ（点滅なし）。壁に絵柄は描かない。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -24,6 +25,14 @@ const COLORS = {
   curtain: '#6a2a3a',
   curtainFold: '#55202e',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth'],
+  lacquer: ['body', 'bodyLight', 'trim'],
+  metal: ['frame'],
+  fabric: ['curtain', 'curtainFold'],
+})
 
 const BODY_TOP_Y = 4.3
 
@@ -162,7 +171,7 @@ function addSides(b: VoxelBuilder) {
 }
 
 export function buildLookLockerModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   b.shell({ ...bodyBox(BODY_TOP_Y), cell: 0.5, color: COLORS.body, jitter: 0.06 })

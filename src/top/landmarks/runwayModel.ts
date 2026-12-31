@@ -3,6 +3,7 @@
  * 黒い艶のファサードに白い縦フィン、左右は内側から灯るすりガラス窓。
  * 扉の前の踏み段に白いランウェイ。光は静的なものだけ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -26,6 +27,13 @@ const COLORS = {
   runwayEdge: '#bdbdbd',
   steel: '#8a8a8a',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth'],
+  lacquer: ['body', 'bodyGloss', 'trim'],
+  metal: ['fin', 'housing', 'steel'],
+})
 
 const BODY_TOP_Y = 4.4
 
@@ -97,7 +105,7 @@ function addSidesAndRoof(b: VoxelBuilder) {
 }
 
 export function buildRunwayModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   b.shell({ ...bodyBox(BODY_TOP_Y), cell: 0.5, color: COLORS.body, jitter: 0.05 })

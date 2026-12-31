@@ -4,6 +4,7 @@
  * 正面は大きなガラスのショーケースに色面の作品が1点だけ。反対側は縦のスリット窓。
  * 原色・ネオン・点滅は使わず、上からの柔らかい間接光だけ。
  */
+import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
 import {
   addEntrance,
@@ -31,6 +32,14 @@ const COLORS = {
   fieldOchre: '#c89a54',
   bench: '#5a4638',
 } as const
+
+/** 素材（書いていない色は塗り壁） */
+const FINISHES = finishByColor(COLORS, {
+  stone: ['plinth', 'paving', 'concrete', 'concreteShade'],
+  lacquer: ['charcoal', 'charcoalLight', 'trim'],
+  glass: ['glass'],
+  wood: ['bench'],
+})
 
 const TIER1_TOP_Y = 3.25
 
@@ -143,7 +152,7 @@ function addTerrace(b: VoxelBuilder) {
 }
 
 export function buildLearnArtModel(entrance: LandmarkEntrance): VoxelModel {
-  const b = new VoxelBuilder()
+  const b = new VoxelBuilder(FINISHES)
 
   addPlinth(b, entrance.frontZ, COLORS.plinth)
   // 正面の石畳の帯
