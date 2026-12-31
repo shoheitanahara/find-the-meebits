@@ -117,6 +117,12 @@
 - [x] 射的＝ロッジのバー、Podcast＝暗い上映室、Starlight＝発着ベイ、Trait Hunt＝白い宇宙ステーション（`landmarks/SpaceLandmarks.tsx`）。外観は中の会場の素材と色に合わせる
 - [x] Shore Fishing の横の魚の彫刻は撤去（当たり判定も）
 
+### 園内の海・川・砂浜
+- 手本は Shore Fishing の海（`SeaSurface.tsx`。見た目は変えない）。波のテクスチャだけ共有する
+- `src/top/parkWater.ts`: Sea の海と各エリアの川の素材。時間帯ごとの明るさは `FILL`、川の色は `ParkPerimeter.tsx` の `riverColors`
+- `src/top/parkSand.ts`: 砂の粒・風紋・濡れた波打ち際。海と同じ「岸からの距離」テクスチャを読むので、波線と濡れ跡がずれない
+- OpenSea Market: 看板はロゴ + MARKET の1枚だけ。左右はグレーの Meebit 像（`getOpenSeaStatues`）
+
 ### Meebits Runway（`/runway`）
 
 - [x] Culture District から入場（id=`runway`）。名称 **Meebits Runway**、Open 看板

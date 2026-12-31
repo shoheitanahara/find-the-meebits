@@ -1,33 +1,19 @@
 /**
- * Sea エリア床 — 夜のビーチ。曲線の波打ち際・砂の自然模様・遠くまで続く海。
+ * Sea エリア床 — 砂浜と海。
+ * 波打ち際の線から「岸までの距離」のテクスチャを 1 枚作り、砂の濡れ方と水の深さの両方に使う。
  * 東の桟橋付近だけ波打ちを直線にして橋とつなぐ。
  */
-import { useMemo } from 'react'
-import {
-  CanvasTexture,
-  type BufferGeometry,
-  RepeatWrapping,
-  Shape,
-  ShapeGeometry,
-} from 'three'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, Vector4 } from 'three'
 import { PalmTree } from '../world/PalmTree'
-import {
-  buildShoreRingRect,
-  createRingStripGeometry,
-  expandShoreRing,
-  type RingPoint,
-} from '../world/wavyShoreGeometry'
+import { buildShoreRingRect, type RingPoint } from '../world/wavyShoreGeometry'
+import type { ParkLook } from './parkLook'
+import { createSandMaterial } from './parkSand'
+import type { ParkTimeOfDay } from './parkTimeOfDay'
+import { createParkSeaMaterial } from './parkWater'
 import type { ParkZoneLayout } from './parkZones'
 import { SEA_PALM_PLACEMENTS } from './seaPalms'
-
-const SAND_DRY = '#d4b888'
-const SAND_WET = '#9a8060'
-const SAND_WET_DEEP = '#7a6448'
-const FOAM = '#d8e8f0'
-const WATER_SHALLOW = '#1a6a88'
-const WATER_MID = '#0e4a68'
-const WATER_DEEP = '#083848'
-const WATER_HORIZON = '#061828'
 
 /** 桟橋デッキ半幅に合わせた取り付き帯（Z） */
 const BRIDGE_LANDING_HALF_Z = 2.75
@@ -41,284 +27,111 @@ function beachExtents(layout: ParkZoneLayout) {
   return { halfX, halfZ, halfZN, halfZS, centerZ }
 }
 
-function filledShapeFromRing(ring: RingPoint[]): BufferGeometry {
-  const shape = new Shape()
-  ring.forEach((p, i) => {
-    if (i === 0) shape.moveTo(p.x, p.y)
-    else shape.lineTo(p.x, p.y)
-  })
-  shape.closePath()
-  const geo = new ShapeGeometry(shape, 8)
-  geo.rotateX(-Math.PI / 2)
-  geo.computeVertexNormals()
-  return geo
-}
+/** 桟橋の中心の Z */
+const BRIDGE_Z = 1
+/** 桟橋の西端の下まで、砂を岬のように伸ばす長さ */
+const BRIDGE_LANDING_LENGTH = 4.1
+/** 岸までの距離を持つ範囲の余白（m）と、テクスチャの細かさ */
+const COAST_MARGIN = 10
+const COAST_TEXELS = 192
 
-/**
- * 東の桟橋前だけ波を潰して直線の取り付きにする。
- * landX まで砂／浅瀬を伸ばし、泡は帯を薄くして橋の下を走らないようにする。
- */
-function pinEastBridgeLanding(
-  ring: RingPoint[],
-  landX: number,
-  halfZ: number,
-  mode: 'extend' | 'cap' = 'extend',
-): RingPoint[] {
-  const flare = halfZ + 2.4
-  return ring.map((p) => {
-    if (p.x < landX - 5) return p
-    const az = Math.abs(p.y)
-    if (az > flare) return p
-    const edge = Math.min(1, Math.max(0, (flare - az) / 1.6))
-    const targetX =
-      mode === 'cap' ? landX : Math.max(p.x, landX)
-    return {
-      x: p.x * (1 - edge) + targetX * edge,
-      y: p.y,
-    }
-  })
-}
+const SAND_Y = 0
+/** 水は砂のすぐ上。寄せた波が砂をうっすら覆う */
+const WATER_Y = 0.02
+const SEA_SIZE = 520
 
-/** 砂粒・まだらのキャンバステクスチャ（夜でも読めるコントラスト） */
-function createSandGrainTexture() {
-  if (typeof document === 'undefined') return null
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-
-  ctx.fillStyle = SAND_DRY
-  ctx.fillRect(0, 0, size, size)
-
-  for (let i = 0; i < 4200; i += 1) {
-    const x = Math.random() * size
-    const y = Math.random() * size
-    const r = 0.4 + Math.random() * 1.8
-    const shade = 150 + Math.floor(Math.random() * 55)
-    const a = 0.1 + Math.random() * 0.24
-    ctx.fillStyle = `rgba(${shade}, ${shade - 20}, ${shade - 50}, ${a})`
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  for (let i = 0; i < 28; i += 1) {
-    const x = Math.random() * size
-    const y = Math.random() * size
-    const rx = 12 + Math.random() * 36
-    const ry = 10 + Math.random() * 28
-    ctx.fillStyle =
-      i % 2 === 0 ? 'rgba(180, 150, 100, 0.2)' : 'rgba(210, 180, 130, 0.16)'
-    ctx.beginPath()
-    ctx.ellipse(x, y, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  const tex = new CanvasTexture(canvas)
-  tex.wrapS = RepeatWrapping
-  tex.wrapT = RepeatWrapping
-  tex.repeat.set(7, 6)
-  tex.needsUpdate = true
-  return tex
-}
-
-export function SeaDistrictGround({ layout }: { layout: ParkZoneLayout }) {
-  const { groundZ } = layout
+/** 波打ち際の線（ワールドの x, z） */
+function buildCoastline(layout: ParkZoneLayout): RingPoint[] {
   const beach = beachExtents(layout)
-  // 桟橋ゲートは z=1。床グループは centerZ 基準なのでローカル Z へ変換
-  const bridgeLocalZ = 1 - beach.centerZ
+  const ring = buildShoreRingRect({
+    halfX: beach.halfX + 1.15,
+    halfZ: beach.halfZ + 1.05,
+    cornerRadius: 6.4,
+    waveAmp: 1.45,
+    wavesAround: 5,
+    samples: 144,
+    phase: 0.55,
+  })
+  const landX = beach.halfX + BRIDGE_LANDING_LENGTH
+  const flare = BRIDGE_LANDING_HALF_Z + 2.4
+  return ring.map((point) => {
+    const z = beach.centerZ - point.y
+    const away = Math.abs(z - BRIDGE_Z)
+    if (point.x < beach.halfX - 5 || away > flare) return { x: point.x, y: z }
+    const pull = Math.min(1, (flare - away) / 1.6)
+    return { x: point.x + (Math.max(point.x, landX) - point.x) * pull, y: z }
+  })
+}
 
-  const geos = useMemo(() => {
-    const samples = 144
-    const landDry = beach.halfX + 0.55
-    const landWet = beach.halfX + 1.55
-    const landShallow = beach.halfX + 3.6
-    const landFoamCap = beach.halfX + 1.65
-
-    let dry = buildShoreRingRect({
-      halfX: beach.halfX - 0.35,
-      halfZ: beach.halfZ - 0.25,
-      cornerRadius: 5.8,
-      waveAmp: 1.25,
-      wavesAround: 5,
-      samples,
-      phase: 0.32,
-    })
-    let wet = buildShoreRingRect({
-      halfX: beach.halfX + 1.15,
-      halfZ: beach.halfZ + 1.05,
-      cornerRadius: 6.4,
-      waveAmp: 1.45,
-      wavesAround: 5,
-      samples,
-      phase: 0.55,
-    })
-    let shallow = buildShoreRingRect({
-      halfX: beach.halfX + 3.4,
-      halfZ: beach.halfZ + 3.1,
-      cornerRadius: 7.2,
-      waveAmp: 1.7,
-      wavesAround: 5,
-      samples,
-      phase: 0.78,
-    })
-
-    dry = pinEastBridgeLanding(dry, landDry, BRIDGE_LANDING_HALF_Z, 'extend')
-    wet = pinEastBridgeLanding(wet, landWet, BRIDGE_LANDING_HALF_Z, 'extend')
-    shallow = pinEastBridgeLanding(shallow, landShallow, BRIDGE_LANDING_HALF_Z, 'extend')
-
-    // 泡は桟橋取り付き帯でほぼ潰す（橋の下を横切らない）
-    const foamInner = pinEastBridgeLanding(wet, landFoamCap, BRIDGE_LANDING_HALF_Z, 'cap')
-    const foamOuter = pinEastBridgeLanding(
-      expandShoreRing(wet, 0.85),
-      landFoamCap + 0.12,
-      BRIDGE_LANDING_HALF_Z,
-      'cap',
-    )
-    const foamOuter2 = pinEastBridgeLanding(
-      expandShoreRing(wet, 1.7),
-      landFoamCap + 0.35,
-      BRIDGE_LANDING_HALF_Z,
-      'cap',
-    )
-
-    return {
-      dry: filledShapeFromRing(dry),
-      wet: filledShapeFromRing(wet),
-      shallow: filledShapeFromRing(shallow),
-      foam: createRingStripGeometry(foamInner, foamOuter),
-      foamSoft: createRingStripGeometry(foamOuter, foamOuter2),
-      landDry,
-      landWet,
+/** 波打ち際からの距離（m、陸側は負）をテクスチャにする */
+function buildCoastTexture(ring: RingPoint[]) {
+  const xs = ring.map((p) => p.x)
+  const zs = ring.map((p) => p.y)
+  const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+  const width = maxX - minX + COAST_MARGIN * 2
+  const depth = maxZ - minZ + COAST_MARGIN * 2
+  const area = new Vector4((minX + maxX) / 2, (minZ + maxZ) / 2, width, depth)
+  const data = new Uint16Array(COAST_TEXELS * COAST_TEXELS)
+  for (let j = 0; j < COAST_TEXELS; j += 1) {
+    const z = area.y + ((j + 0.5) / COAST_TEXELS - 0.5) * depth
+    for (let i = 0; i < COAST_TEXELS; i += 1) {
+      const x = area.x + ((i + 0.5) / COAST_TEXELS - 0.5) * width
+      let nearest = Infinity
+      let inside = false
+      for (let k = 0, prev = ring.length - 1; k < ring.length; prev = k, k += 1) {
+        const a = ring[prev]
+        const b = ring[k]
+        const dx = b.x - a.x
+        const dz = b.y - a.y
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / (dx * dx + dz * dz || 1)))
+        nearest = Math.min(nearest, (x - a.x - dx * t) ** 2 + (z - a.y - dz * t) ** 2)
+        if (a.y > z !== b.y > z && x < a.x + ((z - a.y) / dz) * dx) inside = !inside
+      }
+      data[j * COAST_TEXELS + i] = DataUtils.toHalfFloat(Math.sqrt(nearest) * (inside ? -1 : 1))
     }
-  }, [beach.halfX, beach.halfZ])
+  }
+  const texture = new DataTexture(data, COAST_TEXELS, COAST_TEXELS, RedFormat, HalfFloatType)
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearFilter
+  texture.needsUpdate = true
+  return { texture, area }
+}
 
-  const sandMap = useMemo(() => createSandGrainTexture(), [])
+export function SeaDistrictGround({
+  layout,
+  look,
+  timeOfDay,
+}: {
+  layout: ParkZoneLayout
+  look: ParkLook
+  timeOfDay: ParkTimeOfDay
+}) {
+  const coast = useMemo(() => buildCoastTexture(buildCoastline(layout)), [layout])
+  const sand = useMemo(() => createSandMaterial(coast.texture, coast.area), [coast])
+  const sea = useMemo(
+    () => createParkSeaMaterial(timeOfDay, look.fogColor, coast.texture, coast.area),
+    [coast, look.fogColor, timeOfDay],
+  )
+  useEffect(() => () => coast.texture.dispose(), [coast])
+  useEffect(() => () => sand.dispose(), [sand])
+  useEffect(() => () => sea.dispose(), [sea])
 
-  // 桟橋への砂の舌（橋西端まで伸ばす）
-  const apronLen = 4.2
-  const apronMidX = geos.landDry + apronLen * 0.35
+  useFrame((_, delta) => {
+    sea.uniforms.uTime.value += Math.min(delta, 0.05)
+  })
+
+  const { x: centerX, y: centerZ, z: width, w: depth } = coast.area
+  // 砂は、水が不透明になる沖まで敷いておく
+  const sandInset = (COAST_MARGIN - 4.5) * 2
 
   return (
     <group>
-      {/* 地平まで続く夜の海 */}
-      <mesh position={[0, -0.42, groundZ]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[520, 520]} />
-        <meshStandardMaterial
-          color={WATER_HORIZON}
-          emissive={WATER_DEEP}
-          emissiveIntensity={0.18}
-          metalness={0.55}
-          roughness={0.28}
-        />
+      <mesh position={[centerX, SAND_Y, centerZ]} rotation={[-Math.PI / 2, 0, 0]} material={sand} receiveShadow>
+        <planeGeometry args={[width - sandInset, depth - sandInset]} />
       </mesh>
-      <mesh position={[0, -0.36, groundZ]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[220, 220]} />
-        <meshStandardMaterial
-          color={WATER_DEEP}
-          emissive={WATER_MID}
-          emissiveIntensity={0.2}
-          metalness={0.5}
-          roughness={0.24}
-          transparent
-          opacity={0.96}
-        />
+      <mesh position={[0, WATER_Y, layout.groundZ]} rotation={[-Math.PI / 2, 0, 0]} material={sea}>
+        <planeGeometry args={[SEA_SIZE, SEA_SIZE]} />
       </mesh>
-      <mesh position={[0, -0.3, groundZ]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[96, 96]} />
-        <meshStandardMaterial
-          color={WATER_MID}
-          emissive={WATER_SHALLOW}
-          emissiveIntensity={0.14}
-          metalness={0.45}
-          roughness={0.2}
-          transparent
-          opacity={0.92}
-        />
-      </mesh>
-
-      <group position={[0, 0, beach.centerZ]}>
-        <mesh geometry={geos.shallow} receiveShadow position={[0, -0.18, 0]}>
-          <meshStandardMaterial
-            color={WATER_SHALLOW}
-            emissive="#2a7a98"
-            emissiveIntensity={0.12}
-            metalness={0.35}
-            roughness={0.2}
-            transparent
-            opacity={0.72}
-          />
-        </mesh>
-
-        <mesh geometry={geos.wet} receiveShadow position={[0, 0.01, 0]}>
-          <meshStandardMaterial color={SAND_WET} roughness={0.9} metalness={0.04} />
-        </mesh>
-        <mesh geometry={geos.wet} receiveShadow position={[0, 0.014, 0]} scale={[0.94, 1, 0.94]}>
-          <meshStandardMaterial
-            color={SAND_WET_DEEP}
-            roughness={0.92}
-            metalness={0.05}
-            transparent
-            opacity={0.55}
-          />
-        </mesh>
-
-        <mesh geometry={geos.dry} receiveShadow position={[0, 0.028, 0]}>
-          <meshStandardMaterial
-            color={SAND_DRY}
-            map={sandMap ?? undefined}
-            roughness={0.97}
-            metalness={0.02}
-          />
-        </mesh>
-
-        {/* 桟橋取り付きの砂の舌（曲線と橋を接続） */}
-        <mesh
-          position={[apronMidX, 0.032, bridgeLocalZ]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          receiveShadow
-        >
-          <planeGeometry args={[apronLen, BRIDGE_LANDING_HALF_Z * 2 + 0.6]} />
-          <meshStandardMaterial
-            color={SAND_DRY}
-            map={sandMap ?? undefined}
-            roughness={0.97}
-            metalness={0.02}
-          />
-        </mesh>
-        <mesh
-          position={[apronMidX + 0.35, 0.02, bridgeLocalZ]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          receiveShadow
-        >
-          <planeGeometry args={[apronLen * 0.85, BRIDGE_LANDING_HALF_Z * 2 + 1.1]} />
-          <meshStandardMaterial color={SAND_WET} roughness={0.9} metalness={0.04} />
-        </mesh>
-
-        <mesh geometry={geos.foam} position={[0, 0.038, 0]} receiveShadow>
-          <meshStandardMaterial
-            color={FOAM}
-            emissive={FOAM}
-            emissiveIntensity={0.12}
-            transparent
-            opacity={0.7}
-            roughness={0.35}
-          />
-        </mesh>
-        <mesh geometry={geos.foamSoft} position={[0, 0.02, 0]}>
-          <meshStandardMaterial
-            color="#a8c8d8"
-            emissive={WATER_SHALLOW}
-            emissiveIntensity={0.08}
-            transparent
-            opacity={0.28}
-            roughness={0.22}
-            metalness={0.3}
-          />
-        </mesh>
-      </group>
 
       {SEA_PALM_PLACEMENTS.map((palm, index) => (
         <PalmTree

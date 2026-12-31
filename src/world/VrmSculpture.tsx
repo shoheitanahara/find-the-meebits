@@ -147,6 +147,8 @@ type VrmSculptureProps = {
   sculptureTone?: SculptureTone
   /** 台座を描画しない（外部で独自の台座を用意する場合に使う） */
   hidePedestal?: boolean
+  /** 像の大きさ（省略時は館内の彫刻と同じ、NPC の 1.5 倍） */
+  scale?: number
 }
 
 export function VrmSculpture({
@@ -156,6 +158,7 @@ export function VrmSculpture({
   facingY,
   sculptureTone = 'museum',
   hidePedestal = false,
+  scale = SCULPTURE_VRM_SCALE,
 }: VrmSculptureProps) {
   const rotationY = facingY ?? getEntranceFacingY(position[0], position[2])
   const [sculptureScene, setSculptureScene] = useState<Group | null>(null)
@@ -207,7 +210,7 @@ export function VrmSculpture({
       {hidePedestal ? null : <SculpturePedestal pedestal={pedestal} />}
       {sculptureScene ? (
         <group position={[0, hidePedestal ? 0 : SCULPTURE_PEDESTAL_TOP_Y, 0]}>
-          <primitive object={sculptureScene} scale={SCULPTURE_VRM_SCALE} />
+          <primitive object={sculptureScene} scale={scale} />
         </group>
       ) : null}
     </group>

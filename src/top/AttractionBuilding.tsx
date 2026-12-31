@@ -22,7 +22,7 @@ import {
   SERGITO_ICON,
   SERGITO_STATUE_BASE_Y,
 } from './landmarks/meetSergitoModel'
-import { buildOpenSeaMarketModel, OPEN_SEA_LOGO } from './landmarks/openSeaMarketModel'
+import { buildOpenSeaMarketModel, getOpenSeaStatues } from './landmarks/openSeaMarketModel'
 import { buildShoreFishingModel } from './landmarks/shoreFishingModel'
 import { SpaceStationLandmark, StarlightBayLandmark } from './landmarks/SpaceLandmarks'
 import { buildShootingGalleryModel, SHOOTING_TARGET } from './landmarks/shootingGalleryModel'
@@ -142,10 +142,17 @@ export function AttractionBuilding({
         <VoxelLandmark build={buildShoreFishingModel} footprint={attraction.footprint} />
       ) : attraction.id === 'opensea' ? (
         <VoxelLandmark build={buildOpenSeaMarketModel} footprint={attraction.footprint}>
-          {/* 画像の読み込み待ちをここで受け止める（シーン全体・ページ全体を止めない） */}
-          <Suspense fallback={null}>
-            <OpenSeaLogoSign />
-          </Suspense>
+          {getOpenSeaStatues(attraction.footprint.doorHalfWidth).map((statue) => (
+            <VrmSculpture
+              key={statue.meebitId}
+              meebitId={statue.meebitId}
+              position={statue.position}
+              pedestal="light"
+              facingY={0}
+              hidePedestal
+              scale={OPEN_SEA_STATUE_SCALE}
+            />
+          ))}
         </VoxelLandmark>
       ) : attraction.id === 'shooting' ? (
         <VoxelLandmark build={buildShootingGalleryModel} footprint={attraction.footprint}>
@@ -395,14 +402,24 @@ function MuseumLandmark({
 // Sea エリアに入る前に読み込んでおく
 useTexture.preload('/brand-opensea-floor.png')
 
-/** OpenSea Market 屋根上のロゴ看板（透過 PNG を紺の看板板に貼る） */
-function OpenSeaLogoSign() {
+/** 展示ニッチに収まる、等身大に近い大きさ */
+const OPEN_SEA_STATUE_SCALE = 0.98
+/** ロゴ画像は 1024×266 */
+const OPEN_SEA_LOGO_WIDTH = 2.7
+
+/** OpenSea Market の看板の文字。ロゴと MARKET を 1 行に並べる */
+function OpenSeaBannerTitle() {
   const map = useTexture('/brand-opensea-floor.png')
   return (
-    <mesh position={[OPEN_SEA_LOGO.x, OPEN_SEA_LOGO.y, OPEN_SEA_LOGO.z]}>
-      <planeGeometry args={[OPEN_SEA_LOGO.width, OPEN_SEA_LOGO.height]} />
-      <meshBasicMaterial map={map} transparent toneMapped={false} />
-    </mesh>
+    <group position={[0, 0.15, 0.13]}>
+      <mesh position={[-1.02, 0, 0]}>
+        <planeGeometry args={[OPEN_SEA_LOGO_WIDTH, OPEN_SEA_LOGO_WIDTH * (266 / 1024)]} />
+        <meshBasicMaterial map={map} transparent toneMapped={false} />
+      </mesh>
+      <Text position={[0.5, 0, 0]} fontSize={0.42} color="#ffffff" anchorX="left" anchorY="middle">
+        MARKET
+      </Text>
+    </group>
   )
 }
 
@@ -697,23 +714,30 @@ function TitleBanner({
       <mesh castShadow>
         <boxGeometry args={[5.9, 1.25, 0.22]} />
         <meshStandardMaterial
-          color="#0e0c12"
+          color={attraction.id === 'opensea' ? '#0c1a2c' : '#0e0c12'}
           emissive={accent}
-          emissiveIntensity={0.14}
+          emissiveIntensity={attraction.id === 'opensea' ? 0.03 : 0.14}
           roughness={0.48}
           metalness={0.22}
         />
       </mesh>
-      <Text
-        position={[0, 0.14, 0.15]}
-        fontSize={underConstruction ? 0.4 : 0.44}
-        color="#f6df9d"
-        anchorX="center"
-        anchorY="middle"
-        maxWidth={5.4}
-      >
-        {title}
-      </Text>
+      {attraction.id === 'opensea' && !underConstruction ? (
+        // 画像の読み込み待ちをここで受け止める（シーン全体を止めない）
+        <Suspense fallback={null}>
+          <OpenSeaBannerTitle />
+        </Suspense>
+      ) : (
+        <Text
+          position={[0, 0.14, 0.15]}
+          fontSize={underConstruction ? 0.4 : 0.44}
+          color="#f6df9d"
+          anchorX="center"
+          anchorY="middle"
+          maxWidth={5.4}
+        >
+          {title}
+        </Text>
+      )}
       <Text
         position={[0, -0.38, 0.13]}
         fontSize={0.22}

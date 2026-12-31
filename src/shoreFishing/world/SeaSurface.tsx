@@ -55,8 +55,8 @@ function getCoastTexture() {
   return coastTexture
 }
 
-/** 端がつながる波のムラ */
-function getWaveTexture() {
+/** 端がつながる波のムラ（パークの海・川でも使う） */
+export function getWaveTexture() {
   if (waveTexture) return waveTexture
   const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE)
   const tau = Math.PI * 2

@@ -1,7 +1,8 @@
 /**
  * OpenSea Market — 海辺の小さな美術館（Sea 中央）。
  * 淡い石の壁に紺の腰壁とコーニス、付け柱と縦長の窓。
- * 入口脇は台座に小さな彫刻を置いた展示ニッチ。点滅・流れる電球は使わず、静かな間接光だけ。
+ * 入口脇は、グレーの石彫りの Meebit が立つ展示ニッチ（像は AttractionBuilding が置く）。
+ * 点滅・流れる電球は使わず、静かな間接光だけ。
  */
 import { finishByColor } from '../voxel/buildingFinish'
 import { VoxelBuilder, type VoxelModel } from '../voxel/voxelBuilder'
@@ -27,33 +28,38 @@ const COLORS = {
   softLight: '#e8c890',
   windowGlass: '#2a3a4c',
   niche: '#1e2a38',
-  marble: '#eceae4',
   marbleShade: '#cfccc4',
-  brass: '#b89a64',
 } as const
 
 /** 素材（書いていない色は塗り壁） */
 const FINISHES = finishByColor(COLORS, {
-  stone: ['plinth', 'step', 'stone', 'stoneShade', 'marble', 'marbleShade'],
+  stone: ['plinth', 'step', 'stone', 'stoneShade', 'marbleShade'],
   lacquer: ['navy', 'navyDark'],
-  metal: ['roof', 'roofDark', 'brass'],
+  metal: ['roof', 'roofDark'],
   glass: ['windowGlass', 'clerestory'],
 })
 
 const BODY_TOP_Y = 4.25
 const SAWTOOTH = { teeth: 3, steps: 4, stepHeight: 0.2 } as const
 
-/**
- * 屋根上のロゴ看板（ブランド画像 1024×266 を貼る面）。描画は AttractionBuilding 側。
- * 看板裏マーキー（上端 ≈4.63）に重ならない高さ。
- */
-export const OPEN_SEA_LOGO = {
-  x: 0,
-  y: BODY_TOP_Y + 0.95,
-  z: LANDMARK_LAYOUT.bodyFrontZ + 0.45,
-  width: 2.7,
-  height: 2.7 * (266 / 1024),
-} as const
+/** 展示ニッチに立つ Meebit の彫刻。足元の高さと奥行き */
+const STATUE_FLOOR_Y = 1.02
+const STATUE_Z = LANDMARK_LAYOUT.bodyFrontZ + 0.36
+const NICHE_TOP_Y = 3.2
+/** 入口の枠と外壁の端のあいだの、ニッチの幅と中心 */
+function nicheSpan(doorHalfWidth: number) {
+  const left = doorHalfWidth + 0.37
+  const right = LANDMARK_LAYOUT.bodyHalfWidth
+  return { width: right - left, centerX: (left + right) / 2 }
+}
+
+export function getOpenSeaStatues(doorHalfWidth: number) {
+  const { centerX } = nicheSpan(doorHalfWidth)
+  return [
+    { meebitId: 17600, position: [-centerX, STATUE_FLOOR_Y, STATUE_Z] as [number, number, number] },
+    { meebitId: 8506, position: [centerX, STATUE_FLOOR_Y, STATUE_Z] as [number, number, number] },
+  ]
+}
 
 function addMuseumBody(b: VoxelBuilder) {
   const { bodyHalfWidth, bodyFrontZ, bodyBackZ, baseY } = LANDMARK_LAYOUT
@@ -122,52 +128,28 @@ function addSkylightRoof(b: VoxelBuilder) {
       b.box([x, roofBase + glassHeight / 2, z1 + 0.005], [0.06, glassHeight, 0.05], COLORS.stoneShade)
     }
   }
-
-  // ロゴ看板（石の縁＋紺の板）と脚
-  const { x: logoX, y: logoY, z: logoZ, width: logoW, height: logoH } = OPEN_SEA_LOGO
-  b.box([logoX, logoY, logoZ - 0.12], [logoW + 0.3, logoH + 0.26, 0.1], COLORS.stoneShade)
-  b.box([logoX, logoY, logoZ - 0.04], [logoW + 0.14, logoH + 0.1, 0.06], COLORS.navyDark)
-  for (const dx of [-1, 1]) {
-    b.box(
-      [logoX + dx * (logoW / 2 - 0.2), (roofBase + logoY) / 2, logoZ - 0.24],
-      [0.12, logoY - roofBase, 0.12],
-      COLORS.stoneShade,
-    )
-  }
 }
 
-/** 入口脇の展示ニッチ（台座の上に小さな彫刻。上から静かに照らす） */
+/** 入口脇の展示ニッチ（奥まった暗い壁・低い台座・上からの間接光） */
 function addDisplayNiches(b: VoxelBuilder, doorHalfWidth: number) {
-  const { bodyFrontZ, bodyHalfWidth } = LANDMARK_LAYOUT
-  const z = bodyFrontZ
-  const left = doorHalfWidth + 0.35
-  const right = bodyHalfWidth - 0.2
-  const width = right - left
-  const centerX = (left + right) / 2
-
+  const { bodyFrontZ: z, baseY } = LANDMARK_LAYOUT
+  const { width, centerX } = nicheSpan(doorHalfWidth)
+  const sillY = STATUE_FLOOR_Y - 0.14
+  const height = NICHE_TOP_Y - sillY
+  const midY = sillY + height / 2
   for (const side of [-1, 1] as const) {
     const x = side * centerX
-    // 石の額縁と奥の暗いニッチ
-    b.box([x, 2.05, z + 0.05], [width, 2.4, 0.1], COLORS.stoneShade)
-    b.box([x, 2.1, z + 0.12], [width - 0.24, 2.1, 0.04], COLORS.niche)
-    // 上からの間接光（細い帯・点滅なし）
-    b.box([x, 3.08, z + 0.16], [width - 0.36, 0.05, 0.04], COLORS.softLight, { glow: true })
-    // 台座
-    b.box([x, 1.42, z + 0.3], [0.5, 0.6, 0.3], COLORS.marbleShade)
-    b.box([x, 1.75, z + 0.3], [0.58, 0.06, 0.36], COLORS.marble)
-    if (side < 0) {
-      // 抽象彫刻: 積んだ石
-      b.box([x, 1.95, z + 0.3], [0.34, 0.34, 0.24], COLORS.marble)
-      b.box([x + 0.04, 2.24, z + 0.3], [0.24, 0.24, 0.2], COLORS.marbleShade)
-      b.box([x - 0.02, 2.45, z + 0.3], [0.16, 0.18, 0.16], COLORS.marble)
-    } else {
-      // 胸像（肩・首・頭）
-      b.box([x, 1.93, z + 0.3], [0.42, 0.3, 0.22], COLORS.marbleShade)
-      b.box([x, 2.15, z + 0.3], [0.16, 0.14, 0.14], COLORS.marble)
-      b.box([x, 2.4, z + 0.3], [0.32, 0.36, 0.28], COLORS.marble)
+    b.box([x, midY, z + 0.03], [width - 0.1, height, 0.06], COLORS.niche)
+    // 石の袖壁と上枠で、像を囲む
+    for (const edge of [-1, 1]) {
+      b.box([x + edge * (width / 2 - 0.06), midY, z + 0.3], [0.12, height, 0.6], COLORS.stoneShade)
     }
-    // 真鍮の銘板
-    b.box([x, 1.25, z + 0.46], [0.3, 0.12, 0.02], COLORS.brass)
+    b.box([x, NICHE_TOP_Y - 0.05, z + 0.29], [width - 0.24, 0.12, 0.56], COLORS.stoneShade)
+    b.box([x, NICHE_TOP_Y - 0.13, z + 0.14], [width - 0.34, 0.04, 0.08], COLORS.softLight, { glow: true })
+    // 紺の腰壁と石の天板、その上の低い台座
+    b.box([x, (baseY + sillY - 0.08) / 2, z + 0.3], [width - 0.02, sillY - 0.08 - baseY, 0.6], COLORS.navy)
+    b.box([x, sillY - 0.05, z + 0.32], [width + 0.04, 0.1, 0.7], COLORS.stone)
+    b.box([x, sillY + 0.06, STATUE_Z], [0.74, 0.14, 0.44], COLORS.marbleShade)
   }
 }
 

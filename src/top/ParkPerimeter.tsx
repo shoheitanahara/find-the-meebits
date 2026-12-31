@@ -1,6 +1,6 @@
 import { Text } from '../world/WorldText'
 import { useFrame } from '@react-three/fiber'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -16,6 +16,8 @@ import { getBlockTexture } from '../mountain/blockTextures'
 import { applyWorldBoxUv } from '../world/staticGeometry'
 import type { ParkLook } from './parkLook'
 import { parkPlayerWorld } from './parkPlayerWorld'
+import type { ParkTimeOfDay } from './parkTimeOfDay'
+import { createParkRiverMaterial } from './parkWater'
 import type { ParkGateDef, ParkZoneLayout } from './parkZones'
 import { TiledVoxelMat, VoxelBlockMat } from './VoxelBlockMat'
 import {
@@ -77,9 +79,6 @@ const SEA_SAND_DARK = '#b89868'
 const SEA_SAND_WET = '#a89070'
 const SEA_WOOD = '#8a6a48'
 const SEA_WOOD_DARK = '#5a4030'
-const SEA_WATER = '#1a7aaa'
-const SEA_WATER_DEEP = '#0e4a6a'
-const SEA_WATER_FOAM = '#a8d8e8'
 const SEA_ACCENT = '#f0c878'
 
 /** Astro（宇宙基地）パレット */
@@ -133,12 +132,14 @@ export function ParkPerimeter({
   gates,
   locale,
   look,
+  timeOfDay,
 }: {
   layout: ParkZoneLayout
   perimeter: ParkPerimeterDef
   gates: ParkGateDef[]
   locale: 'en' | 'ja'
   look: ParkLook
+  timeOfDay: ParkTimeOfDay
 }) {
   const spec = useMemo(
     () => buildPerimeterSpec(layout, perimeter, gates),
@@ -148,7 +149,7 @@ export function ParkPerimeter({
   return (
     <group>
       {/* シーは広大な海＋砂浜を SeaDistrictGround が担う。ここは桟橋ゲートだけ */}
-      {!isSeaTheme(spec) ? <RiverAndWalls spec={spec} /> : null}
+      {!isSeaTheme(spec) ? <RiverAndWalls spec={spec} look={look} timeOfDay={timeOfDay} /> : null}
       {!isSeaTheme(spec) && look.christmas ? <RiverBankSnowCover spec={spec} /> : null}
       <CardinalFeatures spec={spec} locale={locale} look={look} />
     </group>
@@ -234,7 +235,49 @@ function RiverBankSnowCover({ spec }: { spec: PerimeterSpec }) {
   )
 }
 
-function RiverAndWalls({ spec }: { spec: PerimeterSpec }) {
+/** エリアごとの川の色 */
+function riverColors(spec: PerimeterSpec) {
+  if (isMountainTheme(spec)) return { deep: MT_WATER_DEEP, middle: MT_WATER, foam: MT_WATER_FOAM }
+  if (isMusicArtTheme(spec)) return { deep: MA_WATER_DEEP, middle: MA_WATER, foam: MA_WATER_FOAM }
+  if (isCultureTheme(spec)) return { deep: CU_WATER_DEEP, middle: CU_WATER, foam: CU_WATER_FOAM }
+  if (isAstroTheme(spec)) return { deep: AS_WATER_DEEP, middle: AS_WATER, foam: AS_WATER_FOAM }
+  return { deep: WATER_DEEP, middle: WATER, foam: WATER_FOAM }
+}
+
+/** 四辺の川で 1 つの水面の材質を共有する */
+function useRiverMaterial(spec: PerimeterSpec, look: ParkLook, timeOfDay: ParkTimeOfDay) {
+  const material = useMemo(() => {
+    const { cx, cz, riverInnerX, riverInnerZN, riverInnerZS, riverWidth } = spec
+    return createParkRiverMaterial(
+      timeOfDay,
+      look.fogColor,
+      riverColors(spec),
+      [cx - riverInnerX, cz - riverInnerZS, cx + riverInnerX, cz + riverInnerZN],
+      [
+        cx - riverInnerX - riverWidth,
+        cz - riverInnerZS - riverWidth,
+        cx + riverInnerX + riverWidth,
+        cz + riverInnerZN + riverWidth,
+      ],
+    )
+  }, [look.fogColor, spec, timeOfDay])
+  useEffect(() => () => material.dispose(), [material])
+  useFrame((_, delta) => {
+    material.uniforms.uTime.value += Math.min(delta, 0.05)
+  })
+  return material
+}
+
+function RiverAndWalls({
+  spec,
+  look,
+  timeOfDay,
+}: {
+  spec: PerimeterSpec
+  look: ParkLook
+  timeOfDay: ParkTimeOfDay
+}) {
+  const water = useRiverMaterial(spec, look, timeOfDay)
   const { cx, cz, riverInnerX, riverInnerZN, riverInnerZS, riverWidth, wallThickness, wallHeight } =
     spec
   const riverMidX = riverInnerX + riverWidth * 0.5
@@ -311,27 +354,18 @@ function RiverAndWalls({ spec }: { spec: PerimeterSpec }) {
         return (
           <group key={sideDef.side}>
             {riverSegments.map((seg, index) => {
-              const riverSize: [number, number, number] =
-                sideDef.axis === 'z'
-                  ? [riverWidth, 0.55, seg.half * 2]
-                  : [seg.half * 2, 0.55, riverWidth]
-              const riverPos: [number, number, number] =
-                sideDef.axis === 'z'
-                  ? [sideDef.riverPos[0], sideDef.riverPos[1], seg.mid]
-                  : [seg.mid, sideDef.riverPos[1], sideDef.riverPos[2]]
-
+              const alongZ = sideDef.axis === 'z'
               return (
-                <group key={`${sideDef.side}-river-${index}`}>
-                  <RiverSegment
-                    position={riverPos}
-                    size={riverSize}
-                    mountain={isMountainTheme(spec)}
-                    culture={isCultureTheme(spec)}
-                    sea={isSeaTheme(spec)}
-                    astro={isAstroTheme(spec)}
-                    musicArt={isMusicArtTheme(spec)}
-                  />
-                </group>
+                <mesh
+                  key={`${sideDef.side}-river-${index}`}
+                  position={
+                    alongZ ? [sideDef.riverPos[0], RIVER_SURFACE_Y, seg.mid] : [seg.mid, RIVER_SURFACE_Y, sideDef.riverPos[2]]
+                  }
+                  rotation={[-Math.PI / 2, 0, 0]}
+                  material={water}
+                >
+                  <planeGeometry args={alongZ ? [riverWidth, seg.half * 2] : [seg.half * 2, riverWidth]} />
+                </mesh>
               )
             })}
             {buildRiver ? (
@@ -403,6 +437,8 @@ function bankColor(spec: PerimeterSpec) {
   return '#7a7266'
 }
 
+/** 川の水面の高さ */
+const RIVER_SURFACE_Y = -0.1
 const BANK_THICKNESS = 0.32
 const BANK_TOP = 0.17
 const BANK_BOTTOM = -0.62
@@ -465,102 +501,6 @@ function RiverBank({
           <meshStandardMaterial color={color} roughness={0.92} metalness={0.04} />
         </mesh>
       ))}
-    </group>
-  )
-}
-
-function RiverSegment({
-  position,
-  size,
-  mountain = false,
-  culture = false,
-  sea = false,
-  astro = false,
-  musicArt = false,
-}: {
-  position: [number, number, number]
-  size: [number, number, number]
-  mountain?: boolean
-  culture?: boolean
-  sea?: boolean
-  astro?: boolean
-  musicArt?: boolean
-}) {
-  const deep = mountain
-    ? MT_WATER_DEEP
-    : musicArt
-      ? MA_WATER_DEEP
-      : culture
-        ? CU_WATER_DEEP
-        : sea
-          ? SEA_WATER_DEEP
-          : astro
-            ? AS_WATER_DEEP
-            : WATER_DEEP
-  const mid = mountain
-    ? MT_WATER
-    : musicArt
-      ? MA_WATER
-      : culture
-        ? CU_WATER
-        : sea
-          ? SEA_WATER
-          : astro
-            ? AS_WATER
-            : WATER
-  const foam = mountain
-    ? MT_WATER_FOAM
-    : musicArt
-      ? MA_WATER_FOAM
-      : culture
-        ? CU_WATER_FOAM
-        : sea
-          ? SEA_WATER_FOAM
-          : astro
-            ? AS_WATER_FOAM
-            : WATER_FOAM
-  // 海は少し浅く・広く見せる（Y を下げて砂浜に溶ける感じ）
-  const seaY = sea ? -0.12 : 0
-  return (
-    <group position={[position[0], position[1] + seaY, position[2]]}>
-      <mesh receiveShadow>
-        <boxGeometry args={sea ? [size[0], size[1] * 0.85, size[2]] : size} />
-        <meshStandardMaterial
-          color={deep}
-          emissive={mid}
-          emissiveIntensity={sea ? 0.48 : 0.35}
-          metalness={sea ? 0.45 : 0.55}
-          roughness={sea ? 0.22 : 0.18}
-          transparent
-          opacity={sea ? 0.88 : 0.92}
-        />
-      </mesh>
-      <mesh position={[0, size[1] * (sea ? 0.36 : 0.42), 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[size[0] * 0.92, size[2] * 0.92]} />
-        <meshStandardMaterial
-          color={mid}
-          emissive={foam}
-          emissiveIntensity={sea ? 0.32 : 0.22}
-          transparent
-          opacity={sea ? 0.42 : 0.35}
-          roughness={0.1}
-          metalness={0.6}
-        />
-      </mesh>
-      {sea ? (
-        <mesh position={[0, size[1] * 0.48, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[size[0] * 0.55, size[2] * 0.55]} />
-          <meshStandardMaterial
-            color="#3a9ec8"
-            emissive={foam}
-            emissiveIntensity={0.2}
-            transparent
-            opacity={0.28}
-            roughness={0.08}
-            metalness={0.5}
-          />
-        </mesh>
-      ) : null}
     </group>
   )
 }

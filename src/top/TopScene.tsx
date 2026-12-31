@@ -264,6 +264,7 @@ export function TopScene({
       <HubGround
         featuredId={lineup.featuredId}
         look={look}
+        timeOfDay={timeOfDay}
         layout={layout}
         trees={zone.trees}
         treeStyle={
@@ -291,6 +292,7 @@ export function TopScene({
           gates={zone.gates}
           locale={locale}
           look={look}
+          timeOfDay={timeOfDay}
         />
       ) : null}
       {zone.hasFeaturedBoard ? (
@@ -544,6 +546,7 @@ function HubGround({
   look,
   layout,
   trees,
+  timeOfDay,
   treeStyle = 'grove',
   voxelGround = false,
   cultureGround = false,
@@ -556,6 +559,7 @@ function HubGround({
 }: {
   featuredId: number
   look: ParkLook
+  timeOfDay: ParkTimeOfDay
   layout: ParkZoneLayout
   trees: ReadonlyArray<readonly [number, number]>
   /** mixed = 針葉樹と広葉樹の混在（Jungle） */
@@ -633,7 +637,7 @@ function HubGround({
       ) : cultureGround ? (
         <CultureDistrictGround layout={layout} christmas={look.christmas} />
       ) : seaGround ? (
-        <SeaDistrictGround layout={layout} />
+        <SeaDistrictGround layout={layout} look={look} timeOfDay={timeOfDay} />
       ) : astroGround ? (
         <AstroDistrictGround layout={layout} christmas={look.christmas} />
       ) : musicArtGround ? (
