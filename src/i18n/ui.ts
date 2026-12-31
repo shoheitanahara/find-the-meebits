@@ -10,7 +10,7 @@ type UiMessages = {
   gameMode: string
   challenge: string
   enjoy: string
-  challengeDesc: string
+  challengeDesc: (stages: number) => string
   enjoyDesc: string
   target: string
   targets: string
@@ -165,7 +165,7 @@ const en: UiMessages = {
   gameMode: 'Game Mode',
   challenge: 'Challenge',
   enjoy: 'Enjoy',
-  challengeDesc: '3 min/stage. Clear all 8.',
+  challengeDesc: (stages) => `3 min/stage. Clear all ${stages}.`,
   enjoyDesc: 'No timer. Find at your pace.',
   target: 'Target',
   targets: 'Targets',
@@ -334,7 +334,7 @@ const ja: UiMessages = {
   gameMode: 'モード',
   challenge: 'チャレンジ',
   enjoy: 'のんびり',
-  challengeDesc: '1ステージ3分。全ステージのクリアを目指す。',
+  challengeDesc: (stages) => `1ステージ3分。全${stages}ステージのクリアを目指す。`,
   enjoyDesc: '時間制限なし。好きなペースでターゲットを探せる。',
   target: 'ターゲット',
   targets: 'ターゲット',

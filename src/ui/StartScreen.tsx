@@ -8,6 +8,7 @@ import {
 } from '../game/gameMode'
 import {
   getProgressionStep,
+  getProgressionSteps,
   getProgressionSummary,
   getStageDescription,
   getStageLabel,
@@ -43,6 +44,7 @@ export function StartScreen() {
   const isTraitHunt = getCachedAppEdition() === 'v2'
   const theme = getHuntPanelTheme(venueId)
   const quest = currentStep?.quest
+  const stageCount = getProgressionSteps(venueId).length
   const t = ui()
 
   useEffect(() => {
@@ -117,11 +119,11 @@ export function StartScreen() {
             {isClubVenue
               ? t.afterHours
               : isTraitHunt
-                ? t.traitHuntPrototype
+                ? t.station
                 : t.museumHunt}
           </p>
           <h1 className="mt-3 text-3xl font-black tracking-tight max-lg:mt-1 max-lg:text-xl lg:text-5xl phone-land:mt-0 phone-land:text-lg">
-            {t.title}
+            {isTraitHunt ? t.traitHuntPrototype : t.title}
           </h1>
           <p
             className={`mt-4 text-base leading-relaxed max-lg:mt-1.5 max-lg:text-xs max-lg:leading-snug phone-land:hidden ${
@@ -164,7 +166,7 @@ export function StartScreen() {
                         isSelected ? theme.modeOnNote : theme.modeOffNote
                       }`}
                     >
-                      {getGameModeDescription(mode)}
+                      {getGameModeDescription(mode, stageCount)}
                     </p>
                   </button>
                 )

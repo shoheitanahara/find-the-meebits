@@ -21,7 +21,7 @@ type Holiday = { id: string; greet: Phrase; name: Phrase }
 export function getHolidayToday(now = new Date()): Holiday | null {
   const m = now.getMonth() + 1
   const d = now.getDate()
-  if (m === 1 && d <= 3) return { id: 'newyear', greet: { ja: 'あけましておめでとう', en: 'Happy New Year' }, name: { ja: 'お正月', en: 'New Year' } }
+  if (m === 1 && d <= 3) return { id: 'newyear', greet: { ja: 'あけましておめでとう', en: 'Happy New Year' }, name: { ja: 'お正月', en: 'New Year’s' } }
   if (m === 2 && d === 14) return { id: 'valentine', greet: { ja: 'ハッピーバレンタイン', en: 'Happy Valentine’s' }, name: { ja: 'バレンタイン', en: 'Valentine’s Day' } }
   if (m === 5 && d === 3) {
     const years = now.getFullYear() - 2021
@@ -55,7 +55,13 @@ function seasonOf(now: Date): Phrase {
 }
 
 type DailyTemplates = {
-  holiday: (g: Phrase, n: Phrase) => Lines
+  /** 記念日の決まり文句（「あけましておめでとう」など）。一言のあとに言う */
+  holidayGreet: (g: Phrase) => Phrase
+  /**
+   * 記念日の第一声になる、性格の出る一言。どの記念日の名前が入っても自然に読めること。
+   * 話しかけるたびに順番に変わる（buildHolidayGreeting）
+   */
+  holiday: (n: Phrase) => Phrase[]
   runway: (c: Phrase) => Lines
   /** who = 見た目の紹介（種類つき。JA「Red Hoodie に Cargo Pants の Skeleton」/ EN「a Skeleton with …」） */
   sighting: (type: string, who: Phrase, zone: Phrase) => Lines
@@ -68,7 +74,13 @@ type DailyTemplates = {
 
 const T: Record<PersonalityId, DailyTemplates> = {
   street: {
-    holiday: (g, n) => L([`${g.ja}。`, `${n.ja}って、なんかパークの空気が変わるよな。`], [`${g.en}.`, `${n.en} always changes the vibe of the park.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}。`, en: `${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}って、なんかパークの空気が変わるよな。`, en: `${capital(n.en)} always changes the vibe of the park.` },
+      { ja: `${n.ja}のパーク、歩いてるだけで気分上がるわ。`, en: `Just walking around the park on ${n.en} puts me in a good mood.` },
+      { ja: `${n.ja}って言っても、俺はいつもどおりぶらぶらしてるだけなんだけどさ。`, en: `It’s ${n.en}, but honestly I’m just hanging out like always.` },
+      { ja: `さっきから、みんなに声かけられてさ。${n.ja}っていいよな。`, en: `Everyone keeps saying hi to me. Gotta love ${n.en}.` },
+    ],
     runway: (c) => L([`今日のランウェイ、テーマカラーは${c.ja}なんだって。`, `${c.ja}の服、俺も持ってたかな…。`], [`Today’s Runway theme color is ${c.en}.`, `Do I even own anything ${c.en}…?`]),
     sighting: (t, n, z) => L([`今日、${z.ja}に ${n.ja}が来てるらしいよ。`, `めったに見ないから、会えたらラッキーだな。`], [`Heard ${n.en} is in ${z.en} today.`, `You don’t see that often. Lucky if you catch them.`]),
     market: (p, s) => s > 0
@@ -81,7 +93,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュ、コースが毎日変わるの知ってた？`, `今日は「${c.ja}」から「${f.ja}」って流れ。`, `曲のセットリストみたいで、いいよな。`], [`Did you know the Starlight Rush course changes every day?`, `Today it’s ${c.en} into ${f.en}.`, `Like a setlist. I dig it.`]),
   },
   sporty: {
-    holiday: (g, n) => L([`${g.ja}！`, `${n.ja}だからって、オレは今日も走るぜ！`], [`${g.en}!`, `${n.en} or not, I’m still running today!`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}！`, en: `${g.en}!` }),
+    holiday: (n) => [
+      { ja: `${n.ja}だからって、オレは今日も走るぜ！`, en: `${capital(n.en)} or not, I’m still running today!` },
+      { ja: `${n.ja}は、もう一周多く走るって決めてるんだ！`, en: `On ${n.en}, I always run one extra lap!` },
+      { ja: `${n.ja}のパークは最高だな！ じっとしてられないぜ！`, en: `The park on ${n.en} is the best! I can’t sit still!` },
+      { ja: `${n.ja}に会えるなんて、ついてるな！`, en: `Running into you on ${n.en}? Lucky me!` },
+    ],
     runway: (c) => L([`今日のランウェイ、${c.ja}の日らしいぜ！`, `${c.ja}を着たモデルが、ずらっと歩くんだ！`], [`Today’s Runway is ${c.en} day!`, `A whole line of models in ${c.en}!`]),
     sighting: (t, n, z) => L([`聞いたか？ ${z.ja}に ${n.ja}が来てるってよ！`, `会いに行こうぜ！`], [`Did you hear? ${n.en} is in ${z.en}!`, `Let’s go say hi!`]),
     market: (p, s) => s > 0
@@ -94,7 +112,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュ、今日のコースは「${c.ja}」だぜ！`, `最後は「${f.ja}」！ 毎日変わるから、毎日が挑戦だ！`], [`Today’s Starlight Rush course is ${c.en}!`, `And it ends with ${f.en}! It changes daily, so every day’s a new challenge!`]),
   },
   cool: {
-    holiday: (g, n) => L([`…${g.ja}。`, `${n.ja}か。…悪くない日だ。`], [`…${g.en}.`, `${n.en}. …Not a bad day.`]),
+    holidayGreet: (g) => ({ ja: `…${g.ja}。`, en: `…${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}か。…悪くない日だ。`, en: `${capital(n.en)}. …Not a bad day.` },
+      { ja: `${n.ja}は、人が多いな。…まあ、たまにはいい。`, en: `Crowded on ${n.en}. …Well, once in a while is fine.` },
+      { ja: `にぎやかなのは苦手だけど、${n.ja}は別だ。`, en: `I’m not big on noise. ${capital(n.en)} is the exception.` },
+      { ja: `…${n.ja}くらい、誰かと話すのも悪くない。`, en: `…Talking to someone on ${n.en} isn’t so bad.` },
+    ],
     runway: (c) => L([`今日のランウェイは${c.ja}。`, `…客席の後ろから、ゆっくり観るつもりだ。`], [`Today’s Runway color: ${c.en}.`, `…I’ll watch from the back row.`]),
     sighting: (t, n, z) => L([`${z.ja}に、${n.ja}がいるらしい。`, `…めずらしいな。`], [`${n.en} is apparently in ${z.en}.`, `…That’s rare.`]),
     market: (p, s) => s > 0
@@ -107,7 +131,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュ…今日は「${c.ja}」と「${f.ja}」。`, `コースが毎日変わる。…悪くない。`], [`Starlight Rush… today it’s ${c.en} and ${f.en}.`, `The course changes every day. …Not bad.`]),
   },
   photographer: {
-    holiday: (g, n) => L([`${g.ja}！`, `${n.ja}の日のパーク、なんだかいつもより明るく見えるね。`], [`${g.en}!`, `The park looks a little brighter on ${n.en}.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}！`, en: `${g.en}!` }),
+    holiday: (n) => [
+      { ja: `${n.ja}のパーク、なんだかいつもより明るく見えるね。`, en: `The park looks a little brighter on ${n.en}.` },
+      { ja: `${n.ja}の写真、もう百枚は撮っちゃったよ。`, en: `I must have taken a hundred photos for ${n.en} already.` },
+      { ja: `みんないい顔してるなあ。${n.ja}は、シャッターが止まらないんだ。`, en: `Look at all those smiles. I can’t stop taking photos on ${n.en}.` },
+      { ja: `${n.ja}の景色って、あとで見返すとうれしくなるんだよね。`, en: `Photos from ${n.en} are the ones I love looking back on.` },
+    ],
     runway: (c) => L([`今日のランウェイ、${c.ja}なんだ。`, `${c.ja}の日は、客席の空気までちょっと変わるんだよ。`], [`Today’s Runway is ${c.en}.`, `On ${c.en} days, even the audience feels different.`]),
     sighting: (t, n, z) => L([`今日、${z.ja}に ${n.ja}が来てるんだって。`, `会えたらいいなあ。`], [`${n.en} is in ${z.en} today.`, `I hope I get to meet them.`]),
     market: (p, s) => s > 0
@@ -120,7 +150,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュのレール、毎日カーブが変わるんだよ。`, `今日は「${c.ja}」で、最後が「${f.ja}」。`, `今日のカーブも、撮っておかなきゃ。`], [`The Starlight Rush rails curve differently every day.`, `Today it’s ${c.en}, finishing with ${f.en}.`, `I have to get a shot of today’s curves.`]),
   },
   stylish: {
-    holiday: (g, n) => L([`${g.ja}。`, `${n.ja}だもの、いつもより少しおめかししてきたの。`], [`${g.en}.`, `It’s ${n.en}, so I dressed up a little.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}。`, en: `${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}だもの、いつもより少しおめかししてきたの。`, en: `It’s ${n.en}, so I dressed up a little.` },
+      { ja: `${n.ja}は、小物をひとつだけ特別なものにするのが好きなの。`, en: `For ${n.en}, I like to pick just one special accessory.` },
+      { ja: `${n.ja}のパークって、みんなの服を見てるだけで楽しいわ。`, en: `On ${n.en}, I could watch everyone’s outfits all day.` },
+      { ja: `何を着るか迷って、${n.ja}なのに出かけるのが遅くなっちゃった。`, en: `I took so long picking an outfit for ${n.en}, I left home late.` },
+    ],
     runway: (c) => L([`今日のランウェイのテーマカラー、${c.ja}よ。`, `${c.ja}をどう着こなすか、お手並み拝見ね。`], [`Today’s Runway theme color is ${c.en}.`, `Let’s see how they style the ${c.en}.`]),
     sighting: (t, n, z) => L([`${z.ja}に、${n.ja}が来てるらしいわよ。`, `どんな着こなしなのか、気になるわね。`], [`${n.en} is in ${z.en} today.`, `I’m curious about their look.`]),
     market: (p, s) => s > 0
@@ -133,7 +169,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュ、今日のコースは「${c.ja}」なんだって。`, `最後は「${f.ja}」。毎日コーデが変わるみたいで素敵よね。`], [`Today’s Starlight Rush course is ${c.en}.`, `With ${f.en} at the end. It changes daily, like a new outfit.`]),
   },
   bubbly: {
-    holiday: (g, n) => L([`${g.ja}！`, `${n.ja}だよ！ なんだかずっとワクワクしてるの！`], [`${g.en}!`, `It’s ${n.en}! I’ve been excited all day!`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}！`, en: `${g.en}!` }),
+    holiday: (n) => [
+      { ja: `${n.ja}だよ！ なんだかずっとワクワクしてるの！`, en: `It’s ${n.en}! I’ve been excited all day!` },
+      { ja: `ねえねえ、今日は${n.ja}だよ！ 知ってた？`, en: `Hey, hey, it’s ${n.en} today! Did you know?` },
+      { ja: `${n.ja}がうれしくて、さっきからスキップしちゃってるの！`, en: `I’m so happy it’s ${n.en}, I’ve been skipping everywhere!` },
+      { ja: `あたし、${n.ja}をずーっと楽しみにしてたんだ！`, en: `I’ve been looking forward to ${n.en} for ages!` },
+    ],
     runway: (c) => L([`ねえねえ、今日のランウェイ、${c.ja}だって！`, `${c.ja}のモデルがいっぱい歩くんだよ！ 見に行こうよ！`], [`Hey hey, today’s Runway is ${c.en}!`, `Lots of models in ${c.en}! Let’s go watch!`]),
     sighting: (t, n, z) => L([`ねえねえ！ ${z.ja}に ${n.ja}がいるんだって！`, `あたし、あとで会いに行くんだ！`], [`Hey hey! ${n.en} is in ${z.en}!`, `I’m going to go say hi later!`]),
     market: (p, s) => s > 0
@@ -146,7 +188,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`ねえねえ！ スターライトラッシュのコース、毎日ちがうんだよ！`, `今日は「${c.ja}」！ 最後は「${f.ja}」だって！`, `あたし、毎日乗って全部制覇するんだ！`], [`Hey hey! The Starlight Rush course is different every day!`, `Today it’s ${c.en}! And it ends with ${f.en}!`, `I’m gonna ride every day and collect them all!`]),
   },
   sisterly: {
-    holiday: (g, n) => L([`${g.ja}。`, `${n.ja}くらい、ゆっくり楽しみな。`], [`${g.en}.`, `It’s ${n.en} — take it easy and enjoy it.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}。`, en: `${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}くらい、ゆっくり楽しみな。`, en: `It’s ${n.en} — take it easy and enjoy it.` },
+      { ja: `${n.ja}なんだから、今日くらい甘いもの食べてもいいんだよ。`, en: `It’s ${n.en}. You’re allowed something sweet today.` },
+      { ja: `${n.ja}にひとりで歩いてる子がいたら、うち、放っておけないんだよね。`, en: `If I see someone on their own on ${n.en}, I just can’t leave them be.` },
+      { ja: `${n.ja}だからって、はしゃぎすぎて転ばないようにね。`, en: `I know it’s ${n.en}, but don’t get carried away and trip.` },
+    ],
     runway: (c) => L([`今日のランウェイは${c.ja}の日だってさ。`, `客席、空いてるうちに座っておきな。`], [`Today’s Runway is ${c.en} day.`, `Grab a seat while there’s room.`]),
     sighting: (t, n, z) => L([`今日は${z.ja}に ${n.ja}が来てるみたいだよ。`, `会ったら、やさしくしてあげてね。`], [`${n.en} is in ${z.en} today.`, `Be nice to them if you meet.`]),
     market: (p, s) => s > 0
@@ -159,7 +207,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュって、毎日コースが変わるんだよ。`, `今日は「${c.ja}」で、最後が「${f.ja}」。`, `酔いやすい子は、深呼吸してから乗ってね。`], [`Starlight Rush changes its course every day.`, `Today it’s ${c.en}, ending with ${f.en}.`, `If you get dizzy easily, take a deep breath before you ride.`]),
   },
   explorer: {
-    holiday: (g, n) => L([`${g.ja}。`, `${n.ja}の日は、いつもとちがう道を歩きたくなるんだ。`], [`${g.en}.`, `On ${n.en}, I always want to take a different path.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}。`, en: `${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}は、いつもとちがう道を歩きたくなるんだ。`, en: `On ${n.en}, I always want to take a different path.` },
+      { ja: `${n.ja}のパークを、端から端まで歩いてみるつもりなんだ。`, en: `I’m planning to walk the park end to end for ${n.en}.` },
+      { ja: `${n.ja}だと、見慣れた場所も初めて来たみたいに見えるよ。`, en: `On ${n.en}, even familiar spots feel brand new.` },
+      { ja: `さっき遠回りしてきたんだ。${n.ja}は、急ぐのがもったいなくてね。`, en: `I took the long way here. ${capital(n.en)} is too good to rush through.` },
+    ],
     runway: (c) => L([`今日のランウェイ、${c.ja}だったよ。`, `通りがかりに見てきたんだ。カルチャーエリアにあるよ。`], [`Today’s Runway is ${c.en}.`, `Saw it on my way through — it’s in the Culture District.`]),
     sighting: (t, n, z) => L([`${z.ja}で、${n.ja}を見かけたよ。`, `今日しか会えないかもしれないから、行ってみたら？`], [`I spotted ${n.en} in ${z.en}.`, `Might be your only chance — go see!`]),
     market: (p, s) => s > 0
@@ -172,7 +226,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュ、航路が日替わりなんだ。`, `今日は「${c.ja}」から「${f.ja}」。`, `同じ宇宙でも、道がちがうと景色がぜんぜんちがうよ。`], [`Starlight Rush has a new route every day.`, `Today it’s ${c.en} into ${f.en}.`, `Same space, different path — the view changes completely.`]),
   },
   sage: {
-    holiday: (g, n) => L([`${g.ja}。`, `${n.ja}は、パークにとっても特別な日ですね。`], [`${g.en}.`, `${capital(n.en)} is a special day for the park too.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}。`, en: `${g.en}.` }),
+    holiday: (n) => [
+      { ja: `${n.ja}は、パークにとっても特別な日ですね。`, en: `${capital(n.en)} is a special day for the park too.` },
+      { ja: `${n.ja}をこうして皆さんと過ごせるのは、うれしいものです。`, en: `It’s a joy to spend ${n.en} with everyone like this.` },
+      { ja: `${n.ja}になると、つい昔のことを思い出してしまいます。`, en: `I always find myself thinking of the old days on ${n.en}.` },
+      { ja: `${n.ja}は、いつもよりゆっくり歩くことにしているんです。`, en: `I make a point of walking a little slower on ${n.en}.` },
+    ],
     runway: (c) => L([`本日のランウェイのテーマカラーは、${c.ja}だそうです。`, `その色を身につけたモデルたちが歩くんですよ。`], [`Today’s Runway theme color is ${c.en}.`, `Models wearing that color walk the show.`]),
     sighting: (t, n, z) => L([`本日は、${z.ja}に ${n.ja}がいらしているそうです。`, `${t} の Meebits は、めずらしいんですよ。`], [`${n.en} is visiting ${z.en} today.`, `${t} Meebits are quite rare.`]),
     market: (p, s) => s > 0
@@ -185,7 +245,13 @@ const T: Record<PersonalityId, DailyTemplates> = {
     starlight: (c, f) => L([`スターライトラッシュの航路は、毎日変わるそうです。`, `本日は「${c.ja}」、最後は「${f.ja}」とのことですよ。`], [`The Starlight Rush route changes every day.`, `Today it is ${c.en}, ending with ${f.en}.`]),
   },
   robot: {
-    holiday: (g, n) => L([`${g.ja}…と、出力します。`, `本日は、${n.ja}。カレンダーデータ、確認済み。`], [`${g.en}… Output complete.`, `Today: ${n.en}. Calendar data confirmed.`]),
+    holidayGreet: (g) => ({ ja: `${g.ja}…と、出力します。`, en: `${g.en}… Output complete.` }),
+    holiday: (n) => [
+      { ja: `本日は、${n.ja}。カレンダーデータ、確認済み。`, en: `Today: ${n.en}. Calendar data confirmed.` },
+      { ja: `${n.ja}モードを起動。…本機の動作に、変化はありません。`, en: `Activating special mode for ${n.en}. …No change in my behavior detected.` },
+      { ja: `${n.ja}につき、よろこびの値が上昇中です。`, en: `Due to ${n.en}, joy levels are rising.` },
+      { ja: `本機は、${n.ja}を学習中。結論。楽しい日です。`, en: `I am studying ${n.en}. Conclusion: a fun day.` },
+    ],
     runway: (c) => L([`本日のランウェイ：テーマカラー ${c.ja}。`, `本機のボディにも、${c.ja}を塗装するか、検討中。`], [`Today’s Runway: theme color ${c.en}.`, `Considering painting this unit ${c.en}.`]),
     sighting: (t, n, z) => L([`情報：${z.ja}に、${n.ja}を確認。`, `会いに行くことを、推奨します。`], [`Info: ${n.en} confirmed in ${z.en}.`, `Recommend paying a visit.`]),
     market: (p, s) => s > 0
@@ -207,12 +273,28 @@ function hash(a: number, b: number) {
   return Math.imul(a ^ Math.imul(b, 2654435761), 1597334677) >>> 0
 }
 
-/** 記念日の当日は、あいさつを記念日のあいさつにする */
+/** 性格ごとの、次に話す一言の番号 */
+const nextHolidayLine = new Map<PersonalityId, number>()
+
+/**
+ * 記念日の当日は、あいさつを「性格の出る一言 → 決まり文句」にする。
+ * 一言は性格ごとに順番に回すので、同じ性格の来場者に続けて話しても第一声が重ならない。
+ */
 export function buildHolidayGreeting(p: PersonalityId, now = new Date()): TalkScript | null {
   const holiday = getHolidayToday(now)
   if (!holiday) return null
-  const lines = T[p].holiday(holiday.greet, holiday.name)
-  return { id: `${p}-holiday-${holiday.id}`, p, kind: 'greetAgain', ja: lines.ja, en: lines.en }
+  const lines = T[p].holiday(holiday.name)
+  const index = nextHolidayLine.get(p) ?? Math.floor(Math.random() * lines.length)
+  nextHolidayLine.set(p, (index + 1) % lines.length)
+  const line = lines[index]
+  const greet = T[p].holidayGreet(holiday.greet)
+  return {
+    id: `${p}-holiday-${holiday.id}-${index}`,
+    p,
+    kind: 'greetAgain',
+    ja: [line.ja, greet.ja],
+    en: [line.en, greet.en],
+  }
 }
 
 /** 今日の話題の候補（重みつき） */

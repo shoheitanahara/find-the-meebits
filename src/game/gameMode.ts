@@ -12,6 +12,7 @@ export function getGameModeLabel(gameMode: GameMode) {
   return gameMode === 'challenge' ? ui().challenge : ui().enjoy
 }
 
-export function getGameModeDescription(gameMode: GameMode) {
-  return gameMode === 'challenge' ? ui().challengeDesc : ui().enjoyDesc
+/** stageCount = その会場の全ステージ数（Museum 8 / After Hours 5 / Trait Hunt 3） */
+export function getGameModeDescription(gameMode: GameMode, stageCount: number) {
+  return gameMode === 'challenge' ? ui().challengeDesc(stageCount) : ui().enjoyDesc
 }

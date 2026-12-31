@@ -23,7 +23,7 @@ export function HUD() {
       <section className="w-fit rounded-3xl border border-white/40 bg-neutral-950/80 px-5 py-4 text-white shadow-xl shadow-black/20 backdrop-blur-md">
         {isTraitHunt ? (
           <p className="text-xs font-semibold uppercase tracking-[0.35em] text-amber-300/90">
-            {t.traitHuntPrototype}
+            {t.station}
           </p>
         ) : null}
         <h1
@@ -31,7 +31,7 @@ export function HUD() {
             isTraitHunt ? 'mt-1' : ''
           }`}
         >
-          <span className="text-white">{t.title}</span>
+          <span className="text-white">{isTraitHunt ? t.traitHuntPrototype : t.title}</span>
         </h1>
         <p className="mt-2 text-sm font-bold text-neutral-300">
           {t.stageWithMeebits(stageLabel, activeNpcCount)}
