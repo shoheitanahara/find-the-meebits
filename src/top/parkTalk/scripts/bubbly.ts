@@ -107,8 +107,14 @@ export const BUBBLY_SCRIPTS = [
     ['見て見て！ あたしも今日の {trait} だよ！', 'おそろいの子を見つけると、うれしくなっちゃう！'],
     ['Look! I’m wearing today’s {trait} too!', 'Finding someone who matches makes me so happy!']),
   s('winter', 'winter',
-    ['見て見て、イルミネーション！', 'ずっと見てられるね！', '{you}、あったかくしてね！ かぜひいたら遊べなくなっちゃう！'],
-    ['Look at all the holiday lights!', 'I could stare at them forever!', 'Stay warm! If you catch a cold we can’t play!']),
+    ['冬のパークって、きらきらしてて大好き！', '{you}、あったかくしてね！ かぜひいたら遊べなくなっちゃう！'],
+    ['I love the park in winter! Everything sparkles!', 'Stay warm! If you catch a cold we can’t play!']),
+  s('snow', 'winter',
+    ['ねえねえ、雪だよ、雪！', 'おっきい雪だるま、作りたいなあ！', '頭にのせる帽子、だれか貸してくれないかな？'],
+    ['Look, look, it’s snowing!', 'I wanna build a giant snowman!', 'Think anyone would lend me a hat for it?']),
+  s('holiday-lights', 'christmas',
+    ['見て見て、イルミネーション！', 'ずっと見てられるね！'],
+    ['Look at all the holiday lights!', 'I could stare at them forever!']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['あっ、今日も会えた！ うれしい！'], ['Hey! I saw you again today! Yay!']),

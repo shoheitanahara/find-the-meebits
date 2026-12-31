@@ -48,8 +48,10 @@ export type TalkKind =
   | 'starSelf'
   /** 話している本人が今日のトレイトを着ているとき */
   | 'traitSelf'
-  /** 冬（クリスマスの時期）の話 */
+  /** 冬と雪の話（雪が積もっている時期・エリアだけ。11〜2月、Sea 以外） */
   | 'winter'
+  /** イルミネーションの話（クリスマスの飾りがある時期・エリアだけ。11〜12月、Sea 以外） */
+  | 'christmas'
 
 export type TalkScript = {
   id: string

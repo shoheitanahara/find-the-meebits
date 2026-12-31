@@ -25,7 +25,10 @@ export type ParkTalkContext = {
   featuredId: number
   /** 今日のトレイトの表示名（例 Hoodie） */
   traitName: string
+  /** このエリアに雪が積もっているか */
   winter: boolean
+  /** このエリアにクリスマスの飾りが出ているか */
+  christmas: boolean
   /** 話している来場者のトレイト（省略時は読み込み済みのデータから引く） */
   traits?: MeebitTraitMap | null
   /** その場のデータ（プレイヤーの見た目・ほかの来場者・今日の主役）。あれば話題に混ぜる */
@@ -179,6 +182,7 @@ export function selectParkTalk(ctx: ParkTalkContext): DialogueLine[] {
   add('trait', 1, 1)
   if (isFriend) add('friend', 2, 2)
   if (ctx.winter) add('winter', 2, 2)
+  if (ctx.christmas) add('christmas', 2, 2)
   // 今日パークで起きていること・曜日・季節
   if (ctx.daily) {
     for (const { script, weight } of buildDailyScripts(personalityOf(ctx), ctx.daily.news, npc.meebitNumber, talkCount, ctx.daily.now)) {

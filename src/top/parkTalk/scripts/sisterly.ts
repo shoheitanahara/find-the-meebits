@@ -107,8 +107,11 @@ export const SISTERLY_SCRIPTS = [
     ['あ、うちも今日の {trait} なんだよ。', 'おそろいの子に、さっきから三回も声をかけられた。'],
     ['Oh, I’m wearing today’s {trait} too.', 'Three people in the same thing have already come to say hi.']),
   s('winter', 'winter',
-    ['寒くなってきたね。', '{you}、ちゃんとあったかい格好してる？', 'かぜひいたら、うちが看病しに行くからね。…なんてね。'],
-    ['It’s getting cold.', 'Hey, are you dressed warm enough?', 'If you catch a cold, I’m coming over to look after you. …Kidding. Mostly.']),
+    ['今日も寒いね。', '{you}、ちゃんとあったかい格好してる？', 'かぜひいたら、うちが看病しに行くからね。…なんてね。'],
+    ['It’s so cold today.', 'Hey, are you dressed warm enough?', 'If you catch a cold, I’m coming over to look after you. …Kidding. Mostly.']),
+  s('snow', 'winter',
+    ['雪で足元すべるから、ゆっくり歩きなよ。', '…って言ってたうちが、さっき転んだんだけどね。'],
+    ['It’s slippery out here, so take it slow.', '…Says the one who fell over a minute ago.']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['あ、{you}。', 'ちゃんと休けいしながら遊んでる？'], ['Oh, hey.', 'Taking breaks while you play, right?']),

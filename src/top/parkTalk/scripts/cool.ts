@@ -109,6 +109,9 @@ export const COOL_SCRIPTS = [
   s('winter', 'winter',
     ['冷えるな。', 'でも冬は空気が澄んで、灯りがいちばんきれいに見える。', '……君も、あたたかくしろよ。'],
     ['Cold out.', 'But the air’s clear in winter. The lights look their best.', '……Stay warm, okay?']),
+  s('snow', 'winter',
+    ['雪の日は、音が少なくていい。', '…しばらく、ここで降るのを見ていくつもりだ。'],
+    ['Snow makes everything quieter. I like that.', '…Think I’ll stay and watch it fall for a while.']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['…{you}か。', 'ちょうど、静かな場所を見つけたところだ。'], ['…Hey.', 'I just found a quiet spot.']),

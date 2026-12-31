@@ -1,5 +1,6 @@
 import { Canvas } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { APP_VERSION } from '../appVersion'
 import { getEnableAntialias, getMaxCanvasDpr } from '../game/perfConfig'
 import { getLocale } from '../i18n/locale'
 import { usePlayerStore } from '../stores/playerStore'
@@ -380,6 +381,9 @@ export function TopApp() {
                       {christmasCopy.badge}
                     </span>
                   ) : null}
+                  <span className="ml-auto text-[0.62rem] tracking-[0.08em] tabular-nums text-[#8f897e]">
+                    v{APP_VERSION}
+                  </span>
                 </div>
                 <h1 className="mt-3 text-4xl leading-none text-[#f4ead2] sm:text-5xl phone-land:mt-1 phone-land:text-2xl">
                   {t.title}

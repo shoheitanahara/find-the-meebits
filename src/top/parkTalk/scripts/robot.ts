@@ -162,6 +162,9 @@ export const ROBOT_SCRIPTS = [
   s('winter', 'winter',
     ['気温の低下を検知。', '本機の関節が、少しかたくなります。', '{you} も、あたたかくしてください。'],
     ['Temperature drop detected.', 'My joints stiffen slightly.', 'Please stay warm too.']),
+  s('snow', 'winter',
+    ['積雪を確認。', '雪の結晶を数えています。現在、二千四十一個。', '…風で飛びました。最初から数えます。'],
+    ['Snow cover confirmed.', 'Counting snowflakes. Current total: 2,041.', '…The wind took them. Restarting count.']),
 
   // ── 再会のあいさつ（追加）──────────────
   s('again-more-1', 'greetAgain', ['ピピッ。{you}、こんにちは。'], ['BEEP. Hello.']),

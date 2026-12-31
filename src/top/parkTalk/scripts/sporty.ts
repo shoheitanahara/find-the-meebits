@@ -109,6 +109,9 @@ export const SPORTY_SCRIPTS = [
   s('winter', 'winter',
     ['寒いな！ でも、こういう日こそ走るんだ！', '白い息をはきながら走ると、なんか強くなった気がするんだよな！'],
     ['It’s freezing! Perfect running weather!', 'Running while you can see your breath makes you feel unstoppable!']),
+  s('snow', 'winter',
+    ['雪の上を走るのは、いつもの倍きくぜ！', '…さっき、思いっきりすべったけどな！'],
+    ['Running on snow is twice the workout!', '…I did wipe out pretty hard earlier, though!']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['よっ！ いい汗かいてるか？'], ['Yo! Working up a sweat?']),

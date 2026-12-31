@@ -161,6 +161,9 @@ export const EXPLORER_SCRIPTS = [
   s('winter', 'winter',
     ['冬のパークは、空気がきりっとしてて歩きやすいんだ。', '遠くの灯りまでよく見えるから、道に迷いにくいしね。', '{you} も、あったかくして歩こう。'],
     ['The park in winter has crisp air. Great for walking.', 'You can see lights far off, so it’s harder to get lost.', 'Bundle up and let’s keep walking.']),
+  s('snow', 'winter',
+    ['雪が積もると、知ってる道でも探検みたいになるんだ。', '目印にしてた草むらが真っ白で、さっき通りすぎちゃった。'],
+    ['Snow turns even a familiar path into an expedition.', 'The patch of grass I use as a landmark went all white. I walked right past it.']),
 
   // ── 再会のあいさつ（追加）──────────────
   s('again-more-1', 'greetAgain', ['やあ。今日はなにしてたの？'], ['Hey there. What have you been up to today?']),

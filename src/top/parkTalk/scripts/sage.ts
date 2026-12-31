@@ -109,6 +109,9 @@ export const SAGE_SCRIPTS = [
   s('winter', 'winter',
     ['冬になると、パークの灯りがいっそう映えますね。', '空気が澄んでいるので、遠くの光までよく見えるんです。', 'あたたかくしてお出かけくださいね。'],
     ['The park lights look even better in winter.', 'The air is so clear you can see lights far in the distance.', 'Do dress warmly.']),
+  s('snow', 'winter',
+    ['雪が積もると静かに感じるのは、気のせいではないんですよ。', '雪のすき間が、音を吸いこんでくれるんです。', '少し耳をすませてみると、よく分かりますよ。'],
+    ['It isn’t your imagination. Snow really does make things quieter.', 'The tiny gaps between the flakes soak up sound.', 'Stop and listen for a moment, and you’ll notice.']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['おや。', '今日はもう、パークを半周してきましたよ。'], ['Ah.', 'I’ve already walked half the park today.']),

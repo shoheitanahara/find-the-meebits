@@ -160,8 +160,14 @@ export const PHOTOGRAPHER_SCRIPTS = [
     ['ボクも今日の {trait} なんだ。', 'おそろいの子を見つけると、つい手をふっちゃう。'],
     ['I’m wearing today’s {trait} too.', 'Whenever I spot someone matching, I can’t help waving.']),
   s('winter', 'winter',
-    ['冬の光って、色が澄んでて好きなんだ。', 'イルミネーションを撮ってたら、スマホの容量がいっぱいになっちゃった。', '{you} も、手が冷えないようにね。'],
-    ['I love winter light. The colors are so clear.', 'I took so many photos of the holiday lights, my phone ran out of storage.', 'Keep your hands warm.']),
+    ['冬の光って、色が澄んでて好きなんだ。', '雪景色を撮ってたら、スマホの容量がいっぱいになっちゃった。', '{you} も、手が冷えないようにね。'],
+    ['I love winter light. The colors are so clear.', 'I took so many photos of the snow, my phone ran out of storage.', 'Keep your hands warm.']),
+  s('snow', 'winter',
+    ['雪の日は、地面が明るいから、顔がきれいに写るんだよ。', 'ただ、白い服の子は背景にとけちゃうんだよね。'],
+    ['Snow bounces light up from the ground, so faces come out beautifully.', 'Anyone wearing white just melts into the background, though.']),
+  s('holiday-lights', 'christmas',
+    ['イルミネーションって、少しピントをずらすと、光がまるくなってきれいなんだ。', 'そればっかり撮ってて、まともな写真が一枚もないけどね。'],
+    ['If you nudge the holiday lights out of focus, they turn into soft little circles.', 'I got so into it, I don’t have a single sharp photo.']),
 
   // ── 再会のあいさつ（追加）──────────────
   s('again-more-1', 'greetAgain', ['{you}、いいところに。光がちょうどいいんだ。'], ['Hey, good timing. The light is just right.']),

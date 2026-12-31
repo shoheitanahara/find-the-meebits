@@ -107,8 +107,14 @@ export const STYLISH_SCRIPTS = [
     ['見て、わたしも今日の {trait} よ。', '流行りに乗ったわけじゃないの。わたしが先に着てただけ。'],
     ['Look, I’m in today’s {trait} too.', 'I’m not following the trend. I was wearing it first.']),
   s('winter', 'winter',
-    ['冬は重ね着の季節ね。', 'マフラーひとつで、ぐっと冬らしくなるのよ。', 'イルミネーションの光にも、よく映えるわ。'],
-    ['Winter means layering season.', 'One scarf and you’re instantly seasonal.', 'And it looks great under the holiday lights.']),
+    ['冬は重ね着の季節ね。', 'マフラーひとつで、ぐっと冬らしくなるのよ。', '白い雪の中だと、色がいっそう映えるわ。'],
+    ['Winter means layering season.', 'One scarf and you’re instantly seasonal.', 'And the color really pops against the snow.']),
+  s('snow', 'winter',
+    ['雪の日は、あえて明るい色を着るのが好きなの。', 'まわりが白いから、それだけで主役になれるのよ。'],
+    ['I like wearing something bright on snowy days.', 'With everything white around you, you’re instantly the star.']),
+  s('holiday-lights', 'christmas',
+    ['イルミネーションの夜は、小物を金色にするの。', '灯りを受けて、さりげなく光るのがいいのよ。'],
+    ['On nights with the holiday lights, I go for gold accessories.', 'They catch the glow, just a little. That’s the trick.'], { times: ['evening', 'night'] }),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['{you}、今日の組み合わせ、昨日よりいいわね。'], ['Hey, today’s combo is better than yesterday’s.']),

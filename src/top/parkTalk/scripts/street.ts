@@ -108,8 +108,11 @@ export const STREET_SCRIPTS = [
     ['今日の {trait}？ 俺は前から着てたけどね。', 'まあ、みんなが追いついてきたってことで。'],
     ['Today’s {trait}? Been wearing it way before today.', 'Guess everyone just caught up.']),
   s('winter', 'winter',
-    ['寒くなってきたな。', 'でも冬は重ね着が楽しいんだよ。フーディーの上にもう一枚、とかさ。', '{you} も、あったかくしてな。'],
-    ['Getting cold.', 'Winter’s the best for layering, though. One more layer over the hoodie, that kind of thing.', 'Stay warm.']),
+    ['今日も寒いな。', 'でも冬は重ね着が楽しいんだよ。フーディーの上にもう一枚、とかさ。', '{you} も、あったかくしてな。'],
+    ['Cold again today.', 'Winter’s the best for layering, though. One more layer over the hoodie, that kind of thing.', 'Stay warm.']),
+  s('snow', 'winter',
+    ['雪が積もると、いつもの道も違って見えるよな。', '白いスニーカーの日は、足元が雪にまぎれちゃうけどさ。'],
+    ['The same old path looks different under snow.', 'White sneakers just vanish in it, though.']),
 
   // ── 追加分（2026-11）────────────────────
   s('again-any-2', 'greetAgain', ['よう。', '今日の俺のスニーカー、気づいた？ …まあ、いつものだけど。'], ['Yo.', 'Notice my sneakers today? …Okay, same as always.']),

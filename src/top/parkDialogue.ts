@@ -4,7 +4,7 @@ import { getLocale } from '../i18n/locale'
 import { getCreatorDialogueLinesEn } from '../npc/npcGeneration'
 import type { DialogueLine } from '../npc/npcTypes'
 import type { DailyThemeTrait } from './dailyFeatured'
-import { isParkChristmasSeason } from './parkChristmas'
+import { isParkChristmasActive, isParkSnowActive } from './parkChristmas'
 import { getCachedMeebitTraits } from '../data/meebitTraits'
 import { isSilentMeebit } from './parkTalk/personality'
 import { selectParkTalk } from './parkTalk/selectParkTalk'
@@ -113,7 +113,8 @@ export function selectParkDialogueLines(
     lang: getLocale() === 'ja' ? 'ja' : 'en',
     featuredId,
     traitName: formatTraitDisplayName(themeTrait.traitType, themeTrait.traitValue),
-    winter: isParkChristmasSeason(),
+    winter: isParkSnowActive(zoneId),
+    christmas: isParkChristmasActive(zoneId),
     daily: { news: getDailyNews(), now: new Date() },
     popcorn: {
       zoneFlavor: getPopcornStand(zoneId).flavor,

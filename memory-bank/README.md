@@ -49,6 +49,7 @@ AI エージェントが作業を中断・再開しても文脈を失わない�
 
 ## 更新ルール
 
+- **アップデートを入れたらバージョンを上げる**（主要な更新 2.0 → 2.1、小さい変更 2.1 → 2.1.1）。ルールと履歴は **[versioning.md](./versioning.md)**、番号は `src/appVersion.ts`
 - 大きな機能追加・設計変更・バグ修正のたびに **activeContext.md** と **progress.md** を更新する
 - 恒久的な仕様変更は **productContext.md** / **systemPatterns.md** に反映する
 - **Park のゾーン・導線・配置ルール**が変わったら **parkDesigner.md** も更新する
