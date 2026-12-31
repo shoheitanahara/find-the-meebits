@@ -24,6 +24,12 @@ import {
   VENDING_HALF_Z,
   getTreatSpots,
 } from './treats/treatConfig'
+import {
+  isParkNewYearSeason,
+  NEW_YEAR_SIGN_HALF_X,
+  NEW_YEAR_SIGN_HALF_Z,
+  NEW_YEAR_SIGN_POSITION,
+} from './parkNewYear'
 import { getAttractionsForZone } from './topConfig'
 import {
   DEFAULT_PARK_ZONE,
@@ -230,6 +236,12 @@ function buildParkMapBoardObstacle(zoneId: ParkZoneId): ObstacleBox[] {
   ]
 }
 
+function buildNewYearSignObstacle(zoneId: ParkZoneId): ObstacleBox[] {
+  if (zoneId !== 'plaza' || !isParkNewYearSeason()) return []
+  const [x, , z] = NEW_YEAR_SIGN_POSITION
+  return [boxFromCenter(x, z, NEW_YEAR_SIGN_HALF_X, NEW_YEAR_SIGN_HALF_Z)]
+}
+
 function buildPopcornCartObstacle(zoneId: ParkZoneId): ObstacleBox[] {
   const { cart } = getPopcornStand(zoneId)
   return [
@@ -340,6 +352,7 @@ function rebuildObstacles(zoneId: ParkZoneId) {
     ...buildFeaturedBoardObstacle(zoneId),
     ...buildAboutMeebitsBoardObstacle(zoneId),
     ...buildParkMapBoardObstacle(zoneId),
+    ...buildNewYearSignObstacle(zoneId),
     ...buildPopcornCartObstacle(zoneId),
     boxFromCenter(getTreatSpots(zoneId).vending[0], getTreatSpots(zoneId).vending[2], VENDING_HALF_X, VENDING_HALF_Z),
     ...buildRailingObstacles(zoneId),

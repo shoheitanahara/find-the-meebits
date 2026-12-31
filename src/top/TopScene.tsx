@@ -45,6 +45,7 @@ import { setParkDialogueContext } from './interactWithParkNpc'
 import { parkNpcIdFor, parkCreatorNpcId, parkCreatorRecord, PARK_CREATOR_POSITION, PARK_CREATOR_ROTATION_Y, registerParkNpcs, getParkNpcById } from './parkNpcRegistry'
 import { ParkPerimeter } from './ParkPerimeter'
 import { applyChristmasLook } from './parkChristmas'
+import { ParkNewYearDecor } from './ParkNewYearDecor'
 import { getParkLook, type ParkBenchPropKind, type ParkLook } from './parkLook'
 import { applyTimeOfDayLook, type ParkTimeOfDay } from './parkTimeOfDay'
 import { getGlowPoolTexture } from './treats/treatTextures'
@@ -320,6 +321,7 @@ export function TopScene({
       </group>
       <ReleasedBalloons />
       <ParkAmbientLife />
+      <ParkNewYearDecor zoneId={activeZoneId} timeOfDay={timeOfDay} />
       {/* 全エリアの手前にパークマップ（現在地はエリアごと） */}
       <group userData={OCCLUDER_USER_DATA}>
         <ParkMapBoard locale={locale} zoneId={activeZoneId} />

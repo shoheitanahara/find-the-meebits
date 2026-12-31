@@ -117,6 +117,11 @@
 - [x] 射的＝ロッジのバー、Podcast＝暗い上映室、Starlight＝発着ベイ、Trait Hunt＝白い宇宙ステーション（`landmarks/SpaceLandmarks.tsx`）。外観は中の会場の素材と色に合わせる
 - [x] Shore Fishing の横の魚の彫刻は撤去（当たり判定も）
 
+### 園内のお正月（1/1〜1/7）
+- **Plaza だけ**（2027-01-01 ユーザー指定）。`src/top/parkNewYear.ts`（期間・場所）と `ParkNewYearDecor.tsx`（見た目）
+- 年の数字と、夕方・夜にそのまわりだけで上がる花火。建物・雪・案内文は変えない
+- ふだんのカメラには空が映らないので、花火は低い位置で開かせる
+
 ### 園内の海・川・砂浜
 - 手本は Shore Fishing の海（`SeaSurface.tsx`。見た目は変えない）。波のテクスチャだけ共有する
 - `src/top/parkWater.ts`: Sea の海と各エリアの川の素材。時間帯ごとの明るさは `FILL`、川の色は `ParkPerimeter.tsx` の `riverColors`
