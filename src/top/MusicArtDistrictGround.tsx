@@ -42,7 +42,7 @@ function hash2(x: number, z: number) {
   return n - Math.floor(n)
 }
 
-function roleAt(x: number, z: number, groundZ: number, christmas: boolean): FloorRole {
+function roleAt(x: number, z: number, groundZ: number, snow: boolean): FloorRole {
   const cx = x + 0.5
   const cz = z + 0.5 - groundZ
   const ax = Math.abs(cx)
@@ -65,13 +65,13 @@ function roleAt(x: number, z: number, groundZ: number, christmas: boolean): Floo
   if (az <= 0.55 && ax > 1.35) return 'wave'
   if (az <= 1.25 && ax > 1.35) {
     const frostEdge = hash2(x + 17, z - 9)
-    if (christmas && frostEdge < 0.18) return 'frost'
+    if (snow && frostEdge < 0.18) return 'frost'
     return Math.floor(cx + 40) % 2 === 0 ? 'accent' : 'stage'
   }
 
   const n = hash2(x, z)
   const frostPatch = hash2(x + 17, z - 9)
-  if (christmas && frostPatch < 0.55 && ax > 1.6) return 'frost'
+  if (snow && frostPatch < 0.55 && ax > 1.6) return 'frost'
 
   const checker = (Math.floor(cx) + Math.floor(cz)) % 2 === 0
   if (checker) return n < 0.1 ? 'accent' : 'velvet'
@@ -189,10 +189,10 @@ function MusicArtProp({
 
 export function MusicArtDistrictGround({
   layout,
-  christmas = false,
+  snow = false,
 }: {
   layout: ParkZoneLayout
-  christmas?: boolean
+  snow?: boolean
 }) {
   const { groundZ, districtHalfX, districtHalfZ, pathEdgeX, pathEdgeLength } = layout
 
@@ -211,18 +211,18 @@ export function MusicArtDistrictGround({
 
     for (let x = xMin; x <= xMax; x += 1) {
       for (let z = zMin; z <= zMax; z += 1) {
-        push(roleAt(x, z, groundZ, christmas), x, z)
+        push(roleAt(x, z, groundZ, snow), x, z)
       }
     }
 
     return byRole
-  }, [christmas, districtHalfX, districtHalfZ, groundZ])
+  }, [snow, districtHalfX, districtHalfZ, groundZ])
 
   return (
     <group>
       <mesh position={[0, -0.08, groundZ]} receiveShadow>
         <boxGeometry args={[districtHalfX * 2, 0.2, districtHalfZ * 2]} />
-        <meshStandardMaterial color={christmas ? '#241830' : '#120a18'} roughness={0.95} />
+        <meshStandardMaterial color={snow ? '#241830' : '#120a18'} roughness={0.95} />
       </mesh>
 
       {([...batches.entries()] as Array<[FloorRole, Array<{ x: number; z: number }>]>).map(

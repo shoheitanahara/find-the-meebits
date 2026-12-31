@@ -28,7 +28,7 @@ function kindAt(
   groundZ: number,
   pathHalfX: number,
   pathHalfZ: number,
-  christmas: boolean,
+  snow: boolean,
 ): FloorKind {
   const dx = Math.abs(x + 0.5)
   const dz = Math.abs(z + 0.5 - groundZ)
@@ -41,11 +41,11 @@ function kindAt(
     if (n < 0.12) return 'gravel'
     if (n < 0.22) return 'dirt'
     // クリスマス：園路端に薄い積雪パッチ
-    if (christmas && snowPatch < 0.14) return 'snow'
+    if (snow && snowPatch < 0.14) return 'snow'
     return 'path'
   }
   if (onPathEdge) {
-    if (christmas && snowPatch < 0.55) return 'snow'
+    if (snow && snowPatch < 0.55) return 'snow'
     if (n < 0.35) return 'gravel'
     if (n < 0.55) return 'dirt'
     return 'grass'
@@ -54,7 +54,7 @@ function kindAt(
   if (n < 0.14) return 'dirt'
   if (n < 0.2) return 'gravel'
   // 芝生帯は大半を雪に（道は通せる）
-  if (christmas && snowPatch < 0.72) return 'snow'
+  if (snow && snowPatch < 0.72) return 'snow'
   return 'grass'
 }
 
@@ -101,10 +101,10 @@ function FloorBatch({
 
 export function MountainVoxelGround({
   layout,
-  christmas = false,
+  snow = false,
 }: {
   layout: ParkZoneLayout
-  christmas?: boolean
+  snow?: boolean
 }) {
   const { groundZ, districtHalfX, districtHalfZ } = layout
   const pathHalfX = 3.5
@@ -125,7 +125,7 @@ export function MountainVoxelGround({
 
     for (let x = xMin; x <= xMax; x += 1) {
       for (let z = zMin; z <= zMax; z += 1) {
-        push(kindAt(x, z, groundZ, pathHalfX, pathHalfZ, christmas), x, z)
+        push(kindAt(x, z, groundZ, pathHalfX, pathHalfZ, snow), x, z)
       }
     }
 
@@ -133,14 +133,14 @@ export function MountainVoxelGround({
       kind,
       positions: byKind.get(kind) ?? [],
     }))
-  }, [christmas, districtHalfX, districtHalfZ, groundZ, pathHalfX, pathHalfZ])
+  }, [snow, districtHalfX, districtHalfZ, groundZ, pathHalfX, pathHalfZ])
 
   return (
     <group>
       {/* 下地の暗い土盤（タイルの隙間を埋める） */}
       <mesh position={[0, -0.06, groundZ]} receiveShadow>
         <boxGeometry args={[districtHalfX * 2 + 0.5, 0.22, districtHalfZ * 2 + 0.5]} />
-        <meshStandardMaterial color={christmas ? '#2a3038' : '#3a2a18'} roughness={1} />
+        <meshStandardMaterial color={snow ? '#2a3038' : '#3a2a18'} roughness={1} />
       </mesh>
       {batches.map((batch) => (
         <FloorBatch key={batch.kind} kind={batch.kind} positions={batch.positions} />

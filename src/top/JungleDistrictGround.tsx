@@ -269,11 +269,11 @@ function TuftBatch({ blades }: { blades: TuftBlade[] }) {
 
 export function JungleDistrictGround({
   layout,
-  christmas = false,
+  snow = false,
 }: {
   layout: ParkZoneLayout
-  /** 冬（クリスマス期間）は芝生に雪をのせる */
-  christmas?: boolean
+  /** 冬（11〜2月）は芝生に雪をのせる */
+  snow?: boolean
 }) {
   const { groundZ, districtHalfX, districtHalfZ } = layout
 
@@ -286,27 +286,27 @@ export function JungleDistrictGround({
     for (let x = xMin; x <= xMax; x += 1) {
       for (let z = zMin; z <= zMax; z += 1) {
         const base = roleAt(x, z, groundZ)
-        const role = christmas ? applySnow(base, x, z) : base
+        const role = snow ? applySnow(base, x, z) : base
         const list = byRole.get(role) ?? []
         list.push({ x, z })
         byRole.set(role, list)
       }
     }
     return byRole
-  }, [christmas, districtHalfX, districtHalfZ, groundZ])
+  }, [snow, districtHalfX, districtHalfZ, groundZ])
 
   const tufts = useMemo(
     () =>
       buildTufts(
         (x, z) => {
           const base = roleAt(x, z, groundZ)
-          return christmas ? applySnow(base, x, z) : base
+          return snow ? applySnow(base, x, z) : base
         },
         groundZ,
         districtHalfX,
         districtHalfZ,
       ),
-    [christmas, districtHalfX, districtHalfZ, groundZ],
+    [snow, districtHalfX, districtHalfZ, groundZ],
   )
 
   return (

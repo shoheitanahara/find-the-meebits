@@ -28,7 +28,9 @@ export function ParkNewYearDecor({ zoneId, timeOfDay }: { zoneId: ParkZoneId; ti
   )
 }
 
-const PLINTH_HEIGHT = 0.42
+/** 積雪の上面（約 0.165m）に「HAPPY NEW YEAR」が埋もれない高さ */
+const PLINTH_HEIGHT = 0.56
+const GREETING_Y = 0.365
 const DIGIT_SIZE = 1.02
 const GOLD = '#e3b04a'
 const GREETING = 'HAPPY NEW YEAR'
@@ -78,7 +80,7 @@ function NewYearSign({ dark }: { dark: boolean }) {
               metalness={0.25}
             />
           </mesh>
-          <mesh geometry={text.greeting} position={[0, PLINTH_HEIGHT / 2, NEW_YEAR_SIGN_HALF_Z]} scale={[0.25, 0.25, 0.2]}>
+          <mesh geometry={text.greeting} position={[0, GREETING_Y, NEW_YEAR_SIGN_HALF_Z]} scale={[0.25, 0.25, 0.2]}>
             <meshStandardMaterial color="#f4efe2" emissive="#f4efe2" emissiveIntensity={dark ? 0.55 : 0.15} roughness={0.7} />
           </mesh>
         </>

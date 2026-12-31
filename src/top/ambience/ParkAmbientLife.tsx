@@ -12,7 +12,7 @@ import {
   type Points,
 } from 'three'
 import { isMobilePerfMode } from '../../game/perfConfig'
-import { isParkChristmasActive } from '../parkChristmas'
+import { isParkSnowActive } from '../parkChristmas'
 import { parkPlayerWorld } from '../parkPlayerWorld'
 import type { ParkTimeOfDay } from '../parkTimeOfDay'
 import type { ParkZoneId } from '../parkZones'
@@ -56,8 +56,9 @@ type Season = 'winter' | 'spring' | 'summer' | 'autumn'
 
 function getSeason(zoneId: ParkZoneId, now = new Date()): Season {
   const month = now.getMonth() + 1
-  // 冬（雪）はクリスマスの雪化粧と合わせる。Sea は南国なので雪なし
-  if (isParkChristmasActive(zoneId, now) || month <= 2) return zoneId === 'sea' ? 'summer' : 'winter'
+  // 降る雪は、いつも積雪と一緒
+  if (isParkSnowActive(zoneId, now)) return 'winter'
+  if (month <= 2 || month >= 11) return 'summer'
   if (month <= 4) return 'spring'
   if (month >= 9) return zoneId === 'sea' ? 'summer' : 'autumn'
   return 'summer'

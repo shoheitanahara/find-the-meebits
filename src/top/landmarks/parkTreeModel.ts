@@ -71,10 +71,11 @@ function addWildRoots(b: VoxelBuilder, topY: number) {
 
 /**
  * Plaza 向けのボクセル街路樹。
- * christmas 時は葉塊の外周ぐるりに多色オーナメント＋フェアリーライト＋頂上の星を載せる。
+ * snow 時は雪をかぶり、christmas 時は葉塊の外周ぐるりに多色オーナメント＋フェアリーライト＋頂上の星を載せる。
  */
 export function buildParkGroveTreeModel(
   seed: number,
+  snow: boolean,
   christmas: boolean,
   /** 森の木（Jungle）: 植木鉢なしで地面から生やす（冬のイルミネーションは付ける） */
   wild = false,
@@ -89,11 +90,11 @@ export function buildParkGroveTreeModel(
     b.box(
       [0, 0.18, 0],
       [1.32, 0.36, 1.32],
-      christmas ? PALETTE.planterStoneWinter : PALETTE.planterStone,
+      snow ? PALETTE.planterStoneWinter : PALETTE.planterStone,
     )
     b.box([0, 0.38, 0], [1.4, 0.06, 1.4], PALETTE.planterTrim)
     b.box([0, 0.4, 0], [1.14, 0.06, 1.14], PALETTE.planterSoil)
-    if (christmas) {
+    if (snow) {
       b.box([-0.48, 0.44, 0.45], [0.42, 0.07, 0.38], PALETTE.snowTop)
       b.box([0.42, 0.43, -0.42], [0.46, 0.06, 0.4], PALETTE.snowShade)
     }
@@ -118,14 +119,16 @@ export function buildParkGroveTreeModel(
   b.box([dir * 0.12, 3.85, 0], [1.35, 0.68, 1.25], PALETTE.leafLight)
   b.box([-dir * 0.1, 4.22, 0.05], [0.85, 0.44, 0.8], PALETTE.leafLight)
 
-  if (christmas) {
+  if (snow) {
     // 葉塊の上のところどころに不揃いな積雪パッチ
     b.box([-0.08, 4.48, 0.04], [0.64, 0.1, 0.58], PALETTE.snowTop)
     b.box([dir * 0.35, 4.22, -0.12], [0.72, 0.09, 0.68], PALETTE.snowTop)
     b.box([-dir * 0.68, 3.6, -0.22], [0.68, 0.09, 0.66], PALETTE.snowShade)
     b.box([dir * 0.72, 3.42, 0.32], [0.64, 0.09, 0.6], PALETTE.snowTop)
     b.box([-dir * 0.25, 3.87, 0.48], [0.58, 0.08, 0.55], PALETTE.snowTop)
+  }
 
+  if (christmas) {
     // 多色オーナメント（葉塊の側面・前後にしっかり張り出して飾る）
     const ornaments: Array<readonly [number, number, number]> = [
       // +Z 正面（カメラから最もよく見える面）
@@ -206,6 +209,7 @@ export function buildParkGroveTreeModel(
 /** Mountain 向けの自然な針葉樹（雪板ではなく枝ごとの積雪＋たっぷりイルミ＋オーナメント＋星） */
 export function buildParkPineTreeModel(
   seed: number,
+  snow: boolean,
   christmas: boolean,
   /** 森の木（Jungle）: 植木鉢なしで地面から生やし、冬も飾りは付けない（雪だけ） */
   wild = false,
@@ -217,7 +221,7 @@ export function buildParkPineTreeModel(
   if (wild) {
     addWildRoots(b, 0.32)
   } else {
-    b.box([0, 0.16, 0], [1.0, 0.32, 1.0], christmas ? PALETTE.planterStoneWinter : PALETTE.planterStone)
+    b.box([0, 0.16, 0], [1.0, 0.32, 1.0], snow ? PALETTE.planterStoneWinter : PALETTE.planterStone)
     b.box([0, 0.34, 0], [0.82, 0.08, 0.82], PALETTE.planterSoil)
   }
   b.box([0, 1.25, 0], [0.3, 1.85, 0.3], PALETTE.bark)
@@ -238,7 +242,7 @@ export function buildParkPineTreeModel(
     const cz = swayZ * sign
     b.box([cx, tier.y, cz], [tier.w, tier.h, tier.w], tier.color)
 
-    if (christmas && index >= 2) {
+    if (snow && index >= 2) {
       const side = index % 2 === 0 ? 1 : -1
       const snowW = tier.w * 0.46
       b.box(
@@ -276,10 +280,8 @@ export function buildParkPineTreeModel(
     }
   })
 
-  if (christmas) {
-    b.box([swayX * 0.6, 4.37, swayZ * 0.6], [0.26, 0.12, 0.26], PALETTE.snowTop)
-    if (!wild) addVoxelStar(b, swayX * 0.6, 4.66, swayZ * 0.6, seed)
-  }
+  if (snow) b.box([swayX * 0.6, 4.37, swayZ * 0.6], [0.26, 0.12, 0.26], PALETTE.snowTop)
+  if (christmas && !wild) addVoxelStar(b, swayX * 0.6, 4.66, swayZ * 0.6, seed)
 
   return b.build()
 }

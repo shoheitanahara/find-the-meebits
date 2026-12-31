@@ -1,5 +1,5 @@
 /**
- * Meebits Park クリスマス季節スキン（11–12月）。
+ * Meebits Park の冬。積雪と降る雪は 11〜2月、クリスマスの飾りは 11〜12月。
  * Sea エリアは常に除外。骨格レイアウトは変えず look / デコだけ差し替える。
  */
 import type { Locale } from '../i18n/locale'
@@ -33,15 +33,26 @@ export function getParkChristmasCopy(locale: Locale) {
   } as const
 }
 
-/** ゾーン look の上に冬／イルミ寄りを乗せる。Sea では何もしない。 */
-export function applyChristmasLook(zoneId: ParkZoneId, look: ParkLook, now = new Date()): ParkLook {
-  if (!isParkChristmasActive(zoneId, now)) {
-    return { ...look, christmas: false }
-  }
+/** 積雪と降る雪の季節（端末ローカルの 11〜2月）。クリスマスが終わっても雪は残す */
+export function isParkSnowSeason(now = new Date()): boolean {
+  return isParkChristmasSeason(now) || now.getMonth() <= 1
+}
 
+/** 雪が降って積もるエリアか。Sea は南国なので降らない */
+export function isParkSnowActive(zoneId: ParkZoneId, now = new Date()): boolean {
+  return zoneId !== 'sea' && isParkSnowSeason(now)
+}
+
+/** ゾーン look の上に、季節の雪とクリスマスの灯りを乗せる。Sea では何もしない。 */
+export function applySeasonLook(zoneId: ParkZoneId, look: ParkLook, now = new Date()): ParkLook {
+  const snowy = isParkSnowActive(zoneId, now) ? applySnowLook(look) : { ...look, snow: false }
+  return isParkChristmasActive(zoneId, now) ? applyChristmasLights(snowy) : { ...snowy, christmas: false }
+}
+
+function applySnowLook(look: ParkLook): ParkLook {
   return {
     ...look,
-    christmas: true,
+    snow: true,
     // 寒色の空気＋やや近い霧で積雪感
     backgroundColor: mixHex(look.backgroundColor, '#1a2438', 0.35),
     fogColor: mixHex(look.fogColor, '#c8d4e8', 0.22),
@@ -51,6 +62,20 @@ export function applyChristmasLook(zoneId: ParkZoneId, look: ParkLook, now = new
     hemisphereGround: mixHex(look.hemisphereGround, '#4a5868', 0.2),
     ambientColor: mixHex(look.ambientColor, '#d0d8f0', 0.2),
     directionalColor: mixHex(look.directionalColor, '#e8eef8', 0.15),
+    // 広場・園路を霜寄り（Plaza 連続床＋パッチ積雪の下地）
+    districtColor: mixHex(look.districtColor, '#dce4ee', 0.42),
+    plazaColor: mixHex(look.plazaColor, '#e8eef6', 0.28),
+    pathColor: mixHex(look.pathColor, '#a8b0bc', 0.22),
+    paverColorA: mixHex(look.paverColorA, '#c8d0dc', 0.25),
+    paverColorB: mixHex(look.paverColorB, '#b8c0cc', 0.22),
+    fountainRingColor: mixHex(look.fountainRingColor, '#d0d8e4', 0.35),
+  }
+}
+
+function applyChristmasLights(look: ParkLook): ParkLook {
+  return {
+    ...look,
+    christmas: true,
     // 暖色イルミ（赤金）
     accentPointColor: '#ff6a4a',
     accentPointIntensity: Math.min(look.accentPointIntensity * 1.05, 40),
@@ -59,14 +84,7 @@ export function applyChristmasLook(zoneId: ParkZoneId, look: ParkLook, now = new
     lampBulbColor: '#fff4e0',
     lampEmissiveColor: '#ffb060',
     lampPointColor: '#ffc878',
-    // 広場・園路を霜寄り（Plaza 連続床＋パッチ積雪の下地）
-    districtColor: mixHex(look.districtColor, '#dce4ee', 0.42),
-    plazaColor: mixHex(look.plazaColor, '#e8eef6', 0.28),
-    pathColor: mixHex(look.pathColor, '#a8b0bc', 0.22),
-    paverColorA: mixHex(look.paverColorA, '#c8d0dc', 0.25),
-    paverColorB: mixHex(look.paverColorB, '#b8c0cc', 0.22),
     pathEdgeColor: '#d4a050',
-    fountainRingColor: mixHex(look.fountainRingColor, '#d0d8e4', 0.35),
   }
 }
 

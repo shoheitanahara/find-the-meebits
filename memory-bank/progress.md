@@ -16,7 +16,7 @@
 - [x] 来場証クリスマス装飾（11–12月）: 画素リース・サイド・降雪（写真非重複）。DEV Auto/On/Off
 - [x] 登山クリア数 off-by-one 修正: 全クリア後 `unlockedStage = 21` 保存。旧セーブは高度≥1000m で 20クリア
 - [x] Park 時間帯ライティング（朝/昼/夕/夜）+ DEV トグル + 通行橋のみライト
-- [x] Park クリスマスシーズン look（Sea 除外、`parkChristmas.ts`）
+- [x] Park クリスマスシーズン look（Sea 除外、`parkChristmas.ts`）。積雪と降る雪はセットで 11〜2月（`look.snow`）、飾りと灯りは 11〜12月（`look.christmas`）
 - [x] Mt. Meeb 7レーン化・棚/flank 調整・高ステージ風強化
 
 ### Meet Sergito（`/meet-sergito`）

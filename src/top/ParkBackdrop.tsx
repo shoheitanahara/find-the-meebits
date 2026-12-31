@@ -48,7 +48,7 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
 
 type BackdropTheme = {
   ground: string
-  /** 冬（11–12月）の雪を帯びた外周大地 */
+  /** 冬（11〜2月）の雪を帯びた外周大地 */
   winterGround: string
   scenery: 'mixedForest' | 'pineForest' | 'quietForest' | 'plumForest' | 'craterRocks' | 'seaIslets'
   trunk: string
@@ -213,7 +213,7 @@ export function ParkBackdrop({
           spec={spec}
           color={tintOuterGround(
             // 草地のゾーンは冬でも地面は緑（雪は草地タイルの吹きだまりで表す）
-            theme.grass ? theme.grass.greens[0] : look.christmas ? theme.winterGround : theme.ground,
+            theme.grass ? theme.grass.greens[0] : look.snow ? theme.winterGround : theme.ground,
             timeOfDay,
           )}
         />
@@ -222,7 +222,7 @@ export function ParkBackdrop({
         layout={layout}
         spec={spec}
         theme={theme}
-        christmas={look.christmas && zoneId !== 'sea'}
+        snow={look.snow && zoneId !== 'sea'}
       />
     </group>
   )
@@ -524,7 +524,7 @@ function pushBroadleafTree(
   n2: number,
   n3: number,
   theme: BackdropTheme,
-  christmas: boolean,
+  snow: boolean,
 ) {
   // 幹は短め（背が高すぎると作り物っぽい）。樹冠の上部が塀から覗く程度
   const trunkH = (1.18 + n1 * 0.33) * scale
@@ -595,7 +595,7 @@ function pushBroadleafTree(
     })
   }
 
-  if (christmas) {
+  if (snow) {
     crowns.push({
       x: x + dirX * 0.18 * scale,
       y: baseY + 1.4 * scale,
@@ -634,7 +634,7 @@ function pushPineTree(
   n1: number,
   n2: number,
   theme: BackdropTheme,
-  christmas: boolean,
+  snow: boolean,
 ) {
   // 幹は短め。葉の段も同じだけ下げる
   const trunkH = (1.25 + n1 * 0.33) * scale
@@ -673,7 +673,7 @@ function pushPineTree(
       sz: t.w * scale,
       color: t.color,
     })
-    if (christmas && idx >= 3) {
+    if (snow && idx >= 3) {
       const side = idx % 2 === 0 ? 1 : -1
       crowns.push({
         x: cx + side * t.w * 0.16 * scale,
@@ -732,7 +732,7 @@ function pushGrassGround(
   isInside: (x: number, z: number) => boolean,
   roadSpecs: GateRoadSpec[],
   grass: GrassTheme,
-  christmas: boolean,
+  snow: boolean,
 ) {
   for (let gx = Math.floor(bounds.minX); gx < bounds.maxX; gx += 1) {
     for (let gz = Math.floor(bounds.minZ); gz < bounds.maxZ; gz += 1) {
@@ -751,7 +751,7 @@ function pushGrassGround(
 
       let color: string
       let height = 0.02 + fine * 0.025
-      if (christmas && snowNoise < 0.3) {
+      if (snow && snowNoise < 0.3) {
         color = SNOW_COLORS[fine < 0.5 ? 0 : 1]
         height += 0.03
       } else if (dirtNoise > 0.82) {
@@ -775,12 +775,12 @@ function buildSceneryInstances({
   layout,
   spec,
   theme,
-  christmas,
+  snow,
 }: {
   layout: ParkZoneLayout
   spec: PerimeterSpec | null
   theme: BackdropTheme
-  christmas: boolean
+  snow: boolean
 }): {
   trunks: BoxInstance[]
   crowns: BoxInstance[]
@@ -831,7 +831,7 @@ function buildSceneryInstances({
       (x, z) => Math.abs(x) < wallOuterX + 0.2 && z > wallOuterBackZ - 0.2,
       roadSpecs,
       theme.grass,
-      christmas,
+      snow,
     )
   }
 
@@ -886,9 +886,9 @@ function buildSceneryInstances({
         (theme.scenery === 'mixedForest' && n1 < 0.45)
 
       if (isPine) {
-        pushPineTree(trunks, crowns, x, z, scale, n1, n2, theme, christmas)
+        pushPineTree(trunks, crowns, x, z, scale, n1, n2, theme, snow)
       } else {
-        pushBroadleafTree(trunks, crowns, x, z, scale, n1, n2, n3, theme, christmas)
+        pushBroadleafTree(trunks, crowns, x, z, scale, n1, n2, n3, theme, snow)
       }
       // 根元の下草（幹がいきなり地面から生えて見えないように）
       if (theme.grass) {
@@ -905,16 +905,16 @@ function OuterScenery({
   layout,
   spec,
   theme,
-  christmas,
+  snow,
 }: {
   layout: ParkZoneLayout
   spec: PerimeterSpec | null
   theme: BackdropTheme
-  christmas: boolean
+  snow: boolean
 }) {
   const { trunks, crowns, roads, ground } = useMemo(
-    () => buildSceneryInstances({ layout, spec, theme, christmas }),
-    [layout, spec, theme, christmas],
+    () => buildSceneryInstances({ layout, spec, theme, snow }),
+    [layout, spec, theme, snow],
   )
 
   return (

@@ -44,7 +44,7 @@ import {
 import { setParkDialogueContext } from './interactWithParkNpc'
 import { parkNpcIdFor, parkCreatorNpcId, parkCreatorRecord, PARK_CREATOR_POSITION, PARK_CREATOR_ROTATION_Y, registerParkNpcs, getParkNpcById } from './parkNpcRegistry'
 import { ParkPerimeter } from './ParkPerimeter'
-import { applyChristmasLook } from './parkChristmas'
+import { applySeasonLook } from './parkChristmas'
 import { ParkNewYearDecor } from './ParkNewYearDecor'
 import { getParkLook, type ParkBenchPropKind, type ParkLook } from './parkLook'
 import { applyTimeOfDayLook, type ParkTimeOfDay } from './parkTimeOfDay'
@@ -188,7 +188,7 @@ export function TopScene({
   const timeOfDay = useTopStore((state) => state.timeOfDay)
   const zone = getParkZone(activeZoneId)
   const look = applyTimeOfDayLook(
-    applyChristmasLook(activeZoneId, applyZoneLook(activeZoneId, getParkLook())),
+    applySeasonLook(activeZoneId, applyZoneLook(activeZoneId, getParkLook())),
     timeOfDay,
   )
   const layout = zone.layout
@@ -341,6 +341,7 @@ export function TopScene({
       />
       <ParkDetails
         benchProp={look.benchProp}
+        snow={look.snow}
         christmas={look.christmas}
         benchStyle={activeZoneId === 'astro' ? 'astro' : 'classic'}
         benches={zone.benches}
@@ -628,24 +629,24 @@ function HubGround({
     astroGround,
     musicArtGround,
     jungleGround,
-    look.christmas,
+    look.snow,
   ])
 
   return (
     <group>
       <group ref={groundRef}>
       {voxelGround ? (
-        <MountainVoxelGround layout={layout} christmas={look.christmas} />
+        <MountainVoxelGround layout={layout} snow={look.snow} />
       ) : cultureGround ? (
-        <CultureDistrictGround layout={layout} christmas={look.christmas} />
+        <CultureDistrictGround layout={layout} snow={look.snow} />
       ) : seaGround ? (
         <SeaDistrictGround layout={layout} look={look} timeOfDay={timeOfDay} />
       ) : astroGround ? (
-        <AstroDistrictGround layout={layout} christmas={look.christmas} />
+        <AstroDistrictGround layout={layout} snow={look.snow} />
       ) : musicArtGround ? (
-        <MusicArtDistrictGround layout={layout} christmas={look.christmas} />
+        <MusicArtDistrictGround layout={layout} snow={look.snow} />
       ) : jungleGround ? (
-        <JungleDistrictGround layout={layout} christmas={look.christmas} />
+        <JungleDistrictGround layout={layout} snow={look.snow} />
       ) : (
         <>
           {/* エリア床（海・砂浜は置かない。外周は将来の崖・川） */}
@@ -681,7 +682,7 @@ function HubGround({
               <meshStandardMaterial color={look.pathEdgeColor} metalness={0.42} roughness={0.42} />
             </mesh>
           ))}
-          {look.christmas ? (
+          {look.snow ? (
             <ParkSnowCover
               layout={layout}
               clearRadius={3.1}
@@ -707,9 +708,9 @@ function HubGround({
             <group key={`${x}-${z}`} position={[x, 0, 0]} userData={OCCLUDER_USER_DATA}>
               {/* mixed（Jungle の森）は植木鉢なし。針葉樹は雪だけ、広葉樹は冬にイルミネーション */}
               {treeStyle === 'pine' || (treeStyle === 'mixed' && isJungleConifer(x, z)) ? (
-                <PineTree z={z} christmas={look.christmas} wild={treeStyle === 'mixed'} />
+                <PineTree z={z} snow={look.snow} christmas={look.christmas} wild={treeStyle === 'mixed'} />
               ) : (
-                <Tree z={z} christmas={look.christmas} wild={treeStyle === 'mixed'} />
+                <Tree z={z} snow={look.snow} christmas={look.christmas} wild={treeStyle === 'mixed'} />
               )}
             </group>
           ))
@@ -766,8 +767,8 @@ function FountainStatue({ featuredId }: { featuredId: number }) {
   )
 }
 
-function Tree({ z, christmas = false, wild = false }: { z: number; christmas?: boolean; wild?: boolean }) {
-  const model = useMemo(() => buildParkGroveTreeModel(z, christmas, wild), [z, christmas, wild])
+function Tree({ z, snow = false, christmas = false, wild = false }: { z: number; snow?: boolean; christmas?: boolean; wild?: boolean }) {
+  const model = useMemo(() => buildParkGroveTreeModel(z, snow, christmas, wild), [z, snow, christmas, wild])
   return (
     <group position={[0, 0, z]}>
       <VoxelModelMesh model={model} />
@@ -775,8 +776,8 @@ function Tree({ z, christmas = false, wild = false }: { z: number; christmas?: b
   )
 }
 
-function PineTree({ z, christmas = false, wild = false }: { z: number; christmas?: boolean; wild?: boolean }) {
-  const model = useMemo(() => buildParkPineTreeModel(z, christmas, wild), [z, christmas, wild])
+function PineTree({ z, snow = false, christmas = false, wild = false }: { z: number; snow?: boolean; christmas?: boolean; wild?: boolean }) {
+  const model = useMemo(() => buildParkPineTreeModel(z, snow, christmas, wild), [z, snow, christmas, wild])
   return (
     <group position={[0, 0, z]}>
       <VoxelModelMesh model={model} />
@@ -812,7 +813,7 @@ function ParkLamps({
         lamps={lamps}
         color={style === 'musicArt' && !look.christmas ? '#ff9ae0' : look.lampPointColor}
         // 雪化粧（上面 約 0.165m）の上に乗せる
-        y={look.christmas ? 0.172 : 0.07}
+        y={look.snow ? 0.172 : 0.07}
       />
     </group>
   )
@@ -1106,6 +1107,7 @@ function BeachLamp({
 
 function ParkDetails({
   benchProp,
+  snow = false,
   christmas = false,
   benchStyle = 'classic',
   benches,
@@ -1115,6 +1117,7 @@ function ParkDetails({
   showRailings,
 }: {
   benchProp: ParkBenchPropKind
+  snow?: boolean
   christmas?: boolean
   benchStyle?: 'classic' | 'astro'
   benches: ReadonlyArray<readonly [number, number, number]>
@@ -1147,6 +1150,7 @@ function ParkDetails({
         <group key={`bench-prop-${index}`} userData={OCCLUDER_USER_DATA}>
           <ParkBenchProp
             kind={benchProp}
+            snow={snow}
             christmas={christmas}
             position={[x, 0, z]}
             index={index}

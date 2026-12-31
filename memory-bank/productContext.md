@@ -28,7 +28,7 @@
 - Culture の Meebits Runway は**入場可**（Open）
 - 噴水中央に Meebit #11143 の銅像（Plaza）
 - **時間帯ライティング**: 朝/昼/夕/夜（端末ローカル自動 + DEV 手動）。`parkTimeOfDay.ts`
-- **クリスマスシーズン**（11–12月・Sea 除外）: look / デコ差し替え。`parkChristmas.ts`
+- **クリスマスシーズン**（11–12月・Sea 除外）: look / デコ差し替え。積雪と降る雪だけは 2月末まで残す。`parkChristmas.ts`
 
 ### アトラクション説明トーン
 

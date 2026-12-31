@@ -150,7 +150,7 @@ export function ParkPerimeter({
     <group>
       {/* シーは広大な海＋砂浜を SeaDistrictGround が担う。ここは桟橋ゲートだけ */}
       {!isSeaTheme(spec) ? <RiverAndWalls spec={spec} look={look} timeOfDay={timeOfDay} /> : null}
-      {!isSeaTheme(spec) && look.christmas ? <RiverBankSnowCover spec={spec} /> : null}
+      {!isSeaTheme(spec) && look.snow ? <RiverBankSnowCover spec={spec} /> : null}
       <CardinalFeatures spec={spec} locale={locale} look={look} />
     </group>
   )

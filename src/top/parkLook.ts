@@ -62,7 +62,9 @@ export type ParkLook = {
   lampEmissiveColor: string
   /** 街灯 pointLight 色 */
   lampPointColor: string
-  /** 11–12月クリスマス装飾（Sea 以外）。`applyChristmasLook` が立てる */
+  /** 11〜2月の積雪（Sea 以外）。`applySeasonLook` が立てる */
+  snow: boolean
+  /** 11〜12月のクリスマス装飾（Sea 以外）。`applySeasonLook` が立てる */
   christmas: boolean
 
   /**
@@ -102,6 +104,7 @@ export const PARK_LOOK: ParkLook = {
   lampBulbColor: '#fff0bd',
   lampEmissiveColor: '#f6b84f',
   lampPointColor: '#ffd080',
+  snow: false,
   christmas: false,
   // パラソル＋ビーチボール（旧夏 Ver. から常設）
   benchProp: 'beachSet',

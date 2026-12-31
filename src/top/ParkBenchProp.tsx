@@ -17,11 +17,13 @@ export function ParkBenchProp({
   kind,
   position,
   index = 0,
+  snow = false,
   christmas = false,
 }: {
   kind: ParkBenchPropKind
   position: [number, number, number]
   index?: number
+  snow?: boolean
   christmas?: boolean
 }) {
   if (kind === 'beachSet') {
@@ -29,7 +31,7 @@ export function ParkBenchProp({
   }
   if (kind === 'surfboard') return <SurfboardStand position={position} variant={index} />
   if (kind === 'campRock') {
-    return <CampRockPile position={position} variant={index} christmas={christmas} />
+    return <CampRockPile position={position} variant={index} snowy={snow} />
   }
   return <FlowerPlanter position={position} christmas={christmas} />
 }
@@ -376,11 +378,11 @@ function SurfboardStand({
 function CampRockPile({
   position,
   variant,
-  christmas = false,
+  snowy = false,
 }: {
   position: [number, number, number]
   variant: number
-  christmas?: boolean
+  snowy?: boolean
 }) {
   const stones = [
     { x: 0, y: 0.35, z: 0, s: [0.9, 0.7, 0.85] as const, c: '#6a6e68' },
@@ -406,13 +408,13 @@ function CampRockPile({
       ))}
       <mesh position={[0.05, 0.95, 0.08]} castShadow>
         <boxGeometry args={[0.35, 0.18, 0.35]} />
-        <meshStandardMaterial color={christmas ? snow : moss} roughness={0.92} />
+        <meshStandardMaterial color={snowy ? snow : moss} roughness={0.92} />
       </mesh>
       <mesh position={[-0.15, 0.55, 0.25]} castShadow>
         <boxGeometry args={[0.22, 0.12, 0.22]} />
-        <meshStandardMaterial color={christmas ? snow : moss} roughness={0.92} />
+        <meshStandardMaterial color={snowy ? snow : moss} roughness={0.92} />
       </mesh>
-      {christmas ? (
+      {snowy ? (
         <mesh position={[0.12, 1.18, -0.02]} castShadow>
           <boxGeometry args={[0.22, 0.12, 0.2]} />
           <meshStandardMaterial color={snow} roughness={0.9} />

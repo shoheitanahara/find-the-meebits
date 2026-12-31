@@ -37,7 +37,7 @@ function hash2(x: number, z: number) {
   return n - Math.floor(n)
 }
 
-function roleAt(x: number, z: number, groundZ: number, christmas: boolean): FloorRole {
+function roleAt(x: number, z: number, groundZ: number, snow: boolean): FloorRole {
   const cx = x + 0.5
   const cz = z + 0.5 - groundZ
   const ax = Math.abs(cx)
@@ -57,7 +57,7 @@ function roleAt(x: number, z: number, groundZ: number, christmas: boolean): Floo
   // 東西のギャラリー通路（やや明るい帯）
   if (az <= 1.4 && ax > 1.85) {
     const snowEdge = hash2(x + 17, z - 9)
-    if (christmas && snowEdge < 0.22) return 'snow'
+    if (snow && snowEdge < 0.22) return 'snow'
     return Math.floor(cx + 40) % 2 === 0 ? 'accent' : 'diamond'
   }
 
@@ -67,7 +67,7 @@ function roleAt(x: number, z: number, groundZ: number, christmas: boolean): Floo
   const n = hash2(x, z)
   const snowPatch = hash2(x + 17, z - 9)
 
-  if (christmas && snowPatch < 0.62 && ax > 2.2) return 'snow'
+  if (snow && snowPatch < 0.62 && ax > 2.2) return 'snow'
   if (diamond && n > 0.35) return 'diamond'
   if (checker) return n < 0.12 ? 'accent' : 'base'
   return n < 0.08 ? 'diamond' : 'baseAlt'
@@ -119,10 +119,10 @@ function FloorBatch({
 
 export function CultureDistrictGround({
   layout,
-  christmas = false,
+  snow = false,
 }: {
   layout: ParkZoneLayout
-  christmas?: boolean
+  snow?: boolean
 }) {
   const { groundZ, districtHalfX, districtHalfZ } = layout
 
@@ -141,19 +141,19 @@ export function CultureDistrictGround({
 
     for (let x = xMin; x <= xMax; x += 1) {
       for (let z = zMin; z <= zMax; z += 1) {
-        push(roleAt(x, z, groundZ, christmas), x, z)
+        push(roleAt(x, z, groundZ, snow), x, z)
       }
     }
 
     return [...byRole.entries()].map(([role, positions]) => ({ role, positions }))
-  }, [christmas, districtHalfX, districtHalfZ, groundZ])
+  }, [snow, districtHalfX, districtHalfZ, groundZ])
 
   return (
     <group>
       {/* 下地の濃紺スラブ */}
       <mesh position={[0, -0.06, groundZ]} receiveShadow>
         <boxGeometry args={[districtHalfX * 2 + 0.4, 0.16, districtHalfZ * 2 + 0.4]} />
-        <meshStandardMaterial color={christmas ? '#1a2438' : '#0c1424'} roughness={0.95} />
+        <meshStandardMaterial color={snow ? '#1a2438' : '#0c1424'} roughness={0.95} />
       </mesh>
       {batches.map((batch) => (
         <FloorBatch key={batch.role} role={batch.role} positions={batch.positions} />
